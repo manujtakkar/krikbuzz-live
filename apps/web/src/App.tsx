@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { BallMessage } from "@krikbuzz/shared";
 import { Announcer } from "./components/Announcer";
 import { Header } from "./components/Header";
 import { LoginDialog } from "./components/LoginDialog";
@@ -6,6 +7,7 @@ import { Scoreboard } from "./components/Scoreboard";
 import { Stadium } from "./components/Stadium";
 import { matchFeed } from "./lib/matchFeed";
 import { TWO_COLUMNS, useMedia } from "./lib/media";
+import { replay } from "./lib/replay";
 import { useStore } from "./lib/store";
 import { AskTab } from "./tabs/AskTab";
 import { ChatTab } from "./tabs/ChatTab";
@@ -31,9 +33,22 @@ export function App() {
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   useEffect(() => matchFeed.start(), []);
 
+  // The badge on the Chat tab counts what was written since the fan last looked at the chat.
+  const { chat } = view.feed;
+  const newestChat = chat.at(-1)?.id ?? 0;
+  const [seenChat, setSeenChat] = useState(0);
+  if (tab === "Chat" && seenChat !== newestChat) setSeenChat(newestChat);
+  const unread = tab === "Chat" ? 0 : chat.filter((message) => message.id > seenChat).length;
+
   function open(next: Tab) {
     setTab(next);
     scroller.current?.scrollTo({ top: 0 });
+  }
+
+  function replayFromChat(ball: BallMessage) {
+    replay(ball);
+    // On a phone the ground is on the Live tab.
+    if (!hasTwoColumns) open("Live");
   }
 
   return (
@@ -48,7 +63,7 @@ export function App() {
           )}
         </div>
         {/* Below the content on phones, within reach of a thumb. Above it on wide screens. */}
-        <TabBar current={tab} onChange={open} />
+        <TabBar current={tab} unread={unread} onChange={open} />
         <main className="flex min-h-0 flex-1 flex-col">
           {/* `relative` keeps text for screen readers inside. Without it the page itself could scroll. */}
           <div
@@ -58,11 +73,11 @@ export function App() {
             role="tabpanel"
             aria-labelledby={`tab-${tab}`}
             tabIndex={0}
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 [overflow-anchor:none] lg:px-1 lg:pb-8"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 lg:px-1 lg:pb-8"
           >
             {tab === "Live" && <LiveTab view={view} />}
             {tab === "Predict" && <PredictTab view={view} />}
-            {tab === "Chat" && <ChatTab view={view} />}
+            {tab === "Chat" && <ChatTab view={view} onReplay={replayFromChat} />}
             {tab === "Scorecard" && <ScorecardTab view={view} />}
             {tab === "Ask" && <AskTab isOffline={view.status === "offline"} />}
           </div>
@@ -74,7 +89,8 @@ export function App() {
   );
 }
 
-function TabBar({ current, onChange }: { current: Tab; onChange(tab: Tab): void }) {
+function TabBar(props: { current: Tab; unread: number; onChange(tab: Tab): void }) {
+  const { current, unread, onChange } = props;
   function onKeyDown(event: React.KeyboardEvent) {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
@@ -98,7 +114,7 @@ function TabBar({ current, onChange }: { current: Tab; onChange(tab: Tab): void 
           aria-controls="panel"
           tabIndex={tab === current ? 0 : -1}
           onClick={() => onChange(tab)}
-          className="grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk sideways:min-h-10 sideways:border-t-0 sideways:border-b-3 lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
+          className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk sideways:min-h-10 sideways:border-t-0 sideways:border-b-3 lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
         >
           <svg
             viewBox="0 0 20 20"
@@ -113,6 +129,12 @@ function TabBar({ current, onChange }: { current: Tab; onChange(tab: Tab): void 
             <path d={ICONS[tab]} />
           </svg>
           {tab}
+          {tab === "Chat" && unread > 0 && (
+            <span className="numeric absolute top-0.5 left-1/2 ml-1.5 min-w-5 rounded-plate bg-lamp px-1 text-center text-sm leading-5 font-bold text-night sideways:ml-4 lg:top-1 lg:left-full lg:-ml-0.5">
+              {Math.min(unread, 99)}
+              <span className="sr-only"> new</span>
+            </span>
+          )}
         </button>
       ))}
     </div>

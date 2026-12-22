@@ -70,6 +70,49 @@ test("a fan signs up, predicts, chats and asks", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Answers" })).toContainText(/\d+\/\d+ in \d+\.\d overs/);
 });
 
+test("the chat opens at the newest message, however long it is", async ({ page, request }) => {
+  const fan = { name: "Dev", email: `dev-${Date.now()}@example.com`, password: "correct-horse" };
+  const { token } = await (await request.post("/api/auth/signup", { data: fan })).json();
+  // Five long messages are more than a phone can show at once.
+  for (const n of [1, 2, 3, 4, 5]) {
+    const sent = await request.post("/api/matches/demo/chat", {
+      headers: { authorization: `Bearer ${token}` },
+      data: { text: `Message ${n}: ${"what a match ".repeat(20)}` },
+    });
+    expect(sent.status()).toBe(201);
+  }
+  await openLive(page);
+  await openTab(page, "Chat");
+  await expect(page.getByText(/^Message 5/)).toBeInViewport();
+  await expect(page.getByText(/^Message 1/)).not.toBeInViewport();
+});
+
+test("the chat counts new messages and shows the big moments, which play again on the ground", async ({
+  page,
+  request,
+}) => {
+  await openLive(page);
+  const admin = { email: "admin@example.com", password: "admin-password-1" };
+  const { token } = await (await request.post("/api/auth/login", { data: admin })).json();
+  const headers = { authorization: `Bearer ${token}` };
+  await request.post("/api/matches/demo/chat", { headers, data: { text: "Here comes a six" } });
+  const chat = page.getByRole("tab", { name: "Chat" });
+  await expect(chat).toHaveAccessibleName(/\d+ new/);
+  await request.post("/api/matches/demo/simulate", { headers, data: { outcome: "6" } });
+  await chat.click();
+  await expect(chat).toHaveAccessibleName("Chat");
+
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Did you see that");
+  await page
+    .getByRole("button", { name: /hits a six .* Show it again/ })
+    .last()
+    .click();
+  await expect(page.getByText(/^Replay, ball/)).toBeVisible();
+  await chat.click();
+  await expect(box, "the unsent message is lost").toHaveValue("Did you see that");
+});
+
 test("catches up after losing the network, with no ball missing or repeated", async ({ page, context }) => {
   await openLive(page);
   await context.setOffline(true);

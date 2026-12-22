@@ -94,6 +94,7 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] Found and fixed by measuring: the starving ball, memory at 40,000 fans, the AI day, the 50-fan test on slow networks, the full disk
 - [x] Layouts from 320 px to a big screen, and for phones held sideways
 - [x] Picture and text for shared links
+- [x] Chat with the wickets and sixes in it, a count of new messages, and a draft that survives a change of tab. It also opens at the newest message now: with a long history it used to open at the oldest
 - [x] CI workflow. Its steps were run in a Linux container
 - [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 

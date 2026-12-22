@@ -28,7 +28,8 @@ export function LiveTab({ view }: { view: FeedView }) {
   const goToTop = () => scrollParent(list.current)?.scrollTo({ top: 0, behavior: "smooth" });
 
   return (
-    <div ref={list} className="relative">
+    // This list keeps the reader's place by itself, so the browser must not move it as well.
+    <div ref={list} className="relative [overflow-anchor:none]">
       {session?.user.role === "admin" && <AdminPanel />}
       {newBalls > 0 && (
         <button

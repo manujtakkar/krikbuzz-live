@@ -96,6 +96,8 @@ Choices made where the brief left room, and what each one costs.
 - **A small store instead of a state library.** `lib/store.ts` is about 30 lines on top of React's `useSyncExternalStore`.
 - **The feed keeps the newest 120 balls** instead of using a virtual list.
 - **After 10 minutes away, the app loads the latest balls again** instead of replaying hundreds.
+- **Wickets and sixes stand between the chat messages.** The browser adds them from the balls that it already has. So they cost no request, they are never stored as messages, and no fan can fake one.
+- **The chat shows the last two hours.** The match starts again every ten minutes or so, and nobody can follow talk about one that is long over. Older messages stay in the database.
 - **Alerts need no account,** because watching needs none. The server only accepts addresses of known browser push services, so it cannot be used to send requests elsewhere.
 
 ## Deployment
