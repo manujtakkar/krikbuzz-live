@@ -12,6 +12,7 @@ import {
 } from "@krikbuzz/shared";
 import type { Db, DbOrTx } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
+import { shareMatch } from "../db/locks";
 import { matches, predictions, users } from "../db/schema";
 import { conflict, matchNotFound } from "../errors";
 
@@ -24,9 +25,8 @@ export interface PredictionInput {
 /**
  * Saves a prediction for the current round.
  *
- * `FOR SHARE` on the match row conflicts with the `FOR UPDATE` in `bowlNextBall`, so this check and
- * insert happen entirely before the over's first ball or entirely after it, never during it.
- * Fans do not block each other, because shared locks do not conflict.
+ * `shareMatch` conflicts with the `takeMatch` in `bowlNextBall`, so this check and insert happen
+ * entirely before the over's first ball or entirely after it, never during it.
  */
 export async function createPrediction(
   db: Db,
@@ -36,7 +36,8 @@ export async function createPrediction(
 ): Promise<Prediction> {
   try {
     return await db.transaction(async (tx) => {
-      const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("share");
+      await shareMatch(tx, matchId);
+      const [match] = await tx.select().from(matches).where(eq(matches.id, matchId));
       if (!match) throw matchNotFound();
       if (hasOverStarted(match.state, input.innings, input.over)) {
         throw conflict("over_locked", "This over has already started. Predict a later one.");

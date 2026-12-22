@@ -31,6 +31,8 @@ export interface HubOptions {
   quietMs?: number;
   /** How often the size of the crowd and its placards are sent. */
   crowdMs?: number;
+  /** Above this, new sockets are turned away, so a full server never fails the fans it has. */
+  maxSockets?: number;
 }
 
 /** A message that has already been turned into JSON. Only balls have a seq. */
@@ -248,6 +250,7 @@ export class Hub {
   readonly instanceId = randomUUID();
   private readonly rooms = new Map<string, Promise<Room>>();
   private readonly timers: NodeJS.Timeout[];
+  private readonly maxSockets: number;
   private connections = 0;
 
   constructor(
@@ -257,6 +260,7 @@ export class Hub {
     options: HubOptions = {},
   ) {
     const { pingMs = 25_000, sweepMs = 250, quietMs = 2_750, crowdMs = 1_000 } = options;
+    this.maxSockets = options.maxSockets ?? Infinity;
     this.timers = [
       setInterval(() => void this.forEachRoom(pingClients), pingMs),
       setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs)), sweepMs),
@@ -274,6 +278,9 @@ export class Hub {
     this.connections += 1;
     socket.on("close", () => (this.connections -= 1));
     socket.on("error", () => socket.terminate());
+    if (this.connections > this.maxSockets) {
+      return refuse(socket, "unavailable", "This server is full. Try again in a moment.");
+    }
     if (since !== null && !/^\d{1,10}$/.test(since)) {
       return refuse(socket, "invalid_since", "since must be a whole number, 0 or more.");
     }

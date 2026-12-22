@@ -7,9 +7,10 @@ import {
   type Bucket,
   type ForcedOutcome,
 } from "@krikbuzz/shared";
+import { shareMatch } from "../src/db/locks";
 import { predictions } from "../src/db/schema";
 import { getMatch } from "../src/services/matches";
-import { newFan, range, request, startTestApp, type TestApp } from "./helpers";
+import { newFan, range, request, sleep, startTestApp, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
 let app: TestApp;
@@ -125,6 +126,41 @@ describe("locking", () => {
       expect(rows).toBe(rowsWhenBallCommitted);
       expect((await predict(matchId, fans[0]!.token, 1)).status).toBe(409);
     }
+  });
+});
+
+// PGlite has one connection, so only real Postgres can show transactions waiting for each other.
+describe.skipIf(!process.env.TEST_DATABASE_URL)("a crowd of predictions", () => {
+  it("lets a waiting ball go before predictions that came later", async () => {
+    const matchId = await app.newMatch();
+    const late = await newFan(app);
+    let finish = () => {};
+    const slowPrediction = app.database.db.transaction(async (tx) => {
+      await shareMatch(tx, matchId);
+      await new Promise<void>((resolve) => (finish = resolve));
+    });
+    await sleep(100);
+    const ball = app.bowlBall(matchId);
+    await sleep(100);
+    const answer = predict(matchId, late.token, 1);
+    await sleep(100);
+    finish();
+    await Promise.all([slowPrediction, ball]);
+    // With row locks the late prediction would have slipped in first, and been accepted.
+    expect((await answer).body.error.code).toBe("over_locked");
+  });
+
+  it("never makes the ball wait for a database connection", async () => {
+    const matchId = await app.newMatch();
+    let finish = () => {};
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    // More open transactions than the shared pool has connections.
+    const crowd = Array.from({ length: 20 }, () => app.database.db.transaction(() => held));
+    await sleep(100);
+    const winner = await Promise.race([app.bowlBall(matchId), sleep(2_000).then(() => "too late")]);
+    finish();
+    await Promise.all(crowd);
+    expect(winner).toMatchObject({ seq: 1 });
   });
 });
 

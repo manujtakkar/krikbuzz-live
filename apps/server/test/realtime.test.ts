@@ -83,6 +83,23 @@ describe("connecting", () => {
   });
 });
 
+it("turns new fans away when it is full, and keeps serving the ones it has", async () => {
+  const small = await startTestApp({ env: { MAX_SOCKETS: "2" } });
+  const [first, second] = [await TestSocket.open(small, "demo"), await TestSocket.open(small, "demo")];
+  const refused = await TestSocket.open(small, "demo");
+  expect(refused.messages).toMatchObject([{ type: "error", code: "unavailable" }]);
+  await waitFor(() => refused.closeCode !== null);
+  expect(refused.closeCode).toBe(1013); // "Try again later"
+  await small.bowlBall("demo");
+  await Promise.all([first.waitForSeq(1), second.waitForSeq(1)]);
+
+  second.close();
+  await waitFor(() => small.hub.connectionCount === 1);
+  const next = await TestSocket.open(small, "demo", 0);
+  await next.waitForSeq(1);
+  await small.close();
+});
+
 describe("reconnecting", () => {
   it("replays each missed ball once, in order, before live balls", async () => {
     const matchId = await app.newMatch();

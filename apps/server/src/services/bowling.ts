@@ -12,6 +12,7 @@ import {
   type PredictionResultMessage,
 } from "@krikbuzz/shared";
 import type { Db } from "../db/client";
+import { takeMatch } from "../db/locks";
 import { balls, matches } from "../db/schema";
 import { matchNotFound } from "../errors";
 import { toBallMessage } from "./matches";
@@ -40,8 +41,8 @@ export interface NotDueYet {
 }
 
 /**
- * Bowls one ball in one transaction. `FOR UPDATE` on the match row makes every writer wait its turn,
- * so any instance can call this at any time and `seq` still has no gaps or duplicates.
+ * Bowls one ball in one transaction. `takeMatch` makes every writer wait its turn, so any instance
+ * can call this at any time and `seq` still has no gaps or duplicates.
  * The caller publishes the ball only after this returns, when it is safely committed.
  */
 export async function bowlNextBall(
@@ -50,6 +51,7 @@ export async function bowlNextBall(
   options: BowlOptions = {},
 ): Promise<BowledBall | NotDueYet> {
   return db.transaction(async (tx) => {
+    await takeMatch(tx, matchId);
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!match) throw matchNotFound();
 

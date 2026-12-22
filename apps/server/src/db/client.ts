@@ -17,6 +17,8 @@ export type DbOrTx = Pick<Db, "select" | "insert" | "update" | "delete" | "execu
 
 export interface Database {
   db: Db;
+  /** The same data over connections kept for the ball loop. */
+  ballDb: Db;
   kind: "postgres" | "pglite";
   close(): Promise<void>;
 }
@@ -43,16 +45,10 @@ export async function openDatabase(options: { url?: string; dataDir?: string }):
   const folder = { migrationsFolder: migrationsFolder() };
 
   if (options.url) {
-    const pool = new pg.Pool({
-      connectionString: options.url,
-      max: 15,
-      connectionTimeoutMillis: 5_000,
-      // A stuck query must not freeze the ball loop.
-      statement_timeout: 10_000,
-      idle_in_transaction_session_timeout: 10_000,
-    });
-    // An idle connection that drops must not crash the process; the pool replaces it.
-    pool.on("error", (error) => console.error("Idle Postgres connection failed:", error.message));
+    const pool = openPool(options.url, 15);
+    // With one shared pool and a slow database, the next ball queued for a connection behind 3,000
+    // predictions and came 1.5 seconds late.
+    const ballPool = openPool(options.url, 2);
     const db = drizzlePg(pool, { schema });
     const lock = await pool.connect();
     try {
@@ -62,12 +58,31 @@ export async function openDatabase(options: { url?: string; dataDir?: string }):
       await lock.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]).catch(() => {});
       lock.release();
     }
-    return { db, kind: "postgres", close: () => pool.end() };
+    return {
+      db,
+      ballDb: drizzlePg(ballPool, { schema }),
+      kind: "postgres",
+      close: async () => void (await Promise.all([pool.end(), ballPool.end()])),
+    };
   }
 
   if (options.dataDir) mkdirSync(options.dataDir, { recursive: true });
   const client = await PGlite.create(options.dataDir);
   const db = drizzlePglite(client, { schema });
   await migratePglite(db, folder);
-  return { db, kind: "pglite", close: () => client.close() };
+  return { db, ballDb: db, kind: "pglite", close: () => client.close() };
+}
+
+function openPool(connectionString: string, max: number): pg.Pool {
+  const pool = new pg.Pool({
+    connectionString,
+    max,
+    connectionTimeoutMillis: 5_000,
+    // A stuck query must not freeze the ball loop.
+    statement_timeout: 10_000,
+    idle_in_transaction_session_timeout: 10_000,
+  });
+  // An idle connection that drops must not crash the process; the pool replaces it.
+  pool.on("error", (error) => console.error("Idle Postgres connection failed:", error.message));
+  return pool;
 }

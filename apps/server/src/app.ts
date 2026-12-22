@@ -68,7 +68,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const http = await createHttpServer(env);
   const { log } = http;
   const database = await openDatabase({ url: env.DATABASE_URL, dataDir: env.DATA_DIR });
-  const { db } = database;
+  const { db, ballDb } = database;
   log.info({ database: database.kind, redis: Boolean(env.REDIS_URL) }, "Storage is ready");
   if (env.NODE_ENV === "production" && database.kind === "pglite") {
     log.warn({}, "DATABASE_URL is not set: using embedded PGlite, which suits a single local instance only");
@@ -90,7 +90,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     limiter = new RedisRateLimiter(commands, log);
   }
 
-  const hub = new Hub(db, bus, log, options.hub);
+  const hub = new Hub(db, bus, log, { maxSockets: env.MAX_SOCKETS, ...options.hub });
   attachWebSocket(http.server, hub);
 
   await ensureMatch(db, DEMO_MATCH_ID, "Floodlit T20: Lynx v Herons");
@@ -124,7 +124,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const push = new PushService(db, log, pushSender.publicKey, options.pushSender ?? pushSender.send);
 
   async function bowl(matchId: string, bowlOptions?: BowlOptions): Promise<BowledBall | NotDueYet> {
-    const result = await bowlNextBall(db, matchId, bowlOptions);
+    const result = await bowlNextBall(ballDb, matchId, bowlOptions);
     if ("ball" in result) {
       // Only a committed ball is published, and always before anything that depends on it. Nothing
       // waits for Redis to confirm, so a stalled Redis cannot delay the next ball.
