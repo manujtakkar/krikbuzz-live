@@ -12,14 +12,9 @@ export function GroundControls() {
   const next = language === "en" ? "hi" : "en";
   return (
     <div className="absolute top-2 right-2 flex gap-1.5">
-      <button
-        className={button}
-        aria-label={next === "hi" ? "Show commentary in Hindi" : "Show commentary in English"}
-        onClick={() => chooseLanguage(next)}
-      >
-        <span lang={next} aria-hidden="true">
-          {next === "hi" ? "हिन्दी" : "English"}
-        </span>
+      <button className={button} onClick={() => chooseLanguage(next)}>
+        <span lang={next}>{next === "hi" ? "हिन्दी" : "English"}</span>
+        <span className="sr-only">. Show commentary in {next === "hi" ? "Hindi" : "English"}</span>
       </button>
       {canPlayRadio && (
         <button className={button} aria-pressed={isRadioOn} onClick={isRadioOn ? stopRadio : startRadio}>
