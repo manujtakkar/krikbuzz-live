@@ -1,16 +1,62 @@
 # Krikbuzz Live
 
-A realtime, mobile-first cricket match centre with AI. A demo T20 match between two invented teams is always live: a ball every 2.5 seconds, for ever. Fans watch without an account. After logging in they predict the runs in the next over, chat, and ask questions about the match.
+A live cricket match centre for the phone. Every ball reaches every fan within a second, a fan who loses the network misses nothing, and the AI cannot make up a fact.
 
-**What it does**
+**[Watch the match](https://krikbuzz-live-production-ffdae962.up.railway.app)** or **[test our claims yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)**. Watching needs no account.
 
-- **Live feed.** Every ball reaches every fan in order. A fan who loses the connection gets each missed ball exactly once.
-- **Predictions.** One guess per over, locked when the over starts, with a live leaderboard.
-- **Fan chat.** Rate limited and moderated in English and Hinglish.
-- **AI that cannot invent numbers.** Commentary and innings summaries are checked against the ball data. Answers are built from the database, and the model only picks which question is being asked.
-- **Extras.** Installable app with an offline scorecard, wicket push alerts, and voice questions.
+![A six on the live ground, with the scoreboard, the commentary and a card that says "You missed 3 balls"](docs/images/live.jpg)
 
-Every AI feature has a fallback, so the whole app works with no API key.
+## Try this first
+
+1. **Open the match on a phone.** Two invented teams play for ever, one ball every 2.5 seconds. Tap an older ball in the list to see it again on the ground.
+2. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
+3. **Press हिन्दी, then Listen.** The commentary comes in two languages, and as radio with the sound of the crowd.
+4. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
+5. **Log in** to predict the next over, chat and ask questions. Ask "Who is the top scorer?", then "Who will win?". The second one is refused, because the answer is not in the data.
+
+![Four phone screens: the live ground, the same in Hindi, an answer and a refusal from Ask, and the run chart](docs/images/phones.jpg)
+
+## What is different here
+
+- **The ground shows the data.** The server stores a stroke and a direction with each ball. The flight of the ball, the fielder who gets it, the wagon wheel and the commentary all follow from that.
+- **You do not have to believe us.** The page [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof) runs our four hardest promises from your own device and shows the server's live numbers.
+- **The AI may only use words that we know to be true or harmless.** Most filters look for bad words. We attacked ours with 69 invented lines and 46 got through, so we turned it around. Now none do.
+- **The crowd is real.** When a fan holds up a card, it goes up in the stands on everyone's screen.
+- **The win chance is calculated, not guessed.** Over 4,000 simulated matches, sides that it gave 75% won 76% of the time.
+- **It keeps going when things break.** Without Redis, without AI or with a server gone, the next ball still comes.
+
+## What we measured
+
+| Test                                            | Result                                                                                                          |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Live link, 50 clients for 60 seconds            | All 1,200 deliveries, in order, at most 40 ms after the first client and 178 ms after the server wrote the ball |
+| Live link, back after 8 seconds without network | All missed balls in order, 31 ms after the connection opened                                                    |
+| One server with 1 CPU and 512 MB of memory      | 25,000 fans at once. The last one had each ball after 223 ms                                                    |
+| 3,000 fans predict at the same time             | 1,100 predictions a second, and never more than 2.6 seconds between two balls                                   |
+| Redis is frozen for 9 seconds                   | The match goes on, with 2.8 seconds between two balls at most and none lost                                     |
+| The server that runs the match is killed        | Another one takes over, with 2.5 seconds between two balls at most                                              |
+
+[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) says how, and what would break first with 100,000 fans.
+
+## Every requirement, and how to check it
+
+| Requirement                                                                 | See it                                                                                               | Tests                                                                                                     |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Accounts, with roles checked on the server                                  | Sign up. `/simulate` answers 403 to a fan                                                            | [auth](apps/server/test/auth.test.ts)                                                                     |
+| Every delivery stored with a number, and a correct scoreboard               | [The balls](https://krikbuzz-live-production-ffdae962.up.railway.app/api/matches/demo/balls?since=0) | [engine](packages/shared/test/engine.test.ts), [200 full matches](packages/shared/test/simulator.test.ts) |
+| Every ball to every client within a second, and replay after a lost network | "Fill the ground" and "Lose the network"                                                             | [realtime](apps/server/test/realtime.test.ts), `npm run loadtest`                                         |
+| Predictions: locked at the start of the over, one per fan, live leaderboard | Predict, and "Tap ten times"                                                                         | [predictions](apps/server/test/predictions.test.ts)                                                       |
+| Chat: realtime, 5 messages in 10 seconds, moderated                         | Chat. A sixth message gets 429, a rude one 422                                                       | [chat](apps/server/test/chat.test.ts), [moderation](apps/server/test/moderation.test.ts)                  |
+| A line of commentary for every ball, from its data only                     | Live, and "Be the AI"                                                                                | [the check](apps/server/test/voices.test.ts), [the service](apps/server/test/commentary.test.ts)          |
+| Answers from stored data, or a refusal                                      | Ask                                                                                                  | [ask](apps/server/test/ask.test.ts)                                                                       |
+| Mobile layout, loading, empty and error states, keyboard and screen reader  | A phone, upright and sideways                                                                        | [browser tests](e2e/smoke.spec.ts), with an accessibility check of every tab at four sizes                |
+| Two servers connected by Redis                                              | One server is enough for the live link. The tests run two                                            | [redis](apps/server/test/redis.test.ts)                                                                   |
+| Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/warming.test.ts)                                                               |
+| Bonus: wicket alerts                                                        | Alerts                                                                                               | [push](apps/server/test/push.test.ts)                                                                     |
+| Bonus: installable, with the scorecard offline                              | Turn on flight mode and open the app again                                                           | [browser tests](e2e/smoke.spec.ts)                                                                        |
+| Bonus: ask by voice                                                         | Ask, then Speak                                                                                      | Needs a real microphone                                                                                   |
+
+![The page "Test it yourself", with 250 of 250 deliveries passed and an invented fifty refused](docs/images/proof.jpg)
 
 ## Architecture
 
@@ -44,7 +90,7 @@ A ball is committed to the database first and published second. Everything that 
 | `apps/server`         | Fastify API, WebSocket hub, AI layer, database schema and migrations              |
 | `apps/web`            | React app and service worker                                                      |
 | `scripts/loadtest.ts` | Load test                                                                         |
-| `e2e`                 | Browser smoke tests                                                               |
+| `e2e`                 | Browser tests                                                                     |
 
 ## Run it locally
 
@@ -80,6 +126,8 @@ Everything is optional in development. An empty value counts as not set.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                          | none           | The admin account, created or updated at startup                                                           |
 | `TRUST_PROXY`                                            | `false`        | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                   |
 | `BALL_INTERVAL_MS`                                       | `2500`         | Time between balls, 200 to 3000                                                                            |
+| `MAX_SOCKETS`                                            | `25000`        | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
+| `KEEP_BALLS`                                             | `500000`       | Older balls are deleted, so the disk never fills up. This is about two weeks, or 200 MB                    |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`                         | none           | AI providers. Gemini is tried first                                                                        |
 | `GEMINI_MODEL`, `GROQ_MODEL`                             | automatic      | Leave empty to pick from the provider's current model list                                                 |
 | `AI_PER_MINUTE`                                          | `12`           | Most AI requests per minute, shared by all features and instances                                          |
@@ -95,7 +143,7 @@ Everything is optional in development. An empty value counts as not set.
 | `npm run lint`                                                              | ESLint and formatting                                                                     |
 | `npm run typecheck`                                                         | Strict TypeScript in every package                                                        |
 | `npm test`                                                                  | Unit, contract, realtime, prediction, chat and AI tests. No network, no Docker            |
-| `npm run build && npm run test:e2e`                                         | Playwright in your installed Chrome: phone and desktop, reconnect, offline, accessibility |
+| `npm run build && npm run test:e2e`                                         | Playwright in your installed Chrome: four screen sizes, reconnect, offline, accessibility |
 | `npm run loadtest -- --url http://localhost:3000 --clients 50 --seconds 60` | Every ball to every client, once, in order, within 1 second. Exits with 1 if not          |
 | `npm run ai:check`                                                          | One live check of the AI provider. Needs a key                                            |
 
@@ -106,21 +154,23 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/postgres \
 TEST_REDIS_URL=redis://localhost:6379 npm run test:server
 ```
 
-`npm run commentary:warm` writes AI commentary for all four scripted matches in advance: 945 different balls in about 48 calls. A server with `COMMENTARY_WARMING=true` also does this in the background.
+[ci.yml](.github/workflows/ci.yml) runs these on GitHub with every push, except the last two. There the server tests also run on real Postgres and Redis.
+
+`npm run commentary:warm` writes AI commentary for all four scripted matches in advance: 945 different balls, in about 50 calls per language. A server with `COMMENTARY_WARMING=true` also does this in the background.
 
 ## Deployment
 
-The target is Railway with Postgres and Redis. Follow [docs/DEPLOY.md](docs/DEPLOY.md). The `Dockerfile` also works on any host that supports WebSockets. Migrations run at startup, and the server shuts down cleanly on SIGTERM.
+The live app runs on Railway with Postgres and Redis, and each push to `main` updates it. [docs/DEPLOY.md](docs/DEPLOY.md) has every step. The `Dockerfile` also works on any host that supports WebSockets. Migrations run at startup, and the server shuts down cleanly on SIGTERM.
 
 ## Known limits
 
-- **Every ball is kept.** That is about 34,560 rows a day, and `since=0` returns all of them. A long-running deployment needs an archive job.
+- **The match is simulated.** There are four scripts, played in a loop, so a dedicated fan could learn them.
+- **Most AI commentary is written ahead.** The scripts repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
+- **Balls are kept for about two weeks.** `since=0` starts at the previous match, so that a new viewer does not have to load all of them.
 - **PGlite is for one instance.** Use Postgres in production.
 - **Without Redis, run one instance.** Two would each serve only their own balls quickly and would repair the rest from the database.
 - **One Redis per deployment.** Two deployments that share one Redis would compete for the same ball timer.
-- **The match runs on scripts.** There are four, played in a loop, so a dedicated fan could learn them.
 - **Voice questions** need a browser with speech recognition. The button is hidden elsewhere.
-- **Load** has been tested with 50 clients per instance, not thousands. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) covers what would break first.
 
 ## More
 

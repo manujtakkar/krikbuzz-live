@@ -13,8 +13,8 @@ Choices made where the brief left room, and what each one costs.
 
 - **One `balls` table is the source of truth.** The scorecard is a fold over it. The match row also stores a snapshot of that fold, so nobody replays an innings to read the score. A test plays 200 seeded matches and checks that both agree.
 - **`seq` is contiguous.** It comes from `last_seq + 1` under a row lock, not from a database sequence, because a sequence leaves gaps when a transaction rolls back. Gap detection depends on this.
-- **All balls are kept,** about 34,560 a day. Nothing is pruned, and any old match can be read with `?round=<n>`.
-- **`since=0` starts at the previous match,** not at the first ball ever bowled. The brief says "every stored ball", but the demo never ends: after three days that is 100,000 balls and 60 MB for every viewer, and it would slow the live feed for everyone. Any other `since` still returns every ball after it, so a reconnecting fan always gets everything. The start only moves when a new match begins, so viewers who join together get the same balls. The history is also gzipped, which makes it about 15 times smaller.
+- **The newest 500,000 balls are kept,** which is about two weeks (`KEEP_BALLS`). A ball takes 400 bytes in Postgres, so each day adds 14 MB, and the disk of the Railway Trial holds 500 MB. A match that loops for ever would have filled it in less than a month and stopped. Older balls are deleted when an innings ends. The scorecard does not need them, because the match row has it.
+- **`since=0` starts at the previous match,** not at the first ball ever bowled. The brief says "every stored ball", but the demo never ends: after three days that is 100,000 balls and 60 MB for every viewer, and it would slow the live feed for everyone. Any other `since` returns every stored ball after it, so a reconnecting fan always gets everything. The start only moves when a new match begins, so viewers who join together get the same balls. The history is also gzipped, which makes it about 15 times smaller.
 - **The next ball is computed from the state and the seed.** There is no stored list of scripted balls. If an admin forces a six, the script simply carries on from the new state.
 - **A forced dismissal on a free hit becomes a run out,** since the engine rejects the others as illegal.
 - **Each ball stores what the batter did and where the ball went.** The ground, the wagon wheel, the commentary and its check all read these two fields, so they cannot disagree. They come from a random stream of their own, so adding them changed no score. Balls from before that have none, and the app shows them without a path.
@@ -92,7 +92,7 @@ Choices made where the brief left room, and what each one costs.
 - **A phone held sideways has its own layout.** The ground stands beside the tabs, as on a big screen. Below the scoreboard, less than half of it could be seen.
 - **On phones the connection status stands under the name.** "Reconnecting" did not fit beside it, and that is the word a fan most needs to read at that moment.
 - **`/proof` is loaded only when it is opened,** so it costs other visitors nothing.
-
+- **The 50 test fans on `/proof` come in one by one.** By the WebSocket standard, a browser may open only one connection to a server at a time. With 90 ms of latency, fan 50 got in after 18 seconds, and the first version of the test gave up after 15. So the page now shows them arriving and waits up to a minute. `npm run loadtest` opens all 50 at once, because Node has no such rule.
 - **A small store instead of a state library.** `lib/store.ts` is about 30 lines on top of React's `useSyncExternalStore`.
 - **The feed keeps the newest 120 balls** instead of using a virtual list.
 - **After 10 minutes away, the app loads the latest balls again** instead of replaying hundreds.

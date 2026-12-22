@@ -71,20 +71,37 @@ Rules that stay in force:
 - Railway Trial credit only: never upgrade, add a payment method or buy anything. If the Trial blocks something, stop and report the exact message.
 - The owner sets `ADMIN_PASSWORD` for production. `JWT_SECRET` is new for production.
 
-Real AI requests used for development checks: 8 of 20.
+Real AI requests used for development checks: about 20 of 20. No more without asking.
 
 - [x] `.env` is ignored by git and was never committed
 - [x] Shared AI limits: 12 a minute, 450 a day, 250 reserved for moderation and Ask
 - [x] Production image tested with 0.5 GB of memory, a `PORT` from the platform, Postgres and Redis
 - [x] Push to GitHub
 - [x] `GEMINI_MODEL` set to a Flash-Lite model that the key can use, and `npm run ai:check` run
-- [ ] Railway project with web, Postgres and Redis in Singapore, and a public domain
-- [ ] Live link: health, and a ball at least every 3 s for 2 minutes
-- [ ] Live link: one real Gemini request
-- [ ] Live link: 50 clients for 60 s
-- [ ] Live link: a restart keeps the data and `seq` continues
+- [x] Railway project with web, Postgres and Redis in Singapore, and a public domain. The owner did this in the browser, and each push to `main` updates it
+- [x] Live link: health, and a ball at least every 3 s. The longest gap over 378 balls was 2.6 s
+- [x] Live link: signup, login, predictions, chat, Ask and every error status, with real Gemini requests
+- [x] Live link: 50 clients for 60 s. All 1,200 deliveries in order, at most 40 ms after the first client
+- [x] Live link: a restart keeps the data and `seq` continues. Checked through several deployments
+
+## Phase 10: Audit against the problem statement, and what makes this different
+
+- [x] Live ground drawn from the stroke and direction stored with each ball, with replay of any ball
+- [x] Hindi commentary, match radio, cards in the crowd, win chance, run chart and wagon wheel
+- [x] AI check that allows known words instead of forbidding bad ones, tested with 69 invented lines
+- [x] `/proof`: anyone can test the four main promises against the live server
+- [x] Capacity measured with 1 CPU and 512 MB: 25,000 fans on one server
+- [x] Found and fixed by measuring: the starving ball, memory at 40,000 fans, the AI day, the 50-fan test on slow networks, the full disk
+- [x] Layouts from 320 px to a big screen, and for phones held sideways
+- [x] Picture and text for shared links
+- [x] CI workflow. Its steps were run in a Linux container
+- [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 
 ## Not verified
 
-- The Railway deployment, and `.railway/railway.ts` on a real project.
-- Voice questions with a real microphone, and installing on iOS or Android.
+These need the owner, a device or a login:
+
+- The admin login and the admin panel on the live link. Both are tested locally.
+- The first run of the CI workflow, on the Actions tab of GitHub.
+- Voice questions with a real microphone, the radio by ear, installing on iOS or Android, and a wicket alert from the live app.
+- `.railway/railway.ts` on a real project.

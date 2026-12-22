@@ -109,12 +109,14 @@ Returns `{ "match": {...}, "snapshot": {...} }`. `match` has the shape above. `s
 
 Returns every ball after `since`, oldest first. A `since` that is not a whole number gets 400.
 
-| Query                         | What you get                                                                                 |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `since=<n>`                   | Every ball after `n`, however many there are                                                 |
-| `since=0`, or nothing         | The previous match and the current one, from their first ball. This is for a new viewer      |
-| `last=<1-200>`                | The newest balls only                                                                        |
-| `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it. Every ball ever bowled is stored and can be read here |
+| Query                         | What you get                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `since=<n>`                   | Every stored ball after `n`, however many there are                                     |
+| `since=0`, or nothing         | The previous match and the current one, from their first ball. This is for a new viewer |
+| `last=<1-200>`                | The newest balls only                                                                   |
+| `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it                                                   |
+
+The newest 500,000 balls are stored, which is about two weeks (`KEEP_BALLS`). If `n` is older than that, the answer starts at the oldest ball that is left.
 
 The history is sent with gzip when the client accepts it.
 

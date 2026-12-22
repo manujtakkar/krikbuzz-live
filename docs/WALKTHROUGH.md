@@ -112,9 +112,11 @@ Before you start: open the site on a phone and a laptop. Log in as a fan on the 
 | 1:05 | Put the phone in flight mode for 10 seconds, then turn it off | "It tells me what I missed, and every ball is there, once and in order."                                                                        |
 | 1:30 | Ask "Who is the top scorer?", then "Who will win?"            | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so."                          |
 | 1:50 | Send a friendly chat message, then a rude one                 | "Two layers, a local filter and an AI check. If the AI is down, chat still works."                                                              |
-| 2:05 | Open "Test it yourself". Press the 50 fans button             | "Please do not believe us. This opens 50 connections from this laptop to the live server and checks every ball."                                |
+| 2:05 | Open "Test it yourself". Press the 50 fans button and go on   | "Please do not believe us. This opens 50 connections from this laptop to the live server and checks every ball."                                |
 | 2:25 | Under "Be the AI", type "Kohli hits his third six in a row!"  | "This is the check that stands between the model and the fans. Try to get an invented fact past it."                                            |
-| 2:45 | Give a judge the phone                                        | "The page works on yours too."                                                                                                                  |
+| 2:45 | Point at "250 of 250", then give a judge the phone            | "The page works on yours too."                                                                                                                  |
+
+The 50 fans need about half a minute: a browser lets them in one by one, and then they watch 5 balls. The result is there when you are done with "Be the AI".
 
 If the internet fails, the same demo works on a laptop with `npm run dev`. The Scorecard tab also opens in flight mode.
 
@@ -148,7 +150,7 @@ Lines with the AI label are. Most are written ahead in batches and stored, becau
 We rely on transactions, locks and a unique constraint. Together they give us numbering without gaps, fair locking and no double predictions.
 
 **10. What would you do next?**
-Connect a real scoring feed in place of the simulator. The engine, the hub and the app would stay the same. Then archive old balls, make the messages shorter, and add tools for chat moderators.
+Connect a real scoring feed in place of the simulator. The engine, the hub and the app would stay the same. Then make the messages shorter, and add tools for chat moderators.
 
 ## Three more that a careful judge may ask
 
@@ -156,7 +158,13 @@ Connect a real scoring feed in place of the simulator. The engine, the hub and t
 Real. The server stores a stroke and a direction with each ball. The path of the ball, the fielder who gets it, the rope and the stands all follow from that. Press any older ball in the list to see it again. The wagon wheel on the scorecard uses the same data.
 
 **How do you know the win chance is honest?**
-We checked it like a weather forecast: over 4,000 simulated matches, it has to rain on 30% of the days that it says 30%. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).
+We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).
 
 **What did you find when you tested your own claims?**
-Three things that all tests had missed: the starving ball, the server that died at 40,000 fans, and a daily AI budget that came back hours too late. Each one is fixed, and each one has a test now.
+Five things that all tests had missed. Each one is fixed and has a test now:
+
+- The next ball was starving when many fans predicted at once.
+- One server died at 40,000 fans.
+- The daily AI budget came back hours too late.
+- Our own 50-fan test failed on slow networks. A browser opens only one connection to a server at a time, so the last fan got in after our time limit.
+- The match loops for ever, but the disk is small. It would have been full in less than a month.

@@ -2,9 +2,11 @@
 
 This puts Krikbuzz Live on a public address, always on, with Postgres and Redis. It needs no earlier experience with Railway.
 
-**Cost.** This fits in the Railway Trial, a one-time credit of $5, for as long as the credit lasts. In a local test with 50 clients, the app used about 80 MB of memory. After the Trial, the Hobby plan was $5 a month when this was written (December 2026). Check [railway.com/pricing](https://railway.com/pricing), and watch the usage page.
+**Cost.** This fits in the Railway Trial, a one-time credit of $5. **The Trial ends after 30 days, or earlier when the credit is used, and then the app stops.** Watch the usage page. After the Trial, the Hobby plan was $5 a month when this was written (December 2026). Check [railway.com/pricing](https://railway.com/pricing).
 
-**Not yet tried.** The Docker image has been run and tested locally, on real Postgres and Redis. These Railway steps follow Railway's documentation, but have not been run against a real project. Where the documentation was unclear, the step says how to check.
+**Size.** The live app uses about 130 MB of memory. The Trial gives the database a disk of 0.5 GB. The app keeps two weeks of balls, which take about 200 MB, and deletes older ones.
+
+**Tried.** The live app was set up in the browser in this way in December 2026. Only `.railway/railway.ts` has not been tried on a real project.
 
 ## 1. Choose the region first
 
@@ -55,6 +57,7 @@ openssl rand -hex 32 | tr -d '\n' | pbcopy
 
 - The server does not start without `JWT_SECRET`, or with only one of `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 - Without the three `VAPID` variables, everything works except wicket alerts. Keep the same keys for good, because new ones cancel every existing subscription.
+- `MAX_SOCKETS` and `KEEP_BALLS` need no value either. Their defaults suit a server with 0.5 GB of memory and a disk of 0.5 GB.
 - The AI limits need no variables. The defaults are 12 requests a minute and 450 a day, which fits a Gemini free tier of 15 and 500. The larger Flash models allow far fewer free requests, so stay with Flash-Lite.
 
 ## 5. Check the service settings
