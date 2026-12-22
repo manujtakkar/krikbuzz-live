@@ -9,11 +9,13 @@ import {
   type ForcedOutcome,
   type InningsState,
   type MatchState,
+  type PredictionResultMessage,
 } from "@krikbuzz/shared";
 import type { Db } from "../db/client";
 import { balls, matches } from "../db/schema";
 import { matchNotFound } from "../errors";
 import { toBallMessage } from "./matches";
+import { settlePredictions } from "./predictions";
 
 export interface BowlOptions {
   /** Admin-chosen outcome. Without it the script decides. */
@@ -28,6 +30,8 @@ export interface BowledBall {
   state: MatchState;
   /** The innings the ball belongs to, which may just have ended. */
   innings: InningsState;
+  /** Set when the ball ended an over or innings, so predictions were settled. */
+  settled: PredictionResultMessage | null;
 }
 
 /** Returned instead of a ball when `minGapMs` has not passed yet. */
@@ -93,11 +97,12 @@ export async function bowlNextBall(
         ts: now,
       })
       .returning();
+    const settled = await settlePredictions(tx, matchId, round, innings);
     await tx
       .update(matches)
       .set({ round, lastSeq: seq, state, lastBallAt: now })
       .where(eq(matches.id, matchId));
 
-    return { ball: toBallMessage(row!), state, innings };
+    return { ball: toBallMessage(row!), state, innings, settled };
   });
 }

@@ -7,6 +7,8 @@ import { loadEnv, type Env } from "../src/env";
 import type { BowlOptions } from "../src/services/bowling";
 import { ensureMatch } from "../src/services/matches";
 
+export const ADMIN = { email: "admin@example.com", password: "admin-password-1" };
+
 export interface TestApp extends App {
   url: string;
   env: Env;
@@ -27,6 +29,8 @@ export async function startTestApp(options: AppOptions & { env?: NodeJS.ProcessE
     LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "silent",
     DATABASE_URL: await createPostgresDatabase(),
     REDIS_URL: process.env.TEST_REDIS_URL,
+    ADMIN_EMAIL: ADMIN.email,
+    ADMIN_PASSWORD: ADMIN.password,
     ...extraEnv,
   });
   const inMemory = { ...env, DATA_DIR: extraEnv?.DATA_DIR ?? (undefined as unknown as string) };
@@ -106,4 +110,18 @@ export async function waitFor(condition: () => boolean | Promise<boolean>, timeo
     if (Date.now() > deadline) throw new Error("Timed out waiting for a condition");
     await sleep(10);
   }
+}
+
+let userCount = 0;
+export async function newFan(app: TestApp, name = "Asha"): Promise<{ token: string; id: string }> {
+  const email = `fan${++userCount}-${randomUUID().slice(0, 6)}@example.com`;
+  const { status, body } = await request(app, "POST", "/api/auth/signup", {
+    body: { email, password: "correct-horse", name },
+  });
+  if (status !== 201) throw new Error(`Signup failed: ${JSON.stringify(body)}`);
+  return { token: body.token, id: body.user.id };
+}
+
+export async function adminToken(app: TestApp): Promise<string> {
+  return (await request(app, "POST", "/api/auth/login", { body: ADMIN })).body.token;
 }

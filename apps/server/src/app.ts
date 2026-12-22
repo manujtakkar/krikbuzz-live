@@ -1,26 +1,37 @@
 import type { FastifyInstance } from "fastify";
 import type { Redis } from "ioredis";
+import type { BroadcastMessage } from "@krikbuzz/shared";
 import { openDatabase, type Database } from "./db/client";
 import type { Env } from "./env";
 import { createHttpServer } from "./http";
 import { MemoryBus, RedisBus, type EventBus } from "./infra/bus";
 import { LocalLease, RedisLease, type Lease } from "./infra/lease";
+import { MemoryRateLimiter, RedisRateLimiter, type RateLimiter } from "./infra/rateLimiter";
 import { connectRedis } from "./infra/redis";
+import { Hub, type HubOptions } from "./realtime/hub";
+import { attachWebSocket } from "./realtime/websocket";
+import { authRoutes, createGuards } from "./routes/auth";
 import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
+import { predictionRoutes } from "./routes/predictions";
+import { simulateRoutes } from "./routes/simulate";
+import { AuthService } from "./services/auth";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
 import { DEMO_MATCH_ID, ensureMatch } from "./services/matches";
+import { getLeaderboard } from "./services/predictions";
 import { MatchRunner } from "./services/runner";
 
 export interface AppOptions {
   /** Starts the timer that bowls the demo match. Tests turn it off and bowl by hand. */
   autoBowl?: boolean;
+  hub?: HubOptions;
 }
 
 export interface App {
   http: FastifyInstance;
   database: Database;
   bus: EventBus;
+  hub: Hub;
   bowl(matchId: string, options?: BowlOptions): Promise<BowledBall | NotDueYet>;
   close(): Promise<void>;
 }
@@ -35,6 +46,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const redis: Redis[] = [];
   let bus: EventBus = new MemoryBus();
   let lease: Lease = new LocalLease();
+  let limiter: RateLimiter = new MemoryRateLimiter();
   if (env.REDIS_URL) {
     // A subscribed connection cannot run other commands, so pub/sub needs its own.
     const commands = connectRedis(env.REDIS_URL, log);
@@ -42,21 +54,38 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     redis.push(commands, subscriber);
     bus = new RedisBus(commands, subscriber, log);
     lease = new RedisLease(commands);
+    limiter = new RedisRateLimiter(commands, log);
   }
 
+  const hub = new Hub(db, bus, log, options.hub);
+  attachWebSocket(http.server, hub);
+
   await ensureMatch(db, DEMO_MATCH_ID, "Floodlit T20: Lynx v Herons");
+
+  /** Publishing never throws: a lost ball is found in the database, and the rest is not critical. */
+  async function publish(message: BroadcastMessage): Promise<void> {
+    await bus
+      .publish(message.matchId, message)
+      .catch((error: unknown) => log.warn({ err: error, type: message.type }, "Could not publish"));
+  }
 
   async function bowl(matchId: string, bowlOptions?: BowlOptions): Promise<BowledBall | NotDueYet> {
     const result = await bowlNextBall(db, matchId, bowlOptions);
     if ("ball" in result) {
-      // The ball is committed. If publishing fails, the hub finds the ball in the database.
-      await bus
-        .publish(matchId, result.ball)
-        .catch((error: unknown) =>
-          log.warn({ err: error, seq: result.ball.seq }, "Could not publish a ball"),
-        );
+      // Only a committed ball is published, and always before anything that depends on it.
+      await publish(result.ball);
+      afterBall(result).catch((error: unknown) => log.error({ err: error }, "Follow-up work failed"));
     }
     return result;
+  }
+
+  /** Everything here happens after the ball is out, and nothing waits for it. */
+  async function afterBall({ ball, settled }: BowledBall): Promise<void> {
+    if (settled) {
+      await publish(settled);
+      const leaderboard = await getLeaderboard(db, ball.matchId);
+      await publish({ type: "leaderboard", matchId: ball.matchId, leaderboard });
+    }
   }
 
   const runner = new MatchRunner(
@@ -65,18 +94,32 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     env.BALL_INTERVAL_MS,
     log,
   );
-  if (options.autoBowl ?? true) runner.start();
+  const auth = new AuthService(db, limiter, env.JWT_SECRET);
+  if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD) await auth.ensureAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
 
+  const guards = createGuards(http, auth);
   healthRoutes(http);
+  authRoutes(http, auth, guards);
   matchRoutes(http, db);
+  predictionRoutes(http, db, guards);
+  simulateRoutes(http, db, guards, async (matchId, outcome) => {
+    const result = await bowl(matchId, { outcome });
+    if (!("ball" in result)) throw new Error("A ball without a minimum gap is always due");
+    return result.ball;
+  });
+
+  // Start only when everything is ready, so the first ball finds every listener in place.
+  if (options.autoBowl ?? true) runner.start();
 
   return {
     http,
     database,
     bus,
+    hub,
     bowl,
     async close() {
       await runner.stop();
+      hub.close();
       await http.close();
       await bus.close();
       for (const connection of redis) connection.disconnect();

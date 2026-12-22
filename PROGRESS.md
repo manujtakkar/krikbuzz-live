@@ -18,17 +18,17 @@ Resume from the first unchecked item. A phase is done only when its checks have 
 
 ## Phase 3: Realtime
 
-- [ ] Event bus (memory and Redis)
-- [ ] Hub with replay, gap fill, ring buffer, ping, backpressure
-- [ ] Realtime tests
-- [ ] Load test script
+- [x] Event bus (memory and Redis)
+- [x] Hub with replay, gap fill, ring buffer, ping, backpressure
+- [x] Realtime tests
+- [x] Load test script
 
 ## Phase 4: Auth and predictions
 
-- [ ] Signup, login, admin seed, failed-login limit
-- [ ] Predictions: locking, unique, settlement, void
-- [ ] Leaderboard and broadcasts
-- [ ] `POST /simulate`
+- [x] Signup, login, admin seed, failed-login limit
+- [x] Predictions: locking, unique, settlement, void
+- [x] Leaderboard and broadcasts
+- [x] `POST /simulate`
 
 ## Phase 5: AI, chat and ask
 

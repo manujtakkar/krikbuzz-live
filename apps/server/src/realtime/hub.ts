@@ -1,0 +1,338 @@
+import type { WebSocket } from "ws";
+import type { BallMessage, BroadcastMessage, ErrorMessage } from "@krikbuzz/shared";
+import type { Db } from "../db/client";
+import { HttpError } from "../errors";
+import type { EventBus } from "../infra/bus";
+import type { Logger } from "../logger";
+import { getBallsAfter, getMatch, toStateMessage } from "../services/matches";
+
+/** Balls kept in memory per match, so a mass reconnect does not reach the database. */
+const RING_SIZE = 1_000;
+const REPLAY_CHUNK = 200;
+/** A socket this far behind is dropped. It reconnects with `since` and misses nothing. */
+const MAX_BUFFERED_BYTES = 1_000_000;
+const MAX_BUFFERED_FRAMES = 5_000;
+
+export interface HubOptions {
+  pingMs?: number;
+  /** How often to look in the database for balls the bus never delivered. */
+  sweepMs?: number;
+  /** Quiet time after which that check runs. */
+  quietMs?: number;
+}
+
+/** A message that has already been turned into JSON. Only balls have a seq. */
+interface Frame {
+  seq: number | null;
+  json: string;
+}
+
+interface Client {
+  socket: WebSocket;
+  /** While replaying, live frames wait in `buffer` so they arrive after the missed balls. */
+  mode: "replay" | "live";
+  buffer: Frame[];
+  lastSentSeq: number;
+  isAlive: boolean;
+}
+
+/** All sockets on this instance that watch one match. */
+class Room {
+  readonly clients = new Set<Client>();
+  /** The newest balls, contiguous and oldest first. */
+  private ring: Frame[] = [];
+  private lastSeq = 0;
+  private lastBallAt = Date.now();
+  /** Messages are handled one at a time, so filling a gap can never reorder them. */
+  private queue: Promise<void> = Promise.resolve();
+  private stateCache: { forSeq: number; value: Promise<{ json: string; lastSeq: number }> } | undefined;
+
+  constructor(
+    private readonly matchId: string,
+    private readonly db: Db,
+    private readonly log: Logger,
+  ) {}
+
+  /** Loads the newest balls. Runs after subscribing, so nothing is missed in between. */
+  async load(): Promise<void> {
+    const { lastSeq } = await getMatch(this.db, this.matchId);
+    this.lastSeq = Math.max(0, lastSeq - RING_SIZE);
+    await this.catchUp();
+  }
+
+  receive(message: BroadcastMessage): void {
+    this.enqueue(async () => {
+      if (message.type !== "ball") {
+        if (message.type === "commentary") this.addCommentaryToRing(message);
+        this.broadcast({ seq: null, json: JSON.stringify(message) });
+        return;
+      }
+      // A jump in seq means the bus lost or reordered a message. Read the missing balls first.
+      if (message.seq > this.lastSeq + 1) await this.catchUp(message.seq);
+      if (message.seq === this.lastSeq + 1) this.addBall(message);
+    });
+  }
+
+  /** Finds balls whose bus message never came, including the newest one. */
+  sweep(quietMs: number): void {
+    if (this.clients.size === 0 || Date.now() - this.lastBallAt < quietMs) return;
+    this.enqueue(() => this.catchUp());
+  }
+
+  /**
+   * The current snapshot, already serialised. Many sockets connecting between two balls share one
+   * database read.
+   */
+  state(): Promise<{ json: string; lastSeq: number }> {
+    if (this.stateCache?.forSeq !== this.lastSeq) {
+      const value = getMatch(this.db, this.matchId).then((match) => ({
+        json: JSON.stringify(toStateMessage(match)),
+        lastSeq: match.lastSeq,
+      }));
+      this.stateCache = { forSeq: this.lastSeq, value };
+      value.catch(() => (this.stateCache = undefined));
+    }
+    return this.stateCache.value;
+  }
+
+  /** The next chunk of balls after `since`: from memory when possible, otherwise from Postgres. */
+  async ballsAfter(since: number): Promise<Frame[]> {
+    const first = this.ring[0]?.seq;
+    if (typeof first === "number" && since >= first - 1) {
+      const start = since - first + 1;
+      return this.ring.slice(start, start + REPLAY_CHUNK);
+    }
+    return (await getBallsAfter(this.db, this.matchId, since, { limit: REPLAY_CHUNK })).map(toFrame);
+  }
+
+  private enqueue(task: () => Promise<void>): void {
+    this.queue = this.queue.then(task).catch((error: unknown) => {
+      // The next ball or sweep tries the same gap again, so nothing is skipped.
+      this.log.error({ err: error, matchId: this.matchId }, "Could not process a live message");
+    });
+  }
+
+  /** Reads and delivers every stored ball after `lastSeq`, up to but not including `before`. */
+  private async catchUp(before?: number): Promise<void> {
+    for (;;) {
+      const missed = await getBallsAfter(this.db, this.matchId, this.lastSeq, { before });
+      if (missed.length === 0) return;
+      for (const ball of missed) this.addBall(ball);
+    }
+  }
+
+  private addBall(ball: BallMessage): void {
+    const frame = toFrame(ball);
+    this.lastSeq = ball.seq;
+    this.lastBallAt = Date.now();
+    this.ring.push(frame);
+    if (this.ring.length > RING_SIZE) this.ring.shift();
+    this.broadcast(frame);
+  }
+
+  private addCommentaryToRing(message: Extract<BroadcastMessage, { type: "commentary" }>): void {
+    const frame = this.ring[message.ballSeq - (this.ring[0]?.seq ?? 0)];
+    if (frame?.seq !== message.ballSeq) return;
+    const ball = JSON.parse(frame.json) as BallMessage;
+    frame.json = JSON.stringify({ ...ball, commentary: message.text, commentarySource: message.source });
+  }
+
+  private broadcast(frame: Frame): void {
+    for (const client of this.clients) {
+      if (client.mode === "live") this.sendLive(client, frame);
+      else if (client.buffer.length < MAX_BUFFERED_FRAMES) client.buffer.push(frame);
+      else client.socket.terminate();
+    }
+  }
+
+  private sendLive(client: Client, frame: Frame): void {
+    if (client.socket.bufferedAmount > MAX_BUFFERED_BYTES) {
+      client.socket.terminate();
+      return;
+    }
+    if (frame.seq !== null) {
+      if (frame.seq <= client.lastSentSeq) return;
+      if (frame.seq > client.lastSentSeq + 1) {
+        // This socket missed something. Send it through replay again before it sees this ball.
+        client.mode = "replay";
+        client.buffer = [frame];
+        this.replay(client).catch(() => client.socket.terminate());
+        return;
+      }
+      client.lastSentSeq = frame.seq;
+    }
+    client.socket.send(frame.json);
+  }
+
+  /**
+   * Sends every ball after `client.lastSentSeq`, then the frames buffered meanwhile, then switches
+   * to live. The last read, the flush and the switch run with no `await` between them, so no ball
+   * can slip through.
+   */
+  async replay(client: Client): Promise<void> {
+    let emptyReads = 0;
+    while (client.socket.readyState === client.socket.OPEN) {
+      const chunk = await this.ballsAfter(client.lastSentSeq);
+      if (chunk.length > 0) {
+        emptyReads = 0;
+        await this.sendChunk(client, chunk);
+        continue;
+      }
+      if (this.flushBuffer(client)) {
+        client.mode = "live";
+        return;
+      }
+      // A buffered ball is ahead of the database. That should not happen; let the client reconnect.
+      if (++emptyReads > 5) throw new Error("Replay could not close a gap");
+    }
+  }
+
+  /** Waits until the chunk has left the process, so a slow client is never sent too much at once. */
+  private sendChunk(client: Client, chunk: Frame[]): Promise<void> {
+    return new Promise((resolve, reject) => {
+      chunk.forEach((frame, index) => {
+        const isLast = index === chunk.length - 1;
+        client.socket.send(frame.json, isLast ? (error) => (error ? reject(error) : resolve()) : undefined);
+      });
+      client.lastSentSeq = chunk.at(-1)!.seq!;
+    });
+  }
+
+  /** Returns false when the next buffered ball does not follow the last one sent. */
+  private flushBuffer(client: Client): boolean {
+    let frame: Frame | undefined;
+    while ((frame = client.buffer[0])) {
+      if (frame.seq !== null && frame.seq > client.lastSentSeq + 1) return false;
+      client.buffer.shift();
+      if (frame.seq !== null) {
+        if (frame.seq <= client.lastSentSeq) continue;
+        client.lastSentSeq = frame.seq;
+      }
+      client.socket.send(frame.json);
+    }
+    return true;
+  }
+}
+
+const toFrame = (ball: BallMessage): Frame => ({ seq: ball.seq, json: JSON.stringify(ball) });
+
+/** Owns every WebSocket on this instance. */
+export class Hub {
+  private readonly rooms = new Map<string, Promise<Room>>();
+  private readonly timers: NodeJS.Timeout[];
+  private connections = 0;
+
+  constructor(
+    private readonly db: Db,
+    private readonly bus: EventBus,
+    private readonly log: Logger,
+    options: HubOptions = {},
+  ) {
+    const { pingMs = 25_000, sweepMs = 1_000, quietMs = 3_000 } = options;
+    this.timers = [
+      setInterval(() => void this.forEachRoom(pingClients), pingMs),
+      setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs)), sweepMs),
+    ];
+  }
+
+  /** Sockets open on this instance. */
+  get connectionCount(): number {
+    return this.connections;
+  }
+
+  /** Serves one new socket. `since` is the raw query value, because it is untrusted. */
+  async connect(socket: WebSocket, matchId: string, since: string | null): Promise<void> {
+    this.connections += 1;
+    socket.on("close", () => (this.connections -= 1));
+    socket.on("error", () => socket.terminate());
+    if (since !== null && !/^\d{1,10}$/.test(since)) {
+      return refuse(socket, "invalid_since", "since must be a whole number, 0 or more.");
+    }
+    let room: Room;
+    try {
+      room = await this.openRoom(matchId);
+    } catch (error) {
+      if (error instanceof HttpError) return refuse(socket, "match_not_found", error.message);
+      this.log.error({ err: error, matchId }, "Could not open a match room");
+      return refuse(socket, "unavailable", "The match could not be loaded. Try again.");
+    }
+
+    const client: Client = { socket, mode: "replay", buffer: [], lastSentSeq: 0, isAlive: true };
+    socket.on("pong", () => (client.isAlive = true));
+    socket.on("close", () => room.clients.delete(client));
+    // Registering before reading anything is what makes the replay safe.
+    room.clients.add(client);
+    if (socket.readyState !== socket.OPEN) {
+      room.clients.delete(client);
+      return;
+    }
+    try {
+      const state = await room.state();
+      socket.send(state.json);
+      // No `since` means live only. A `since` from the future is treated the same way.
+      client.lastSentSeq = Math.min(since === null ? Infinity : Number(since), state.lastSeq);
+      await room.replay(client);
+    } catch (error) {
+      this.log.warn({ err: error, matchId }, "Dropped a socket during replay");
+      socket.terminate();
+    }
+  }
+
+  close(): void {
+    for (const timer of this.timers) clearInterval(timer);
+    void this.forEachRoom((room) => {
+      // 1012 means "service restart". Clients reconnect with `since`.
+      for (const { socket } of room.clients) {
+        socket.close(1012, "Server restarting");
+        setTimeout(() => socket.terminate(), 500).unref();
+      }
+    });
+  }
+
+  private openRoom(matchId: string): Promise<Room> {
+    let room = this.rooms.get(matchId);
+    if (!room) {
+      room = this.createRoom(matchId);
+      this.rooms.set(matchId, room);
+      room.catch(() => this.rooms.delete(matchId));
+    }
+    return room;
+  }
+
+  private async createRoom(matchId: string): Promise<Room> {
+    await getMatch(this.db, matchId); // Throws a 404 before anything is allocated.
+    const room = new Room(matchId, this.db, this.log);
+    const early: BroadcastMessage[] = [];
+    let isLoaded = false;
+    await this.bus.subscribe(matchId, (message) => (isLoaded ? room.receive(message) : early.push(message)));
+    await room.load();
+    isLoaded = true;
+    for (const message of early) room.receive(message);
+    return room;
+  }
+
+  private async forEachRoom(action: (room: Room) => void): Promise<void> {
+    for (const pending of this.rooms.values()) {
+      const room = await pending.catch(() => null);
+      if (room) action(room);
+    }
+  }
+}
+
+function pingClients(room: Room): void {
+  for (const client of room.clients) {
+    if (!client.isAlive) {
+      client.socket.terminate();
+      continue;
+    }
+    client.isAlive = false;
+    client.socket.ping();
+  }
+}
+
+/** Browsers cannot read an HTTP error from a failed upgrade, so say why and then close. */
+function refuse(socket: WebSocket, code: ErrorMessage["code"], message: string): void {
+  const error: ErrorMessage = { type: "error", code, message };
+  socket.send(JSON.stringify(error));
+  socket.close(code === "match_not_found" ? 4404 : code === "invalid_since" ? 4400 : 1013, code);
+}
