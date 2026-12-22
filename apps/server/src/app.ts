@@ -1,6 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { Redis } from "ioredis";
-import type { BroadcastMessage } from "@krikbuzz/shared";
+import { MATCH_SCRIPTS, type BroadcastMessage } from "@krikbuzz/shared";
+import { createLlm } from "./ai";
+import { AiCache } from "./ai/cache";
+import type { Llm } from "./ai/llm";
 import { openDatabase, type Database } from "./db/client";
 import type { Env } from "./env";
 import { createHttpServer } from "./http";
@@ -10,21 +13,32 @@ import { MemoryRateLimiter, RedisRateLimiter, type RateLimiter } from "./infra/r
 import { connectRedis } from "./infra/redis";
 import { Hub, type HubOptions } from "./realtime/hub";
 import { attachWebSocket } from "./realtime/websocket";
+import { askRoutes } from "./routes/ask";
 import { authRoutes, createGuards } from "./routes/auth";
+import { chatRoutes } from "./routes/chat";
 import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
 import { predictionRoutes } from "./routes/predictions";
 import { simulateRoutes } from "./routes/simulate";
 import { AuthService } from "./services/auth";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
-import { DEMO_MATCH_ID, ensureMatch } from "./services/matches";
+import { CommentaryService } from "./services/commentary";
+import { summariseInnings } from "./services/inningsSummary";
+import { DEMO_MATCH_ID, ensureMatch, getMatch } from "./services/matches";
 import { getLeaderboard } from "./services/predictions";
 import { MatchRunner } from "./services/runner";
+
+const WARM_INTERVAL_MS = 15 * 60_000;
+const WARM_PAUSE_MS = 5_000;
 
 export interface AppOptions {
   /** Starts the timer that bowls the demo match. Tests turn it off and bowl by hand. */
   autoBowl?: boolean;
   hub?: HubOptions;
+  /** Replaces the providers chosen from the environment. Tests always pass a fake or none. */
+  llm?: Llm;
+  /** Shortest time between live commentary calls. */
+  commentaryGapMs?: number;
 }
 
 export interface App {
@@ -46,6 +60,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const redis: Redis[] = [];
   let bus: EventBus = new MemoryBus();
   let lease: Lease = new LocalLease();
+  let warmLease: Lease = new LocalLease();
   let limiter: RateLimiter = new MemoryRateLimiter();
   if (env.REDIS_URL) {
     // A subscribed connection cannot run other commands, so pub/sub needs its own.
@@ -53,7 +68,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     const subscriber = connectRedis(env.REDIS_URL, log);
     redis.push(commands, subscriber);
     bus = new RedisBus(commands, subscriber, log);
-    lease = new RedisLease(commands);
+    lease = new RedisLease(commands, "krikbuzz:runner", 3_000);
+    warmLease = new RedisLease(commands, "krikbuzz:warm", 120_000);
     limiter = new RedisRateLimiter(commands, log);
   }
 
@@ -62,6 +78,11 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   await ensureMatch(db, DEMO_MATCH_ID, "Floodlit T20: Lynx v Herons");
 
+  /** Runs work that nothing waits for, and logs its errors. */
+  function background(work: Promise<unknown>, failure: string): void {
+    work.catch((error: unknown) => log.error({ err: error }, failure));
+  }
+
   /** Publishing never throws: a lost ball is found in the database, and the rest is not critical. */
   async function publish(message: BroadcastMessage): Promise<void> {
     await bus
@@ -69,18 +90,34 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
       .catch((error: unknown) => log.warn({ err: error, type: message.type }, "Could not publish"));
   }
 
+  const llm = options.llm ?? createLlm(env, db, log);
+  const cache = new AiCache(db);
+  const commentary = new CommentaryService({
+    db,
+    llm,
+    cache,
+    log,
+    publish,
+    liveGapMs: options.commentaryGapMs,
+  });
+
   async function bowl(matchId: string, bowlOptions?: BowlOptions): Promise<BowledBall | NotDueYet> {
     const result = await bowlNextBall(db, matchId, bowlOptions);
     if ("ball" in result) {
       // Only a committed ball is published, and always before anything that depends on it.
       await publish(result.ball);
-      afterBall(result).catch((error: unknown) => log.error({ err: error }, "Follow-up work failed"));
+      background(afterBall(result), "Follow-up work failed");
     }
     return result;
   }
 
   /** Everything here happens after the ball is out, and nothing waits for it. */
-  async function afterBall({ ball, settled }: BowledBall): Promise<void> {
+  async function afterBall({ ball, settled, innings, state }: BowledBall): Promise<void> {
+    background(commentary.onBall(ball), "Commentary failed");
+    if (innings.complete) {
+      const deps = { db, llm, cache, log, publish };
+      background(summariseInnings(deps, ball.matchId, ball.round, innings, state), "Innings summary failed");
+    }
     if (settled) {
       await publish(settled);
       const leaderboard = await getLeaderboard(db, ball.matchId);
@@ -108,8 +145,31 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     return result.ball;
   });
 
+  chatRoutes(http, { db, limiter, llm, log, publish }, guards);
+  askRoutes(http, { db, llm, limiter }, guards);
+
   // Start only when everything is ready, so the first ball finds every listener in place.
-  if (options.autoBowl ?? true) runner.start();
+  let warmTimer: NodeJS.Timeout | undefined;
+  if (options.autoBowl ?? true) {
+    runner.start();
+    warmTimer = keepCommentaryWarm();
+  }
+
+  /** Fills the commentary cache now, and looks again later in case the budget ran out part-way. */
+  function keepCommentaryWarm(): NodeJS.Timeout {
+    const run = async () => {
+      if (!llm.isAvailable()) return;
+      const { round } = await getMatch(db, DEMO_MATCH_ID);
+      const result = await commentary.warm({
+        firstScript: (round - 1) % MATCH_SCRIPTS.length,
+        pauseMs: WARM_PAUSE_MS,
+        lease: warmLease,
+      });
+      log.info(result, "Commentary cache checked");
+    };
+    background(run(), "Warming the commentary cache failed");
+    return setInterval(() => background(run(), "Warming the commentary cache failed"), WARM_INTERVAL_MS);
+  }
 
   return {
     http,
@@ -118,6 +178,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     hub,
     bowl,
     async close() {
+      clearInterval(warmTimer);
+      commentary.stop();
       await runner.stop();
       hub.close();
       await http.close();

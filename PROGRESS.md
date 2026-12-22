@@ -32,11 +32,11 @@ Resume from the first unchecked item. A phase is done only when its checks have 
 
 ## Phase 5: AI, chat and ask
 
-- [ ] Provider chain, breaker, budget
-- [ ] Moderation and chat
-- [ ] Commentary: facts, validation, cache, warm, live queue
-- [ ] Ask the match
-- [ ] Innings summary
+- [x] Provider chain, breaker, budget
+- [x] Moderation and chat
+- [x] Commentary: facts, validation, cache, warm, live queue
+- [x] Ask the match
+- [x] Innings summary
 
 ## Phase 6: Web app
 

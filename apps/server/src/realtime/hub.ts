@@ -98,7 +98,7 @@ class Room {
   /** The next chunk of balls after `since`: from memory when possible, otherwise from Postgres. */
   async ballsAfter(since: number): Promise<Frame[]> {
     const first = this.ring[0]?.seq;
-    if (typeof first === "number" && since >= first - 1) {
+    if (first != null && since >= first - 1) {
       const start = since - first + 1;
       return this.ring.slice(start, start + REPLAY_CHUNK);
     }
