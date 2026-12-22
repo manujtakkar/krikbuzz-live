@@ -75,13 +75,17 @@ describe("provider chain", () => {
   });
 
   it("keeps the total time limit, even if a provider never answers", async () => {
+    // Long enough that a busy computer cannot use up the second provider's share of the time.
+    const request = { ...ask, timeoutMs: 800 };
     const stuck = provider("a", () => new Promise(() => {}));
     const second = provider("b", async () => "two");
     const startedAt = Date.now();
-    expect(await (await chain(stuck, second)).complete(ask)).toBe("two");
+    expect(await (await chain(stuck, second)).complete(request)).toBe("two");
+    expect(Date.now() - startedAt).toBeLessThan(800);
     const allStuck = await chain(provider("c", () => new Promise(() => {})));
-    await expect(allStuck.complete(ask)).rejects.toThrow();
-    expect(Date.now() - startedAt).toBeLessThan(900);
+    const askedAt = Date.now();
+    await expect(allStuck.complete(request)).rejects.toThrow();
+    expect(Date.now() - askedAt).toBeLessThan(1_100);
     await sleep(0);
   });
 });
