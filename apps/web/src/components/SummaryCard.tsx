@@ -1,17 +1,18 @@
 import type { InningsSummaryMessage } from "@krikbuzz/shared";
 
 /** A summary with its three highlights. It can be folded away, so it never hides the live balls. */
-export function SummaryCard({
-  summary,
-  isOpen = true,
-}: {
+export function SummaryCard(props: {
   summary: InningsSummaryMessage;
+  /** The match on screen now. An older summary is about the last one. */
+  round: number;
   isOpen?: boolean;
 }) {
+  const { summary, round, isOpen = true } = props;
+  const about = summary.innings === 1 ? "First innings" : summary.round === round ? "Match" : "Last match";
   return (
     <details open={isOpen} className="group rounded-lg bg-pitch ring-1 ring-line">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 font-board text-lg font-bold text-lamp [&::-webkit-details-marker]:hidden">
-        {summary.innings === 1 ? "First innings" : "Last match"} in brief
+        {about} in brief
         {summary.source === "ai" && (
           <span className="rounded-sm border border-line px-1 font-sans text-xs font-normal text-dust">
             AI

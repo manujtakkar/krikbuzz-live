@@ -51,6 +51,7 @@ export function LiveTab({ view }: { view: FeedView }) {
         <SummaryCard
           key={`${latestSummary.round}-${latestSummary.innings}`}
           summary={latestSummary}
+          round={balls.at(-1)?.round ?? latestSummary.round}
           isOpen={balls.length > 0 && balls.at(-1)!.over <= 2}
         />
       )}

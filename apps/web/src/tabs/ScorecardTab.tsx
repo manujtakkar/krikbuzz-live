@@ -11,6 +11,8 @@ import {
 } from "@krikbuzz/shared";
 import { Notice } from "../components/Notice";
 import { SummaryCard } from "../components/SummaryCard";
+import { WagonWheel } from "../components/WagonWheel";
+import { Worm } from "../components/Worm";
 import type { FeedView } from "../lib/matchFeed";
 
 export function ScorecardTab({ view }: { view: FeedView }) {
@@ -38,9 +40,16 @@ export function ScorecardTab({ view }: { view: FeedView }) {
           </button>
         ))}
       </div>
-      {summary && <SummaryCard summary={summary} />}
+      {summary && <SummaryCard key={innings.number} summary={summary} round={snapshot.round} />}
       <Batting innings={innings} />
+      <Worm all={all} />
       <Bowling innings={innings} />
+      <WagonWheel
+        key={`${snapshot.round}-${innings.number}`}
+        round={snapshot.round}
+        innings={innings}
+        liveBalls={view.feed.balls}
+      />
       <FallOfWickets innings={innings} />
     </div>
   );
