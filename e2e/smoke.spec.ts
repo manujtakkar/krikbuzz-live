@@ -16,11 +16,22 @@ async function openLive(page: Page) {
 
 async function signUp(page: Page, name: string) {
   await page.getByRole("button", { name: "Log in" }).click();
+  await fillSignUp(page, name);
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+}
+
+async function fillSignUp(page: Page, name: string) {
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(`${name.toLowerCase()}-${Date.now()}@example.com`);
   await page.getByLabel(/Password/).fill("correct-horse");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+}
+
+async function expectAccessible(page: Page, name: string) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(violations.map((each) => `${name}: ${each.id} ${each.nodes[0]?.html}`)).toEqual([]);
 }
 
 test("a visitor watches live balls without an account", async ({ page }) => {
@@ -161,6 +172,48 @@ test("shows the admin panel to an admin, and it bowls the chosen ball", async ({
     .toBe(true);
 });
 
+test("the scorecard draws both innings and every scoring shot", async ({ page }) => {
+  await openLive(page);
+  await openTab(page, "Scorecard");
+  const worm = page.getByRole("img", { name: /^Runs by over/ });
+  await worm.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText(/^After over 1: [A-Z]{3} (\d+\/\d+|–)/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Wagon wheel/ })).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: "Runs in each part of the ground" }).getByRole("row"),
+  ).toHaveCount(8);
+});
+
+test("the proof page passes its own tests", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/proof");
+  const verdict = (title: string) =>
+    page.locator("section", { has: page.getByRole("heading", { name: title }) }).getByRole("status");
+
+  await page.getByRole("button", { name: "Send 10 predictions at once" }).click();
+  await fillSignUp(page, "Prover");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "Send 10 predictions at once" }).click();
+  await expect(verdict("Tap ten times")).toContainText("Passed. 1 saved, 9 refused.");
+
+  await page.getByRole("button", { name: "The truth" }).click();
+  await expect(verdict("Be the AI")).toContainText("Fans may read this.");
+  for (const lie of ["A milestone", "A wrong number", "The wrong player", "An injury", "In Hindi"]) {
+    await page.getByRole("button", { name: lie }).click();
+    await expect(verdict("Be the AI"), lie).toContainText("Refused.");
+  }
+
+  await page.getByRole("button", { name: /Cut my connection/ }).click();
+  await page.getByRole("button", { name: "Send in 50 fans" }).click();
+  await expect(verdict("Fill the ground")).toContainText("Passed. 250 of 250", { timeout: 20_000 });
+  await expect(verdict("Lose the network")).toContainText(/Passed\. [5-9]|1\d balls were bowled/, {
+    timeout: 20_000,
+  });
+  await expect(verdict("Lose the network")).toContainText("0 missing, 0 repeated");
+  await expectAccessible(page, "proof");
+});
+
 for (const [name, viewport] of [
   ["phone", { width: 360, height: 740 }],
   ["desktop", { width: 1280, height: 800 }],
@@ -172,12 +225,7 @@ for (const [name, viewport] of [
     for (const tab of TABS) {
       await openTab(page, tab);
       await page.waitForTimeout(200);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, `${tab} scrolls sideways`).toBeLessThanOrEqual(0);
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-        .analyze();
-      expect(violations.map((each) => `${tab}: ${each.id} ${each.nodes[0]?.html}`)).toEqual([]);
+      await expectAccessible(page, tab);
     }
     // The tabs work from the keyboard alone.
     await page.getByRole("tab", { name: "Ask" }).focus();

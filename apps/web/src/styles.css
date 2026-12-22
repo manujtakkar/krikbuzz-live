@@ -32,8 +32,9 @@
   }
   body {
     background:
-      radial-gradient(60rem 26rem at 8% -14rem, #3c6b5a88, transparent),
-      radial-gradient(60rem 26rem at 92% -14rem, #3c6b5a88, transparent), var(--color-night);
+      radial-gradient(60rem 26rem at 8% -14rem, #3c6b5a88, transparent) no-repeat,
+      radial-gradient(60rem 26rem at 92% -14rem, #3c6b5a88, transparent) no-repeat,
+      var(--color-night);
     color: var(--color-chalk);
     -webkit-tap-highlight-color: transparent;
   }
@@ -119,6 +120,17 @@
 .drop-in {
   animation: drop-in 0.28s ease-out;
   transform-origin: top;
+}
+
+/* One dot per test fan. It lights up when that fan gets a ball. */
+@keyframes flash {
+  from {
+    background: var(--color-lamp);
+    transform: scale(1.25);
+  }
+}
+.flash {
+  animation: flash 0.7s ease-out;
 }
 
 /* The ground. Only transform and opacity move, so phones can draw it without effort. */

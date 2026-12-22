@@ -6,12 +6,20 @@ import type {
   InningsNumber,
   InningsSummaryMessage,
   LeaderboardEntry,
+  LineVerdict,
   Prediction,
   StateMessage,
+  StatusReport,
 } from "@krikbuzz/shared";
 import { loginPrompt, saveSession, sessionStore, type Session } from "./session";
 
 export const MATCH_ID = "demo";
+
+/** Where to listen for the match. `since` is the last ball this client already has. */
+export function feedUrl(since: number): string {
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${location.host}/ws?matchId=${MATCH_ID}&since=${since}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -66,6 +74,8 @@ export const api = {
   login: (body: { email: string; password: string }) => call<Session>("POST", "/auth/login", body),
   snapshot: () => call<{ snapshot: StateMessage }>("GET", match),
   recentBalls: (count: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?last=${count}`),
+  inningsBalls: (round: number, innings: number) =>
+    call<{ balls: BallMessage[] }>("GET", `${match}/balls?round=${round}&innings=${innings}`),
   summaries: () => call<{ summaries: InningsSummaryMessage[] }>("GET", `${match}/summaries`),
   leaderboard: () => call<{ leaderboard: LeaderboardEntry[] }>("GET", `${match}/leaderboard`),
   myPredictions: () => call<{ predictions: Prediction[] }>("GET", `${match}/predictions/me`),
@@ -77,6 +87,9 @@ export const api = {
     call<{ answer: string; grounded: boolean; source: string }>("POST", `${match}/ask`, { question }),
   simulate: (body: { count?: number; outcome?: ForcedOutcome }) =>
     call<{ balls: BallMessage[] }>("POST", `${match}/simulate`, body),
+  status: () => call<StatusReport>("GET", "/status"),
+  checkLine: (seq: number, text: string) =>
+    call<LineVerdict>("POST", `${match}/balls/${seq}/check`, { text }),
   pushConfig: () => call<{ publicKey: string | null }>("GET", "/push/config"),
   pushSubscribe: (subscription: PushSubscriptionJSON) =>
     call<{ ok: true }>("POST", `${match}/push`, subscription),

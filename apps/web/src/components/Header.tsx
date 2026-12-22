@@ -26,6 +26,14 @@ export function Header({ status }: { status: ConnectionStatus }) {
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        <a
+          href="/proof"
+          className="grid min-h-9 items-center rounded px-2 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline"
+        >
+          <span>
+            Test it<span className="max-sm:sr-only"> yourself</span>
+          </span>
+        </a>
         <WicketAlerts />
         {session ? (
           <button

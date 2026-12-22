@@ -152,6 +152,48 @@ export type BroadcastMessage =
   | CrowdMessage;
 export type ServerMessage = BroadcastMessage | StateMessage | ErrorMessage;
 
+/** Live numbers that anyone can ask for: `GET /api/status`. */
+export interface StatusReport {
+  /** The server that answered. */
+  instance: string;
+  /** Its clock, so a client can compare times. */
+  now: number;
+  uptimeSeconds: number;
+  memoryMb: number;
+  lastBall: { seq: number; agoMs: number };
+  /** Connections on this server, and fans over all servers. */
+  sockets: number;
+  watching: number;
+  /** How long the newest balls took from the start of their database write until every socket had them. */
+  delivery: { balls: number; medianMs: number | null; p95Ms: number | null; maxMs: number | null };
+  ai: {
+    requestsToday: number;
+    dailyLimit: number;
+    /** Kept for moderation and Ask, so commentary cannot use them up. */
+    reservedForFans: number;
+    accepted: number;
+    refused: number;
+    /** The newest lines that a real model wrote and the check refused. */
+    latest: RefusedLine[];
+  };
+}
+
+export interface RefusedLine {
+  id: number;
+  purpose: string;
+  text: string;
+  problem: string;
+  about: string;
+}
+
+/** The verdict on one line about one ball: `POST /api/matches/:id/balls/:seq/check`. */
+export interface LineVerdict {
+  ok: boolean;
+  /** Why it was refused. */
+  problem: string | null;
+  language: "en" | "hi";
+}
+
 export interface Prediction {
   id: string;
   round: number;

@@ -1,5 +1,5 @@
 import type { BallMessage, Placard, ServerMessage, WaveMessage } from "@krikbuzz/shared";
-import { api, MATCH_ID } from "./api";
+import { api, feedUrl } from "./api";
 import { backoffDelay } from "./backoff";
 import {
   emptyFeed,
@@ -124,9 +124,7 @@ export class MatchFeed extends Store<FeedView> {
 
   private openSocket(): void {
     this.dropSocket(); // Two overlapping connects must not leave two sockets open.
-    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const since = lastSeqOf(this.get().feed);
-    const socket = new WebSocket(`${protocol}//${location.host}/ws?matchId=${MATCH_ID}&since=${since}`);
+    const socket = new WebSocket(feedUrl(lastSeqOf(this.get().feed)));
     this.socket = socket;
     this.lastMessageAt = Date.now();
     socket.onmessage = (event) => {
