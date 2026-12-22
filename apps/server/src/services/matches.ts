@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, lt, min } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, lte, min } from "drizzle-orm";
 import {
   ballLabel,
   createMatchState,
@@ -109,6 +109,14 @@ export async function getLastBalls(db: Db, matchId: string, count: number): Prom
     .orderBy(desc(balls.seq))
     .limit(count);
   return rows.reverse().map(toBallMessage);
+}
+
+/**
+ * Deletes every ball up to and including `upTo`. The scorecard does not need them, because the match
+ * row has it. A fan who was away for longer starts at the oldest ball that is left.
+ */
+export async function forgetOldBalls(db: Db, matchId: string, upTo: number): Promise<void> {
+  if (upTo > 0) await db.delete(balls).where(and(eq(balls.matchId, matchId), lte(balls.seq, upTo)));
 }
 
 export function toStateMessage(match: MatchRow): StateMessage {

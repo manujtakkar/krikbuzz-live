@@ -30,7 +30,7 @@ const ballsQuery = z.object({
     .default(0),
   /** Returns only the newest N balls. The web app uses it for a fast first load. */
   last: z.coerce.number().int().min(1).max(200).optional(),
-  /** Returns one whole match, or one innings of it. Every ball ever bowled can be read this way. */
+  /** Returns one whole match, or one innings of it. Every stored ball can be read this way. */
   round: z.coerce.number().int().min(1).max(MAX_SEQ).optional(),
   innings: z.enum(["1", "2"]).optional(),
 });

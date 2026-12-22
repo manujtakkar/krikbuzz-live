@@ -2,12 +2,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { get, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyBall, createMatchState, scriptForRound, type BallMessage } from "@krikbuzz/shared";
+import { matches } from "../src/db/schema";
 import { LocalLease } from "../src/infra/lease";
-import { getBallsAfter, getMatch } from "../src/services/matches";
+import { forgetOldBalls, getBallsAfter, getMatch } from "../src/services/matches";
 import { MatchRunner } from "../src/services/runner";
 import { range, request, startTestApp, waitFor, type TestApp } from "./helpers";
+import { TestSocket } from "./wsClient";
 
 let app: TestApp;
 beforeAll(async () => {
@@ -52,6 +55,39 @@ describe("bowlNextBall", () => {
     const matchId = await app.newMatch();
     expect(await app.bowlBall(matchId, { outcome: "6" })).toMatchObject({ runs: 6, boundary: 6, label: "6" });
     expect(await app.bowlBall(matchId, { outcome: "wicket" })).toMatchObject({ score: { wickets: 1 } });
+  });
+});
+
+describe("old balls", () => {
+  it("go when asked, and only those of this match", async () => {
+    const { db } = app.database;
+    const [matchId, other] = await Promise.all([app.newMatch(), app.newMatch()]);
+    await Promise.all([app.bowlMany(matchId, 10), app.bowlMany(other, 3)]);
+    await forgetOldBalls(db, matchId, 4);
+    expect(seqs(await getBallsAfter(db, matchId, 0))).toEqual(range(5, 10));
+    await forgetOldBalls(db, matchId, -100);
+    expect(seqs(await getBallsAfter(db, matchId, 0))).toEqual(range(5, 10));
+    expect(seqs(await getBallsAfter(db, other, 0))).toEqual(range(1, 3));
+  });
+
+  it("are deleted at the end of an innings, and a fan from long ago gets all that is left", async () => {
+    const server = await startTestApp({ env: { KEEP_BALLS: "2000" } });
+    const { db } = server.database;
+    const matchId = await server.newMatch();
+    await server.bowlMany(matchId, 5);
+    // As if the match had been going on for much longer.
+    await db.update(matches).set({ lastSeq: 3000 }).where(eq(matches.id, matchId));
+    const first = await server.bowlBall(matchId);
+    expect(first.seq).toBe(3001);
+    while ((await getMatch(db, matchId)).state.currentInnings === 1) await server.bowlBall(matchId);
+    await waitFor(async () => (await getBallsAfter(db, matchId, 0))[0]?.seq === 3001);
+
+    const fan = await TestSocket.open(server, matchId, 2);
+    const { seq } = await server.bowlBall(matchId);
+    await fan.waitForSeq(seq);
+    expect(fan.seqs).toEqual(range(3001, seq));
+    fan.close();
+    await server.close();
   });
 });
 

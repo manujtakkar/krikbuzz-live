@@ -30,7 +30,7 @@ import { AuthService } from "./services/auth";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
 import { CommentaryService } from "./services/commentary";
 import { summariseInnings } from "./services/inningsSummary";
-import { DEMO_MATCH_ID, ensureMatch, getMatch } from "./services/matches";
+import { DEMO_MATCH_ID, ensureMatch, forgetOldBalls, getMatch } from "./services/matches";
 import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
@@ -141,6 +141,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     if (innings.complete) {
       const deps = { db, llm, cache, guard, log, publish };
       background(summariseInnings(deps, ball.matchId, ball.round, innings, state), "Innings summary failed");
+      const upTo = ball.seq - env.KEEP_BALLS;
+      background(forgetOldBalls(db, ball.matchId, upTo), "Could not delete old balls");
     }
     if (settled) {
       await publish(settled);

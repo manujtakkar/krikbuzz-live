@@ -22,6 +22,11 @@ it("refuses to start in production without a strong JWT secret", () => {
   expect(loadEnv({ NODE_ENV: "production", JWT_SECRET: secret }).JWT_SECRET).toBe(secret);
 });
 
+it("never keeps fewer balls than a returning fan may need", () => {
+  expect(loadEnv({}).KEEP_BALLS).toBe(500_000);
+  expect(() => loadEnv({ KEEP_BALLS: "100" })).toThrow(/KEEP_BALLS/);
+});
+
 it("requires the admin email and password together", () => {
   expect(() => loadEnv({ ADMIN_EMAIL: "a@b.co" })).toThrow(/ADMIN_EMAIL/);
 });
