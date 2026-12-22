@@ -26,10 +26,10 @@ export function Scoreboard({ view }: { view: FeedView }) {
   return (
     <section
       aria-label="Scoreboard"
-      className="bg-board px-3 pt-2 pb-2.5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-6 lg:rounded-lg lg:px-5 lg:py-4"
+      className="bg-board px-3 pt-2 pb-2.5 sideways:col-span-2 sideways:grid sideways:grid-cols-2 sideways:items-center sideways:gap-x-4 sideways:py-1.5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-6 lg:rounded-lg lg:px-5 lg:py-4"
     >
       {view.savedAt && (
-        <p className="mb-2 rounded-plate bg-lamp px-2 py-1 text-sm font-medium text-night lg:col-span-2">
+        <p className="mb-2 rounded-plate bg-lamp px-2 py-1 text-sm font-medium text-night sideways:col-span-2 lg:col-span-2">
           Saved scorecard from {timeOf(view.savedAt)}. It will update when you are back online.
         </p>
       )}
@@ -86,7 +86,7 @@ function ThisOver({ over }: { over: OverSummary | undefined }) {
 
 function Score({ runs, wickets }: { runs: number; wickets: number }) {
   return (
-    <p className="mt-1 text-[2.9rem] leading-none lg:text-[4rem]">
+    <p className="mt-1 text-[2.9rem] leading-none sideways:text-[2rem] lg:text-[4rem]">
       <span className="sr-only">
         {runs} for {wickets}
       </span>

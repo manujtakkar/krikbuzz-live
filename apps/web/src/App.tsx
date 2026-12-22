@@ -5,7 +5,7 @@ import { LoginDialog } from "./components/LoginDialog";
 import { Scoreboard } from "./components/Scoreboard";
 import { Stadium } from "./components/Stadium";
 import { matchFeed } from "./lib/matchFeed";
-import { useMedia, WIDE } from "./lib/media";
+import { TWO_COLUMNS, useMedia } from "./lib/media";
 import { useStore } from "./lib/store";
 import { AskTab } from "./tabs/AskTab";
 import { ChatTab } from "./tabs/ChatTab";
@@ -28,7 +28,7 @@ export function App() {
   const view = useStore(matchFeed);
   const [tab, setTab] = useState<Tab>("Live");
   const scroller = useRef<HTMLDivElement>(null);
-  const isWide = useMedia(WIDE);
+  const hasTwoColumns = useMedia(TWO_COLUMNS);
   useEffect(() => matchFeed.start(), []);
 
   function open(next: Tab) {
@@ -37,16 +37,20 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex h-dvh max-w-[90rem] flex-col lg:px-6">
+    <div className="mx-auto flex h-dvh max-w-[90rem] flex-col sideways:pb-[env(safe-area-inset-bottom)] lg:px-6">
       <Header status={view.status} />
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
-        <div className="lg:row-span-2 lg:flex lg:min-h-0 lg:flex-col lg:gap-3 lg:pb-5">
+      <div className="flex min-h-0 flex-1 flex-col sideways:grid sideways:grid-cols-2 sideways:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
+        {/* On a phone held sideways this box is not there: the scoreboard lies across the top of both columns. */}
+        <div className="sideways:contents lg:row-span-2 lg:flex lg:min-h-0 lg:flex-col lg:gap-3 lg:pb-5">
           <Scoreboard view={view} />
-          {isWide && <Stadium view={view} className="flex min-h-0 flex-1 flex-col" />}
+          {hasTwoColumns && (
+            <Stadium view={view} className="flex min-h-0 flex-1 flex-col sideways:row-span-2" />
+          )}
         </div>
         {/* Below the content on phones, within reach of a thumb. Above it on wide screens. */}
         <TabBar current={tab} onChange={open} />
         <main className="flex min-h-0 flex-1 flex-col">
+          {/* `relative` keeps text for screen readers inside. Without it the page itself could scroll. */}
           <div
             ref={scroller}
             data-scroller
@@ -54,7 +58,7 @@ export function App() {
             role="tabpanel"
             aria-labelledby={`tab-${tab}`}
             tabIndex={0}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 [overflow-anchor:none] lg:px-1 lg:pb-8"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 [overflow-anchor:none] lg:px-1 lg:pb-8"
           >
             {tab === "Live" && <LiveTab view={view} />}
             {tab === "Predict" && <PredictTab view={view} />}
@@ -83,7 +87,7 @@ function TabBar({ current, onChange }: { current: Tab; onChange(tab: Tab): void 
       role="tablist"
       aria-label="Match centre"
       onKeyDown={onKeyDown}
-      className="order-last grid grid-cols-5 border-t border-line bg-pitch pb-[env(safe-area-inset-bottom)] lg:order-none lg:flex lg:gap-6 lg:border-t-0 lg:border-b lg:bg-transparent"
+      className="order-last grid grid-cols-5 border-t border-line bg-pitch pb-[env(safe-area-inset-bottom)] sideways:order-none sideways:border-t-0 sideways:border-b sideways:pb-0 lg:order-none lg:flex lg:gap-6 lg:border-t-0 lg:border-b lg:bg-transparent"
     >
       {TABS.map((tab) => (
         <button
@@ -94,11 +98,11 @@ function TabBar({ current, onChange }: { current: Tab; onChange(tab: Tab): void 
           aria-controls="panel"
           tabIndex={tab === current ? 0 : -1}
           onClick={() => onChange(tab)}
-          className="grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
+          className="grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk sideways:min-h-10 sideways:border-t-0 sideways:border-b-3 lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
         >
           <svg
             viewBox="0 0 20 20"
-            className="size-5 lg:hidden"
+            className="size-5 sideways:hidden lg:hidden"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.6"

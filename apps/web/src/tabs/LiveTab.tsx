@@ -8,7 +8,7 @@ import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
 import { languageStore, lineOf, type Language } from "../lib/language";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
-import { useMedia, WIDE } from "../lib/media";
+import { TWO_COLUMNS, useMedia } from "../lib/media";
 import { replay } from "../lib/replay";
 import { sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
@@ -20,7 +20,7 @@ export function LiveTab({ view }: { view: FeedView }) {
   const list = useRef<HTMLDivElement>(null);
   const newBalls = useSteadyScroll(list, balls);
   const latestSummary = summaries[0];
-  const isWide = useMedia(WIDE);
+  const hasTwoColumns = useMedia(TWO_COLUMNS);
   const language = useStore(languageStore);
   // After a minute of live balls the news of a lost connection is old.
   const isRecent = view.missed !== null && balls.at(-1)!.seq - view.missed.to < 24;
@@ -32,13 +32,13 @@ export function LiveTab({ view }: { view: FeedView }) {
       {session?.user.role === "admin" && <AdminPanel />}
       {newBalls > 0 && (
         <button
-          className="btn fixed bottom-20 left-1/2 z-10 -translate-x-1/2 shadow-lg lg:bottom-8 lg:left-auto lg:translate-x-0"
+          className="btn fixed bottom-20 left-1/2 z-10 -translate-x-1/2 shadow-lg sideways:bottom-4 sideways:left-auto sideways:translate-x-0 lg:bottom-8 lg:left-auto lg:translate-x-0"
           onClick={goToTop}
         >
           {newBalls} new {newBalls === 1 ? "ball" : "balls"}, back to top
         </button>
       )}
-      {!isWide && <Stadium view={view} className="-mx-3 -mt-3 mb-1" />}
+      {!hasTwoColumns && <Stadium view={view} className="-mx-3 -mt-3 mb-1" />}
       {missed && (
         <CatchUpCard
           missed={missed}
@@ -71,7 +71,7 @@ export function LiveTab({ view }: { view: FeedView }) {
               isOverStart={isNewOver(ball, all[index - 1])}
               onReplay={() => {
                 replay(ball);
-                if (!isWide) goToTop();
+                if (!hasTwoColumns) goToTop();
               }}
               wasMissed={missed !== null && ball.seq >= missed.from && ball.seq <= missed.to}
             />

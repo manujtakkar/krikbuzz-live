@@ -62,7 +62,7 @@ export function CardButtons({ onWave, isDisabled }: { onWave(placard: Placard): 
           disabled={isDisabled}
           aria-label={LOOK[placard].name}
           onClick={() => onWave(placard)}
-          className="grid h-10 min-w-10 place-items-center rounded-[3px] bg-[#fdf6e6] px-1.5 font-board text-xl leading-none font-extrabold shadow-[0_2px_0_#a9925f] transition-transform not-disabled:hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-50"
+          className="grid h-10 min-w-10 place-items-center sideways:h-8 sideways:min-w-8 rounded-[3px] bg-[#fdf6e6] px-1.5 font-board text-xl leading-none font-extrabold shadow-[0_2px_0_#a9925f] transition-transform not-disabled:hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-50"
           style={{ color: LOOK[placard].ink }}
         >
           <span aria-hidden="true">{LOOK[placard].text}</span>

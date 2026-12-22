@@ -214,22 +214,45 @@ test("the proof page passes its own tests", async ({ page }) => {
   await expectAccessible(page, "proof");
 });
 
+test("a full server is never shown as live", async ({ page }) => {
+  const full = JSON.stringify({ type: "error", code: "unavailable", message: "The ground is full." });
+  await page.routeWebSocket(/\/ws\?/, (socket) => socket.send(full));
+  await page.goto("/");
+  await expect(rows(page).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(status(page)).toHaveText("Connecting");
+});
+
 for (const [name, viewport] of [
+  ["small phone", { width: 320, height: 568 }],
   ["phone", { width: 360, height: 740 }],
+  ["phone held sideways", { width: 844, height: 390 }],
   ["desktop", { width: 1280, height: 800 }],
 ] as const) {
   test(`every tab is accessible and fits on a ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openLive(page);
+    await expect(page.getByRole("img", { name: /^The ground after ball/ })).toBeInViewport({ ratio: 0.95 });
     for (const tab of TABS) {
       await openTab(page, tab);
       await page.waitForTimeout(200);
       await expectAccessible(page, tab);
+      // Only the tab scrolls. If the page did too, a thumb could drag the whole app off the screen.
+      const tooTall = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      expect(tooTall, `the page scrolls on ${tab}`).toBe(0);
     }
     // The tabs work from the keyboard alone.
     await page.getByRole("tab", { name: "Ask" }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Live" })).toBeFocused();
+    // The longest status has room too, because it shows at the moment it matters.
+    await page.routeWebSocket(/\/ws\?/, (socket) => socket.close());
+    await page.reload();
+    await expect(status(page)).toHaveText("Reconnecting");
+    const isCrowded = await page
+      .getByRole("banner")
+      .evaluate((header) => [header, ...header.children].some((box) => box.scrollWidth > box.clientWidth));
+    expect(isCrowded, "words in the header overlap").toBe(false);
   });
 }

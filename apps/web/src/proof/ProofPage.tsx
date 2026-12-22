@@ -34,7 +34,7 @@ export default function ProofPage() {
         </p>
         <Numbers status={status} />
         {latest && feed.snapshot ? (
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
             <ReconnectTest lastSeq={latest.seq} />
             <CrowdTest lastSeq={latest.seq} />
             <CheckerTest latest={latest} refused={status?.ai.latest ?? []} />

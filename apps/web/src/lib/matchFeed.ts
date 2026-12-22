@@ -137,6 +137,8 @@ export class MatchFeed extends Store<FeedView> {
 
   private receive(message: ServerMessage): void {
     this.lastMessageAt = Date.now();
+    // The server cannot serve us now and closes the connection next. That is not "Live".
+    if (message.type === "error") return;
     if (message.type === "state") {
       this.attempt = 0;
       if (message.lastSeq < lastSeqOf(this.get().feed)) {

@@ -15,12 +15,16 @@ export function Header({ status }: { status: ConnectionStatus }) {
   const session = useStore(sessionStore);
   const { text, dot } = STATUS[status];
   return (
-    <header className="flex items-center justify-between gap-2 px-3 py-1.5 lg:px-0 lg:py-4">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header className="flex items-center justify-between gap-2 px-3 py-1.5 sideways:py-0 lg:px-0 lg:py-4">
+      {/* On phones the status goes below the name, because "Reconnecting" does not fit beside it. */}
+      <div className="sm:flex sm:items-center sm:gap-2.5">
         <h1 className="font-board text-xl leading-none font-extrabold whitespace-nowrap lg:text-3xl">
           Krikbuzz Live
         </h1>
-        <p className="flex items-center gap-1.5 text-sm whitespace-nowrap" data-testid="connection">
+        <p
+          className="flex items-center gap-1.5 text-xs whitespace-nowrap sm:text-sm"
+          data-testid="connection"
+        >
           <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
           {text}
         </p>
