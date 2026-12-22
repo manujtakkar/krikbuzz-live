@@ -39,7 +39,7 @@ function onNews(): void {
   const latest = feed.balls.at(-1);
   if (latest && latest.seq > heardSeq) {
     heardSeq = latest.seq;
-    if (status === "live") crowd?.play(planPlay(latest));
+    if (status === "live" || status === "delayed") crowd?.play(planPlay(latest));
   }
   sayNext();
 }

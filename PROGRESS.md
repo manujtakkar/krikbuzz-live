@@ -97,6 +97,7 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] Chat with the wickets and sixes in it, a count of new messages, and a draft that survives a change of tab. It also opens at the newest message now: with a long history it used to open at the oldest
 - [x] Ask answers far more, and only the question that was asked. We put 264 questions to it and read every answer. The tests check 156, and compare the numbers with the raw balls
 - [x] Suggested questions that fit the moment of the match. Each has an answer without AI at every stage
+- [x] Connections that hang are given up after 10 seconds. On networks that block WebSockets the match goes on over HTTP, marked as "Delayed"
 - [x] CI workflow. Its steps were run in a Linux container
 - [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 

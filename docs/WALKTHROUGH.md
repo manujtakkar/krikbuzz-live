@@ -35,6 +35,8 @@ Every ball has a number, `seq`, that goes up by one and never resets. So "what d
 
 **A second safety net.** Redis can lose a message. The server remembers the last number it sent to each socket. If the next ball is not exactly one higher, it reads the missing ones from the database first. If the bus goes quiet altogether, `sweep()` looks in the database four times a second.
 
+**When the network itself is the problem.** In a lift, a connection can hang without an answer. The app gives up on it after 10 seconds and tries again. Other networks block WebSockets but not web pages. After three sockets that did not open, the app gets the balls after its last number over HTTP and says "Delayed", until a socket works again (`fetchNews()` in [matchFeed.ts](../apps/web/src/lib/matchFeed.ts)).
+
 **Proof.** [realtime.test.ts](../apps/server/test/realtime.test.ts) disconnects, bowls, reconnects and checks for each ball once and in order, also while balls are bowled during the replay and with messages dropped on purpose. Anyone can repeat it on the live server: open `/proof` and press the first button.
 
 ## How the AI is stopped from inventing stats
@@ -163,7 +165,7 @@ Real. The server stores a stroke and a direction with each ball. The path of the
 We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).
 
 **What did you find when you tested your own claims?**
-Six things that all tests had missed. Each one is fixed and has a test now:
+Seven things that all tests had missed. Each one is fixed and has a test now:
 
 - The next ball was starving when many fans predicted at once.
 - One server died at 40,000 fans.
@@ -171,3 +173,4 @@ Six things that all tests had missed. Each one is fixed and has a test now:
 - Our own 50-fan test failed on slow networks. A browser opens only one connection to a server at a time, so the last fan got in after our time limit.
 - The match loops for ever, but the disk is small. It would have been full in less than a month.
 - Ask gave true facts to the wrong question. Asked for the over with the most runs, it named the best batter.
+- A connection that hung without an answer was never given up. The app watched only connections that were open.

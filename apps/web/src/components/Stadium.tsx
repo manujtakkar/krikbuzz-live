@@ -30,8 +30,9 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
   const wantsLessMotion = useMedia(LESS_MOTION);
 
   const isLive = view.status === "live";
+  const hasNews = isLive || view.status === "delayed";
   const ball = replay ?? latest;
-  const isMoving = !wantsLessMotion && (replay !== null || (isLive && ball.seq !== firstSeq));
+  const isMoving = !wantsLessMotion && (replay !== null || (hasNews && ball.seq !== firstSeq));
   const { cards, crowd } = view.feed;
 
   function wave(placard: Placard) {

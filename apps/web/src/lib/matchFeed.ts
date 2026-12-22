@@ -4,6 +4,7 @@ import { backoffDelay } from "./backoff";
 import {
   emptyFeed,
   lastSeqOf,
+  mergeChat,
   mergeSummaries,
   reduceFeed,
   sumUpMissed,
@@ -13,11 +14,13 @@ import {
 import { readScorecard, saveScorecard } from "./offline";
 import { Store } from "./store";
 
-export type ConnectionStatus = "loading" | "live" | "catching-up" | "reconnecting" | "offline";
+export type ConnectionStatus = "loading" | "live" | "catching-up" | "delayed" | "reconnecting" | "offline";
 
 const INITIAL_BALLS = 30;
-/** Balls come every 2.5 s, so this much silence means the connection is dead even if it looks open. */
+/** Balls come every 2.5 s, so after this much silence a connection is dead, or will never open. */
 const SILENCE_LIMIT_MS = 10_000;
+/** After this many sockets in a row that did not open, the network probably blocks them. */
+const BLOCKED_AFTER = 3;
 /** After this long away, load the latest balls again instead of replaying hundreds. */
 const STALE_AFTER_MS = 10 * 60_000;
 
@@ -36,6 +39,8 @@ export class MatchFeed extends Store<FeedView> {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private watchdog: ReturnType<typeof setInterval> | undefined;
   private attempt = 0;
+  /** Sockets in a row that did not open. */
+  private unopened = 0;
   private lastMessageAt = 0;
   /** Seq to reach before we stop saying "Catching up". */
   private catchUpTo = 0;
@@ -68,7 +73,7 @@ export class MatchFeed extends Store<FeedView> {
     window.addEventListener("offline", goOffline);
     document.addEventListener("visibilitychange", onVisible);
     this.watchdog = setInterval(() => {
-      if (this.socket?.readyState === WebSocket.OPEN && !this.isSocketHealthy()) this.reconnectLater();
+      if (this.socket && this.isSilent()) this.reconnectLater();
     }, 2_000);
     void this.connect();
     return () => {
@@ -91,19 +96,23 @@ export class MatchFeed extends Store<FeedView> {
   }
 
   private isSocketHealthy(): boolean {
-    return this.socket?.readyState === WebSocket.OPEN && Date.now() - this.lastMessageAt < SILENCE_LIMIT_MS;
+    return this.socket?.readyState === WebSocket.OPEN && !this.isSilent();
+  }
+
+  private isSilent(): boolean {
+    return Date.now() - this.lastMessageAt > SILENCE_LIMIT_MS;
   }
 
   private async connect(): Promise<void> {
     this.dropSocket();
     const isStale = this.hasLoaded && Date.now() - this.lastMessageAt > STALE_AFTER_MS;
-    if (!this.hasLoaded || isStale) {
-      try {
-        await this.load();
-      } catch {
-        this.reconnectLater();
-        return;
-      }
+    try {
+      if (!this.hasLoaded || isStale) await this.load();
+      else if (this.unopened >= BLOCKED_AFTER) await this.fetchNews();
+    } catch {
+      this.setStatus("reconnecting");
+      this.reconnectLater();
+      return;
     }
     this.openSocket();
   }
@@ -122,11 +131,30 @@ export class MatchFeed extends Store<FeedView> {
     saveScorecard(snapshot);
   }
 
+  /**
+   * Some networks let web pages through but block WebSockets. Then each new attempt first gets the balls
+   * and the chat over HTTP, so the match goes on, a few seconds late.
+   */
+  private async fetchNews(): Promise<void> {
+    const since = lastSeqOf(this.get().feed);
+    const [{ balls }, { messages }] = await Promise.all([api.ballsAfter(since), api.chatHistory()]);
+    this.attempt = 2; // The server answers, so the next attempt can come within two seconds.
+    // The first time, the fan may have missed these balls. After that, they are only late.
+    this.replayed = this.get().status === "delayed" ? null : (this.replayed ?? []).concat(balls);
+    this.update((view) => {
+      const feed = balls.reduce(reduceFeed, view.feed);
+      return { ...view, status: "delayed", feed: { ...feed, chat: mergeChat(feed.chat, messages) } };
+    });
+    saveScorecard(this.get().feed.snapshot!);
+  }
+
   private openSocket(): void {
     this.dropSocket(); // Two overlapping connects must not leave two sockets open.
     const socket = new WebSocket(feedUrl(lastSeqOf(this.get().feed)));
     this.socket = socket;
     this.lastMessageAt = Date.now();
+    this.unopened++;
+    socket.onopen = () => (this.unopened = 0);
     socket.onmessage = (event) => {
       if (socket === this.socket) this.receive(JSON.parse(String(event.data)) as ServerMessage);
     };
@@ -172,7 +200,9 @@ export class MatchFeed extends Store<FeedView> {
 
   private reconnectLater(): void {
     this.dropSocket();
-    this.setStatus(navigator.onLine ? "reconnecting" : "offline");
+    if (!navigator.onLine) this.setStatus("offline");
+    // "Delayed" stays, because the balls still come.
+    else if (this.get().status !== "delayed") this.setStatus("reconnecting");
     this.retryTimer = setTimeout(() => void this.connect(), backoffDelay(this.attempt++));
   }
 

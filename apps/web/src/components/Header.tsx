@@ -7,6 +7,7 @@ const STATUS: Record<ConnectionStatus, { text: string; dot: string }> = {
   loading: { text: "Connecting", dot: "bg-dust" },
   live: { text: "Live", dot: "bg-cherry-light" },
   "catching-up": { text: "Catching up", dot: "bg-lamp" },
+  delayed: { text: "Delayed", dot: "bg-lamp" },
   reconnecting: { text: "Reconnecting", dot: "bg-lamp" },
   offline: { text: "Offline", dot: "bg-dust" },
 };

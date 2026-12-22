@@ -24,7 +24,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 - **Ask counts, it does not guess.** "Which over had the most runs?", "Where has Zaveri scored?" and "How many dot balls in the powerplay?" are counted on the stored balls while you wait. A model may choose what to count, but it never sees or writes a number.
 - **The crowd is real.** When a fan holds up a card, it goes up in the stands on everyone's screen. Wickets and sixes appear between the chat messages, and a tap shows them again on the ground.
 - **The win chance is calculated, not guessed.** Over 4,000 simulated matches, sides that it gave 75% won 76% of the time.
-- **It keeps going when things break.** Without Redis, without AI or with a server gone, the next ball still comes.
+- **It keeps going when things break.** Without Redis, without AI, with a server gone or on a network that blocks WebSockets, the next ball still comes.
 
 ## What we measured
 

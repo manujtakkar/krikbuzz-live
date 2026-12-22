@@ -74,6 +74,7 @@ export const api = {
   login: (body: { email: string; password: string }) => call<Session>("POST", "/auth/login", body),
   snapshot: () => call<{ snapshot: StateMessage }>("GET", match),
   recentBalls: (count: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?last=${count}`),
+  ballsAfter: (seq: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?since=${seq}`),
   inningsBalls: (round: number, innings: number) =>
     call<{ balls: BallMessage[] }>("GET", `${match}/balls?round=${round}&innings=${innings}`),
   summaries: () => call<{ summaries: InningsSummaryMessage[] }>("GET", `${match}/summaries`),

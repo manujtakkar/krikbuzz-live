@@ -27,6 +27,27 @@ async function fillSignUp(page: Page, name: string) {
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 }
 
+/** Decides what happens to the next WebSockets of a page: "hang" never opens, "fail" closes unopened. */
+type Fate = "hang" | "fail";
+const nextSockets = (page: Page, fates: Fate[]) =>
+  page.evaluate((list) => Object.assign(window, { fates: list }), fates);
+
+async function controlSockets(page: Page, fates: Fate[]) {
+  await page.addInitScript((list) => {
+    const Real = window.WebSocket;
+    const control = Object.assign(window, { fates: list });
+    window.WebSocket = new Proxy(Real, {
+      construct(_, [url]: [string]) {
+        const fate = control.fates.shift();
+        if (!fate) return new Real(url);
+        const socket = { readyState: Real.CONNECTING, onclose: () => {}, close() {}, send() {} };
+        if (fate === "fail") setTimeout(() => socket.onclose(), 20);
+        return socket;
+      },
+    });
+  }, fates);
+}
+
 async function expectAccessible(page: Page, name: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -121,25 +142,72 @@ test("the chat counts new messages and shows the big moments, which play again o
   await expect(box, "the unsent message is lost").toHaveValue("Did you see that");
 });
 
-test("catches up after losing the network, with no ball missing or repeated", async ({ page, context }) => {
-  await openLive(page);
-  await context.setOffline(true);
-  await expect(status(page)).toHaveText("Offline");
-  const before = Math.max(...(await seqs(page)));
-  await page.waitForTimeout(6_000);
-  await context.setOffline(false);
-  await expect(status(page)).toHaveText("Live");
-  await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(before + 2);
-  const shown = await seqs(page);
-  expect(shown).toEqual(shown.map((_, index) => shown[0]! - index));
+for (const [name, fates] of [
+  ["catches up after losing the network, with no ball missing or repeated", []],
+  [
+    "catches up in the same way when WebSockets need longer to work again than HTTP",
+    ["fail", "fail", "fail"],
+  ],
+] as const) {
+  test(name, async ({ page, context }) => {
+    await controlSockets(page, []);
+    await openLive(page);
+    await context.setOffline(true);
+    await expect(status(page)).toHaveText("Offline");
+    const before = Math.max(...(await seqs(page)));
+    await page.waitForTimeout(6_000);
+    await nextSockets(page, [...fates]);
+    await context.setOffline(false);
+    await expect(status(page)).toHaveText("Live", { timeout: 10_000 });
+    await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(before + 2);
+    const shown = await seqs(page);
+    expect(shown).toEqual(shown.map((_, index) => shown[0]! - index));
 
-  // The fan is told what was missed, and the number is the number of balls that were replayed.
-  const card = page.getByText(/You missed \d+ balls/);
-  const missed = Number((await card.innerText()).match(/\d+/)![0]);
-  expect(missed).toBeGreaterThanOrEqual(5);
-  expect(shown).toContain(before + missed);
-  await page.getByRole("button", { name: "Got it" }).click();
-  await expect(card).toHaveCount(0);
+    // The fan is told what was missed, and the number is the number of balls that were replayed.
+    const card = page.getByText(/You missed \d+ balls/);
+    const missed = Number((await card.innerText()).match(/\d+/)![0]);
+    expect(missed).toBeGreaterThanOrEqual(5);
+    expect(shown).toContain(before + missed);
+    await page.getByRole("button", { name: "Got it" }).click();
+    await expect(card).toHaveCount(0);
+  });
+}
+
+test("tries again when a connection hangs, as it can in a lift or a tunnel", async ({ page }) => {
+  await controlSockets(page, ["hang"]);
+  await page.goto("/");
+  await expect(rows(page).first()).toBeVisible();
+  await expect(status(page)).toHaveText("Connecting");
+  await expect(status(page)).toHaveText("Live", { timeout: 15_000 });
+});
+
+test("goes on over HTTP when a network blocks WebSockets, and back to live after that", async ({
+  page,
+  request,
+}) => {
+  await controlSockets(page, Array<Fate>(1000).fill("fail"));
+  await page.goto("/");
+  await expect(status(page)).toHaveText("Delayed", { timeout: 15_000 });
+  const before = Math.max(...(await seqs(page)));
+  await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(before + 2);
+  const all = (await seqs(page)).reverse();
+  expect(all).toEqual(all.map((_, i) => all[0]! + i));
+
+  // The chat still works too.
+  const fan = { name: "Isha", email: `isha-${Date.now()}@example.com`, password: "correct-horse" };
+  const { token } = await (await request.post("/api/auth/signup", { data: fan })).json();
+  const text = `Can you see this? ${Date.now()}`;
+  const headers = { authorization: `Bearer ${token}` };
+  await request.post("/api/matches/demo/chat", { headers, data: { text } });
+  await openTab(page, "Chat");
+  await expect(page.getByText(text)).toBeVisible();
+
+  await nextSockets(page, []);
+  await expect(status(page)).toHaveText("Live", { timeout: 10_000 });
+  // The fan saw every ball, only a little late, so nothing was missed.
+  await openTab(page, "Live");
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.getByText(/You missed/)).toHaveCount(0);
 });
 
 test("a fan holds up a card, and another fan sees it in the stands", async ({ page, browser }) => {
