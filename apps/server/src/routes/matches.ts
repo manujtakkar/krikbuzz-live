@@ -1,0 +1,92 @@
+import { Readable } from "node:stream";
+import type { FastifyInstance } from "fastify";
+import { formatOvers, getTeam, otherTeam, TEAMS } from "@krikbuzz/shared";
+import { z } from "zod";
+import type { Db } from "../db/client";
+import { parse } from "../http";
+import {
+  getBallsAfter,
+  getLastBalls,
+  getMatch,
+  listMatches,
+  PAGE_SIZE,
+  requireMatch,
+  toStateMessage,
+  type MatchRow,
+} from "../services/matches";
+
+export type MatchParams = { Params: { id: string } };
+
+const MAX_SEQ = 2_147_483_647;
+const ballsQuery = z.object({
+  since: z
+    .string()
+    .regex(/^\d+$/, "must be a whole number, 0 or more")
+    .transform(Number)
+    .refine((value) => value <= MAX_SEQ, "is too large")
+    .default(0),
+  /** Returns only the newest N balls. The web app uses it for a fast first load. */
+  last: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+export function matchRoutes(app: FastifyInstance, db: Db): void {
+  app.get("/api/matches", async () => ({ matches: (await listMatches(db)).map(toMatchSummary) }));
+
+  app.get<MatchParams>("/api/matches/:id", async (request) => {
+    const match = await getMatch(db, request.params.id);
+    return { match: toMatchSummary(match), snapshot: toStateMessage(match) };
+  });
+
+  app.get<MatchParams>("/api/matches/:id/balls", async (request, reply) => {
+    const { id } = request.params;
+    const { since, last } = parse(ballsQuery, request.query);
+    await requireMatch(db, id);
+    if (last) {
+      const recent = await getLastBalls(db, id, last);
+      return { balls: recent.filter((ball) => ball.seq > since) };
+    }
+    return reply.type("application/json").send(Readable.from(streamBalls(db, id, since)));
+  });
+}
+
+/** Writes `{"balls":[...]}` a page at a time, so a long history never blocks live delivery. */
+async function* streamBalls(db: Db, matchId: string, since: number): AsyncGenerator<string> {
+  yield '{"balls":[';
+  let cursor = since;
+  let isFirst = true;
+  for (;;) {
+    const page = await getBallsAfter(db, matchId, cursor);
+    if (page.length > 0) {
+      yield (isFirst ? "" : ",") + page.map((ball) => JSON.stringify(ball)).join(",");
+      isFirst = false;
+      cursor = page.at(-1)!.seq;
+    }
+    if (page.length < PAGE_SIZE) break;
+  }
+  yield "]}";
+}
+
+function toMatchSummary(match: MatchRow) {
+  const { state } = match;
+  return {
+    id: match.id,
+    title: match.title,
+    // The demo loops, so it is live even in the moment between two rounds.
+    status: "live" as const,
+    round: match.round,
+    lastSeq: match.lastSeq,
+    teams: TEAMS.map(({ id, name, code }) => ({ id, name, code })),
+    battingFirst: getTeam(state.innings[0]!.battingTeamId).id,
+    bowlingFirst: otherTeam(state.innings[0]!.battingTeamId).id,
+    currentInnings: state.currentInnings,
+    target: state.target,
+    result: state.result?.text ?? null,
+    score: state.innings.map((innings) => ({
+      innings: innings.number,
+      teamId: innings.battingTeamId,
+      runs: innings.runs,
+      wickets: innings.wickets,
+      overs: formatOvers(innings.legalBalls),
+    })),
+  };
+}

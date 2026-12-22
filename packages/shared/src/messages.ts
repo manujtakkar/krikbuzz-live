@@ -1,0 +1,127 @@
+import type { Bucket, CommentarySource, Delivery, InningsNumber, MatchState } from "./types";
+
+/** One ball as sent over REST and the WebSocket. It extends Delivery, so clients can fold it directly. */
+export interface BallMessage extends Delivery {
+  type: "ball";
+  matchId: string;
+  /** Contiguous per match. Never resets. */
+  seq: number;
+  /** Playthrough number. The demo loops, so each new match is a new round. */
+  round: number;
+  /** Epoch milliseconds when the ball was written. */
+  ts: number;
+  battingTeamId: string;
+  /** The usual cricket name for the ball, such as "12.3". */
+  ballNumber: string;
+  /** All runs from this ball. */
+  runs: number;
+  /** Short text for the over strip: ".", "4", "W", "1wd". */
+  label: string;
+  batter: string;
+  nonStriker: string;
+  bowler: string;
+  playerOut: string | null;
+  fielder: string | null;
+  /** Innings score after this ball. */
+  score: { runs: number; wickets: number; legalBalls: number; overs: string };
+  commentary: string | null;
+  commentarySource: CommentarySource | null;
+}
+
+export interface StateMessage {
+  type: "state";
+  matchId: string;
+  title: string;
+  round: number;
+  /** The snapshot includes every ball up to and including this seq. */
+  lastSeq: number;
+  state: MatchState;
+}
+
+export interface CommentaryMessage {
+  type: "commentary";
+  matchId: string;
+  ballSeq: number;
+  text: string;
+  source: CommentarySource;
+}
+
+export interface ChatMessage {
+  type: "chat";
+  id: number;
+  matchId: string;
+  userId: string;
+  name: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  points: number;
+  correct: number;
+}
+
+export interface LeaderboardMessage {
+  type: "leaderboard";
+  matchId: string;
+  leaderboard: LeaderboardEntry[];
+}
+
+/** Sent once per settled over. Each client scores its own prediction with `scorePrediction`. */
+export interface PredictionResultMessage {
+  type: "prediction_result";
+  matchId: string;
+  round: number;
+  innings: InningsNumber;
+  over: number;
+  runs: number;
+  bucket: Bucket;
+}
+
+export interface InningsSummaryMessage {
+  type: "innings_summary";
+  matchId: string;
+  round: number;
+  innings: InningsNumber;
+  summary: string;
+  highlights: string[];
+  source: CommentarySource;
+}
+
+/** Sent just before the server closes a socket that it cannot serve. */
+export interface ErrorMessage {
+  type: "error";
+  code: "invalid_since" | "match_not_found" | "unavailable";
+  message: string;
+}
+
+export type BroadcastMessage =
+  | BallMessage
+  | CommentaryMessage
+  | ChatMessage
+  | LeaderboardMessage
+  | PredictionResultMessage
+  | InningsSummaryMessage;
+export type ServerMessage = BroadcastMessage | StateMessage | ErrorMessage;
+
+export interface Prediction {
+  id: string;
+  round: number;
+  innings: InningsNumber;
+  over: number;
+  bucket: Bucket;
+  status: "pending" | "settled" | "void";
+  points: number | null;
+  actualRuns: number | null;
+  createdAt: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: "fan" | "admin";
+}

@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyBall,
+  createMatchState,
+  currentInnings,
+  MATCH_SCRIPTS,
+  nextDelivery,
+  scriptForRound,
+  type Delivery,
+  type ForcedOutcome,
+  type MatchState,
+} from "../src";
+
+function simulate(seed: number, battingFirst: string): { balls: Delivery[]; state: MatchState } {
+  const balls: Delivery[] = [];
+  let state = createMatchState(battingFirst);
+  while (state.status === "live") {
+    const ball = nextDelivery(state, seed);
+    balls.push(ball);
+    state = applyBall(state, ball);
+  }
+  return { balls, state };
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+describe("200 seeded matches", () => {
+  const seeds = Array.from({ length: 200 }, (_, index) => index + 1);
+  const matches = seeds.map((seed) => simulate(seed, seed % 2 ? "lcl" : "hbh"));
+
+  it("folding every stored ball gives exactly the running snapshot", () => {
+    for (const [index, { balls, state }] of matches.entries()) {
+      const stored = JSON.parse(JSON.stringify(balls)) as Delivery[];
+      const folded = stored.reduce(applyBall, createMatchState(index % 2 ? "hbh" : "lcl"));
+      expect(folded).toEqual(state);
+    }
+  });
+
+  it("agrees with totals counted directly from the balls", () => {
+    for (const { balls, state } of matches) {
+      for (const innings of state.innings) {
+        const own = balls.filter((ball) => ball.innings === innings.number);
+        const legal = own.filter((ball) => ball.extraType !== "wide" && ball.extraType !== "noball");
+        const { extras } = innings;
+        expect(innings.runs).toBe(sum(own.map((ball) => ball.batRuns + ball.extraRuns)));
+        expect(innings.wickets).toBe(own.filter((ball) => ball.wicket).length);
+        expect(innings.legalBalls).toBe(legal.length);
+        expect(sum(innings.overs.map((over) => over.runs))).toBe(innings.runs);
+        expect(sum(innings.batters.map((card) => card.runs)) + sum(Object.values(extras))).toBe(innings.runs);
+        expect(sum(innings.bowlers.map((card) => card.runs)) + extras.byes + extras.legByes).toBe(
+          innings.runs,
+        );
+        expect(sum(innings.bowlers.map((card) => card.wickets))).toBe(
+          own.filter((ball) => ball.wicket && ball.wicket.kind !== "runout").length,
+        );
+      }
+    }
+  });
+
+  it("obeys the bowling limits and ends every match with a result", () => {
+    for (const { state } of matches) {
+      expect(state.result).not.toBeNull();
+      for (const innings of state.innings) {
+        expect(innings.complete).toBe(true);
+        expect(innings.legalBalls).toBeLessThanOrEqual(120);
+        expect(Math.max(...innings.bowlers.map((card) => card.legalBalls))).toBeLessThanOrEqual(24);
+        const bowlers = innings.overs.map((over) => over.bowlerId);
+        expect(bowlers.some((id, index) => index > 0 && id === bowlers[index - 1])).toBe(false);
+      }
+    }
+  });
+
+  it("produces every kind of extra and wicket", () => {
+    const seen = new Set(matches.flatMap(({ balls }) => balls.flatMap((b) => [b.extraType, b.wicket?.kind])));
+    for (const kind of ["wide", "noball", "bye", "legbye", "bowled", "caught", "lbw", "stumped", "runout"]) {
+      expect(seen).toContain(kind);
+    }
+  });
+});
+
+describe("scripts", () => {
+  it("are deterministic", () => {
+    for (const { seed, battingFirstTeamId } of MATCH_SCRIPTS) {
+      expect(simulate(seed, battingFirstTeamId)).toEqual(simulate(seed, battingFirstTeamId));
+    }
+  });
+
+  it("loop after four rounds", () => {
+    expect([1, 2, 3, 4, 5].map((round) => scriptForRound(round).seed)).toEqual([5, 50, 21, 24, 5]);
+  });
+});
+
+describe("forced outcomes", () => {
+  const force = (outcome: ForcedOutcome, state = createMatchState("lcl")) => nextDelivery(state, 1, outcome);
+
+  it.each(["0", "1", "2", "3", "4", "6"] as const)("%s runs", (outcome) => {
+    expect(force(outcome)).toMatchObject({ batRuns: Number(outcome), extraType: null, wicket: null });
+  });
+
+  it.each(["wide", "noball", "bye", "legbye"] as const)("%s", (outcome) => {
+    expect(force(outcome).extraType).toBe(outcome);
+  });
+
+  it.each(["bowled", "caught", "lbw", "stumped", "runout"] as const)("%s", (outcome) => {
+    expect(force(outcome).wicket?.kind).toBe(outcome);
+  });
+
+  it("turns any dismissal on a free hit into a run out", () => {
+    const freeHit = applyBall(createMatchState("lcl"), force("noball"));
+    expect(currentInnings(freeHit).freeHitNext).toBe(true);
+    expect(force("bowled", freeHit).wicket?.kind).toBe("runout");
+  });
+
+  it("can be used on every ball of a match without breaking a rule", () => {
+    const outcomes: ForcedOutcome[] = ["noball", "wicket", "wide", "4", "stumped", "1", "legbye", "runout"];
+    let state = createMatchState("lcl");
+    for (let index = 0; state.status === "live"; index++) {
+      state = applyBall(state, nextDelivery(state, 9, outcomes[index % outcomes.length]));
+    }
+    expect(state.result).not.toBeNull();
+  });
+});

@@ -11,10 +11,10 @@ Resume from the first unchecked item. A phase is done only when its checks have 
 
 ## Phase 2: Engine and simulator
 
-- [ ] Engine tests, then `applyBall`
-- [ ] Seeded generator, four scripts, 200-match fold test
-- [ ] `bowlNextBall` transaction, timer, lease, restart
-- [ ] Matches and balls routes
+- [x] Engine tests, then `applyBall`
+- [x] Seeded generator, four scripts, 200-match fold test
+- [x] `bowlNextBall` transaction, timer, lease, restart
+- [x] Matches and balls routes
 
 ## Phase 3: Realtime
 

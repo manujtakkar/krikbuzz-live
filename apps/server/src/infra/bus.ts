@@ -1,0 +1,68 @@
+import type { BroadcastMessage } from "@krikbuzz/shared";
+import type { Redis } from "ioredis";
+import type { Logger } from "../logger";
+
+export type BusHandler = (message: BroadcastMessage) => void;
+
+/** Carries messages from the instance that made them to every instance with sockets open. */
+export interface EventBus {
+  publish(matchId: string, message: BroadcastMessage): Promise<void>;
+  subscribe(matchId: string, handler: BusHandler): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** Single process only. */
+export class MemoryBus implements EventBus {
+  private readonly handlers = new Map<string, BusHandler[]>();
+
+  async publish(matchId: string, message: BroadcastMessage): Promise<void> {
+    for (const handler of this.handlers.get(matchId) ?? []) handler(message);
+  }
+
+  async subscribe(matchId: string, handler: BusHandler): Promise<void> {
+    this.handlers.set(matchId, [...(this.handlers.get(matchId) ?? []), handler]);
+  }
+
+  async close(): Promise<void> {
+    this.handlers.clear();
+  }
+}
+
+/**
+ * One Redis pub/sub channel per match. Pub/sub may drop messages, for example while reconnecting.
+ * The hub repairs that by reading missing balls from Postgres, so this class does not need to.
+ */
+export class RedisBus implements EventBus {
+  private readonly handlers = new Map<string, BusHandler[]>();
+
+  constructor(
+    private readonly publisher: Redis,
+    private readonly subscriber: Redis,
+    private readonly log: Logger,
+  ) {
+    subscriber.on("message", (channel: string, raw: string) => {
+      try {
+        const message = JSON.parse(raw) as BroadcastMessage;
+        for (const handler of this.handlers.get(channel) ?? []) handler(message);
+      } catch (error) {
+        this.log.error({ err: error, channel }, "Ignored an unreadable bus message");
+      }
+    });
+  }
+
+  async publish(matchId: string, message: BroadcastMessage): Promise<void> {
+    await this.publisher.publish(channelFor(matchId), JSON.stringify(message));
+  }
+
+  async subscribe(matchId: string, handler: BusHandler): Promise<void> {
+    const channel = channelFor(matchId);
+    this.handlers.set(channel, [...(this.handlers.get(channel) ?? []), handler]);
+    await this.subscriber.subscribe(channel);
+  }
+
+  async close(): Promise<void> {
+    this.handlers.clear();
+  }
+}
+
+const channelFor = (matchId: string) => `krikbuzz:match:${matchId}`;
