@@ -9,25 +9,33 @@ export interface Arrival {
   arrivedAt: number;
 }
 
+/** Generous, because a browser opens one WebSocket to a server at a time. On a slow network, fifty queue for 20 s. */
+const TIME_LIMIT_MS = 60_000;
+
 /** One more connection to the match, used only for a test. */
 export class TestFan {
   readonly balls: Arrival[] = [];
+  /** When the connection opened, on this device's clock. */
+  openedAt = 0;
   /** The newest ball when this fan connected. Everything up to it is a replay. Null until connected. */
   caughtUpAt: number | null = null;
   private readonly socket: WebSocket;
   private readonly waiting = new Set<() => void>();
   private hasFailed = false;
 
-  constructor(since: number, onBall?: (ball: Arrival) => void) {
+  /** `onNews` is called when this fan gets in, and then for every ball. */
+  constructor(since: number, onNews?: () => void) {
     this.socket = new WebSocket(feedUrl(since));
+    this.socket.onopen = () => {
+      this.openedAt = Date.now();
+    };
     this.socket.onmessage = ({ data }) => {
       const message = JSON.parse(String(data)) as ServerMessage;
       if (message.type === "state") this.caughtUpAt = message.lastSeq;
       if (message.type === "ball") {
-        const ball = { seq: message.seq, writtenAt: message.ts, arrivedAt: Date.now() };
-        this.balls.push(ball);
-        onBall?.(ball);
+        this.balls.push({ seq: message.seq, writtenAt: message.ts, arrivedAt: Date.now() });
       }
+      if (message.type === "state" || message.type === "ball") onNews?.();
       this.wake();
     };
     this.socket.onclose = () => {
@@ -37,7 +45,7 @@ export class TestFan {
   }
 
   /** Waits until the condition is true. Fails when the connection closes or time runs out. */
-  until(condition: () => boolean, timeoutMs = 15_000): Promise<void> {
+  until(condition: () => boolean): Promise<void> {
     return new Promise((resolve, reject) => {
       const finish = (error?: Error) => {
         clearTimeout(timer);
@@ -50,7 +58,7 @@ export class TestFan {
         else if (this.hasFailed)
           finish(new Error("The connection closed. Check your network and try again."));
       };
-      const timer = setTimeout(() => finish(new Error("The server took too long to answer.")), timeoutMs);
+      const timer = setTimeout(() => finish(new Error("The server took too long to answer.")), TIME_LIMIT_MS);
       this.waiting.add(look);
       look();
     });

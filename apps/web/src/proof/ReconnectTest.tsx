@@ -31,7 +31,7 @@ export function ReconnectTest({ lastSeq }: { lastSeq: number }) {
       await wait(1_000);
     }
 
-    const connectedAt = Date.now();
+    show({ text: "Connecting again…" });
     const second = new TestFan(lastSeen);
     await second.until(
       () => second.caughtUpAt !== null && (second.balls.at(-1)?.seq ?? 0) > second.caughtUpAt,
@@ -48,10 +48,10 @@ export function ReconnectTest({ lastSeq }: { lastSeq: number }) {
 
     const all = second.balls.map((ball) => ball.seq);
     const { missing, repeated, isInOrder } = checkOrder(all, lastSeen + 1, all.at(-1)!);
-    const took = (replayed.at(-1)?.arrivedAt ?? connectedAt) - connectedAt;
+    const took = (replayed.at(-1)?.arrivedAt ?? second.openedAt) - second.openedAt;
     return {
       isGood: missing === 0 && repeated === 0 && isInOrder,
-      text: `${replayed.length} balls were bowled while you were away. All came back ${isInOrder ? "in order" : "out of order"}, ${took} ms after reconnecting: ${missing} missing, ${repeated} repeated.`,
+      text: `${replayed.length} balls were bowled while you were away. All came back ${isInOrder ? "in order" : "out of order"}, ${took} ms after the connection opened: ${missing} missing, ${repeated} repeated.`,
     };
   });
 
