@@ -77,7 +77,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     const subscriber = connectRedis(env.REDIS_URL, log);
     redis.push(commands, subscriber);
     bus = new RedisBus(commands, subscriber, log);
-    lease = new RedisLease(commands, "krikbuzz:runner", 3_000);
+    lease = new RedisLease(commands, "krikbuzz:runner", 2_000);
     warmLease = new RedisLease(commands, "krikbuzz:warm", 120_000);
     limiter = new RedisRateLimiter(commands, log);
   }
@@ -116,8 +116,9 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   async function bowl(matchId: string, bowlOptions?: BowlOptions): Promise<BowledBall | NotDueYet> {
     const result = await bowlNextBall(db, matchId, bowlOptions);
     if ("ball" in result) {
-      // Only a committed ball is published, and always before anything that depends on it.
-      await publish(result.ball);
+      // Only a committed ball is published, and always before anything that depends on it. Nothing
+      // waits for Redis to confirm, so a stalled Redis cannot delay the next ball.
+      background(publish(result.ball), "Could not publish a ball");
       background(afterBall(result), "Follow-up work failed");
     }
     return result;

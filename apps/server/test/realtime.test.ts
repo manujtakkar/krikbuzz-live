@@ -179,6 +179,25 @@ describe("an unreliable bus", () => {
     expect(socket.seqs).toEqual([1]);
     socket.close();
   });
+
+  it("does not wait for the quiet time again on every ball while the bus is down", async () => {
+    const matchId = await app.newMatch();
+    const socket = await TestSocket.open(app, matchId);
+    await withBus(
+      async () => {},
+      async () => {
+        await app.bowlBall(matchId);
+        await socket.waitForSeq(1);
+        for (const seq of [2, 3, 4]) {
+          const bowledAt = Date.now();
+          await app.bowlBall(matchId);
+          await socket.waitForSeq(seq);
+          expect(Date.now() - bowledAt).toBeLessThan(250); // The sweep runs every 50 ms.
+        }
+      },
+    );
+    socket.close();
+  });
 });
 
 describe("unhealthy sockets", () => {

@@ -4,11 +4,16 @@ import type { z } from "zod";
 import type { Env } from "./env";
 import { badRequest, HttpError } from "./errors";
 
+declare module "fastify" {
+  interface FastifyRequest {
+    /** The fan's address, used for rate limits. */
+    readonly clientIp: string;
+  }
+}
+
 /** Creates Fastify with the shared error format, JSON parsing and security headers. */
 export async function createHttpServer(env: Env): Promise<FastifyInstance> {
   const app = Fastify({
-    // Trust only our own proxies, so clients cannot forge their IP with X-Forwarded-For.
-    trustProxy: (_address, hop) => hop < env.TRUST_PROXY,
     bodyLimit: 32 * 1024,
     logger: {
       level: env.LOG_LEVEL,
@@ -16,6 +21,15 @@ export async function createHttpServer(env: Env): Promise<FastifyInstance> {
       ...(env.NODE_ENV === "development" ? { transport: { target: "pino-pretty" } } : {}),
     },
     logController: new LogController({ disableRequestLogging: true }),
+  });
+
+  // Behind Railway's proxy every socket comes from the proxy, which puts the real address in this
+  // header. It is only trusted when TRUST_PROXY is on, because otherwise a client could forge it.
+  app.decorateRequest("clientIp", {
+    getter() {
+      const header = env.TRUST_PROXY ? this.headers["x-real-ip"] : undefined;
+      return typeof header === "string" && header ? header : this.ip;
+    },
   });
 
   await app.register(helmet, {

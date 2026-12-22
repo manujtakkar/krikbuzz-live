@@ -77,6 +77,25 @@ describe("runner", () => {
     expect(calls).toBe(stoppedAt);
   });
 
+  it("keeps the pace when the lease check hangs, as with a stalled Redis", async () => {
+    const times: number[] = [];
+    const runner = new MatchRunner(
+      async () => {
+        times.push(Date.now());
+        return { ball: { ts: Date.now() } };
+      },
+      { hold: () => new Promise(() => {}), release: async () => {} },
+      400,
+      { info() {}, warn() {}, error() {} },
+    );
+    runner.start();
+    await waitFor(() => times.length >= 4);
+    await runner.stop();
+    const gaps = times.slice(1).map((time, index) => time - times[index]!);
+    // At most one interval plus one limited lease check, with some slack for a busy machine.
+    expect(Math.max(...gaps)).toBeLessThan(900);
+  });
+
   it("resumes from the database after a restart, without resetting seq", async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), "krikbuzz-"));
     try {

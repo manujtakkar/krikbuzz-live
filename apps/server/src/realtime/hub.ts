@@ -42,7 +42,7 @@ class Room {
   /** The newest balls, contiguous and oldest first. */
   private ring: Frame[] = [];
   private lastSeq = 0;
-  private lastBallAt = Date.now();
+  private lastBusBallAt = Date.now();
   /** Messages are handled one at a time, so filling a gap can never reorder them. */
   private queue: Promise<void> = Promise.resolve();
   private stateCache: { forSeq: number; value: Promise<{ json: string; lastSeq: number }> } | undefined;
@@ -61,6 +61,7 @@ class Room {
   }
 
   receive(message: BroadcastMessage): void {
+    if (message.type === "ball") this.lastBusBallAt = Date.now();
     this.enqueue(async () => {
       if (message.type !== "ball") {
         if (message.type === "commentary") this.addCommentaryToRing(message);
@@ -73,9 +74,12 @@ class Room {
     });
   }
 
-  /** Finds balls whose bus message never came, including the newest one. */
+  /**
+   * Finds balls whose bus message never came, including the newest one. Only the bus resets the
+   * quiet time, so while the bus is down every sweep looks in the database.
+   */
   sweep(quietMs: number): void {
-    if (this.clients.size === 0 || Date.now() - this.lastBallAt < quietMs) return;
+    if (this.clients.size === 0 || Date.now() - this.lastBusBallAt < quietMs) return;
     this.enqueue(() => this.catchUp());
   }
 
@@ -124,7 +128,6 @@ class Room {
   private addBall(ball: BallMessage): void {
     const frame = toFrame(ball);
     this.lastSeq = ball.seq;
-    this.lastBallAt = Date.now();
     this.ring.push(frame);
     if (this.ring.length > RING_SIZE) this.ring.shift();
     this.broadcast(frame);
@@ -228,7 +231,7 @@ export class Hub {
     private readonly log: Logger,
     options: HubOptions = {},
   ) {
-    const { pingMs = 25_000, sweepMs = 1_000, quietMs = 3_000 } = options;
+    const { pingMs = 25_000, sweepMs = 250, quietMs = 2_750 } = options;
     this.timers = [
       setInterval(() => void this.forEachRoom(pingClients), pingMs),
       setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs)), sweepMs),

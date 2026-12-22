@@ -48,9 +48,11 @@ export function userOf(request: FastifyRequest): User {
 
 export function authRoutes(app: FastifyInstance, auth: AuthService, guards: Guards): void {
   app.post("/api/auth/signup", async (request, reply) => {
-    const session = await auth.signup(parse(signupBody, request.body), request.ip);
+    const session = await auth.signup(parse(signupBody, request.body), request.clientIp);
     return reply.code(201).send(session);
   });
-  app.post("/api/auth/login", async (request) => auth.login(parse(loginBody, request.body), request.ip));
+  app.post("/api/auth/login", async (request) =>
+    auth.login(parse(loginBody, request.body), request.clientIp),
+  );
   app.get("/api/me", { onRequest: guards.requireUser }, async (request) => ({ user: userOf(request) }));
 }

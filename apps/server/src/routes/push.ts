@@ -23,7 +23,7 @@ export function pushRoutes(app: FastifyInstance, db: Db, push: PushService, limi
   app.post<MatchParams>("/api/matches/:id/push", async (request, reply) => {
     await requireMatch(db, request.params.id);
     const target = parse(subscribeBody, request.body);
-    const limit = await limiter.hit(`push:${request.ip}`, SUBSCRIBE_LIMIT);
+    const limit = await limiter.hit(`push:${request.clientIp}`, SUBSCRIBE_LIMIT);
     if (!limit.allowed) throw rateLimited("Too many requests. Try again later.", limit.retryAfterMs);
     await push.subscribe(request.params.id, target);
     return reply.code(201).send({ ok: true });

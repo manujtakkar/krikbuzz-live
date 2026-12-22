@@ -3,7 +3,9 @@ import type { Logger } from "../logger";
 import type { NotDueYet } from "./bowling";
 
 /** How often the loop wakes to renew the lease, or to try to take it over. */
-const HEARTBEAT_MS = 1_000;
+const HEARTBEAT_MS = 500;
+/** A stalled Redis must not hold up the next ball. */
+const LEASE_CHECK_LIMIT_MS = 300;
 const RETRY_AFTER_ERROR_MS = 500;
 
 /**
@@ -58,15 +60,21 @@ export class MatchRunner {
   }
 
   /**
-   * If Redis is down, carry on as if we hold the lease. That is safe: the minimum gap is checked
+   * If Redis is down or slow, carry on as if we hold the lease. That is safe: the minimum gap is checked
    * inside the locked transaction, so two runners still cannot bowl two balls at once.
    */
   private async holdsLease(): Promise<boolean> {
+    let limit: NodeJS.Timeout | undefined;
+    const tooSlow = new Promise<never>((_, reject) => {
+      limit = setTimeout(() => reject(new Error("The lease check took too long")), LEASE_CHECK_LIMIT_MS);
+    });
     try {
-      return await this.lease.hold();
+      return await Promise.race([this.lease.hold(), tooSlow]);
     } catch (error) {
       this.log.warn({ err: error }, "Lease check failed; relying on the database lock");
       return true;
+    } finally {
+      clearTimeout(limit);
     }
   }
 }

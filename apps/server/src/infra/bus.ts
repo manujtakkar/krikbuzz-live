@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { BroadcastMessage } from "@krikbuzz/shared";
 import type { Redis } from "ioredis";
 import type { Logger } from "../logger";
@@ -31,8 +32,12 @@ export class MemoryBus implements EventBus {
 /**
  * One Redis pub/sub channel per match. Pub/sub may drop messages, for example while reconnecting.
  * The hub repairs that by reading missing balls from Postgres, so this class does not need to.
+ *
+ * Fans on this instance get the message directly, without a trip through Redis. They keep a live
+ * feed when Redis is down. The copy that comes back from Redis is recognised by `origin` and skipped.
  */
 export class RedisBus implements EventBus {
+  private readonly instanceId = randomUUID();
   private readonly handlers = new Map<string, BusHandler[]>();
 
   constructor(
@@ -42,8 +47,8 @@ export class RedisBus implements EventBus {
   ) {
     subscriber.on("message", (channel: string, raw: string) => {
       try {
-        const message = JSON.parse(raw) as BroadcastMessage;
-        for (const handler of this.handlers.get(channel) ?? []) handler(message);
+        const { origin, message } = JSON.parse(raw) as { origin: string; message: BroadcastMessage };
+        if (origin !== this.instanceId) this.deliver(channel, message);
       } catch (error) {
         this.log.error({ err: error, channel }, "Ignored an unreadable bus message");
       }
@@ -51,7 +56,13 @@ export class RedisBus implements EventBus {
   }
 
   async publish(matchId: string, message: BroadcastMessage): Promise<void> {
-    await this.publisher.publish(channelFor(matchId), JSON.stringify(message));
+    const channel = channelFor(matchId);
+    this.deliver(channel, message);
+    await this.publisher.publish(channel, JSON.stringify({ origin: this.instanceId, message }));
+  }
+
+  private deliver(channel: string, message: BroadcastMessage): void {
+    for (const handler of this.handlers.get(channel) ?? []) handler(message);
   }
 
   async subscribe(matchId: string, handler: BusHandler): Promise<void> {

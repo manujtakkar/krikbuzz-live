@@ -18,7 +18,7 @@ const envSchema = z
     JWT_SECRET: optionalText,
     ADMIN_EMAIL: optionalText,
     ADMIN_PASSWORD: optionalText,
-    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    TRUST_PROXY: z.stringbool().default(false),
     BALL_INTERVAL_MS: z.coerce.number().int().min(200).max(3000).default(2500),
     GEMINI_API_KEY: optionalText,
     GEMINI_MODEL: optionalText,

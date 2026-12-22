@@ -33,7 +33,7 @@ export class RedisLease implements Lease {
   constructor(
     private readonly redis: Redis,
     private readonly key = "krikbuzz:runner",
-    private readonly ttlMs = 3_000,
+    private readonly ttlMs = 2_000,
   ) {}
 
   async hold(): Promise<boolean> {

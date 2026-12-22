@@ -94,6 +94,29 @@ describe("login", () => {
   });
 });
 
+describe("the client address", () => {
+  const attempt = async (server: TestApp, ip: string) =>
+    (
+      await fetch(`${server.url}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": ip },
+        body: JSON.stringify({ email: "someone@example.com", password: "guess-guess" }),
+      })
+    ).status;
+
+  it("comes from X-Real-IP only behind a trusted proxy", async () => {
+    // Without a proxy the header is ignored, so changing it does not avoid the limit.
+    for (const n of range(1, 10)) expect(await attempt(app, `10.0.0.${n}`)).toBe(401);
+    expect(await attempt(app, "10.0.0.99")).toBe(429);
+
+    const proxied = await startTestApp({ env: { TRUST_PROXY: "true" } });
+    for (const _ of range(1, 10)) expect(await attempt(proxied, "10.0.1.1")).toBe(401);
+    expect(await attempt(proxied, "10.0.1.1")).toBe(429);
+    expect(await attempt(proxied, "10.0.1.2")).toBe(401);
+    await proxied.close();
+  });
+});
+
 describe("tokens", () => {
   const me = (token?: string) => request(app, "GET", "/api/me", { token });
 
