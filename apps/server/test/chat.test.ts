@@ -40,6 +40,19 @@ it("stores a message and sends it to every client", async () => {
   expect(history.body.messages).toEqual([body.message]);
 });
 
+it("shows only the talk of the last two hours, because older matches are gone from the screen", async () => {
+  const matchId = await app.newMatch();
+  const { token, id } = await newFan(app);
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1_000);
+  await app.database.db.insert(chatMessages).values([
+    { matchId, userId: id, text: "from another match", createdAt: hoursAgo(2.1) },
+    { matchId, userId: id, text: "still fresh", createdAt: hoursAgo(1.9) },
+  ]);
+  await send(matchId, token, "just now");
+  const { body } = await request(app, "GET", `/api/matches/${matchId}/chat`);
+  expect(body.messages.map((message: { text: string }) => message.text)).toEqual(["still fresh", "just now"]);
+});
+
 it("blocks abuse and injection with 422, and neither stores nor broadcasts them", async () => {
   const matchId = await app.newMatch();
   const { token } = await newFan(app);

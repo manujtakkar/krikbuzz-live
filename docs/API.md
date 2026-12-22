@@ -200,7 +200,7 @@ Returns the top 50. `correct` counts exact predictions. Ties go to more correct 
 
 ### `GET /api/matches/:id/chat?limit=<1-100>`
 
-Returns `{ "messages": [...] }` with the newest messages, 50 by default. Each has the shape of the WebSocket [`chat`](#chat) message.
+Returns `{ "messages": [...] }` with the newest messages of the last two hours, 50 by default. Each has the shape of the WebSocket [`chat`](#chat) message.
 
 ### `GET /api/matches/:id/summaries`
 

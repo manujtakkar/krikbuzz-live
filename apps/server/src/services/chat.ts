@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import type { ChatMessage, ChatRemovedMessage, User } from "@krikbuzz/shared";
 import type { Moderator, Verdict } from "../ai/moderation";
 import type { Db } from "../db/client";
@@ -54,13 +54,18 @@ async function removeIfBlocked(deps: ChatDeps, message: ChatMessage, late: Promi
   deps.log.info({ userId: message.userId, reason: verdict.reason }, "Removed a chat message");
 }
 
-/** The newest messages, oldest first. */
+/** The match starts again every few minutes, so older talk is about a match nobody can see any more. */
+const HISTORY_MS = 2 * 60 * 60 * 1_000;
+
+/** The newest messages of the last two hours, oldest first. */
 export async function getChatHistory(db: Db, matchId: string, limit: number): Promise<ChatMessage[]> {
   const rows = await db
     .select({ message: chatMessages, name: users.name })
     .from(chatMessages)
     .innerJoin(users, eq(users.id, chatMessages.userId))
-    .where(eq(chatMessages.matchId, matchId))
+    .where(
+      and(eq(chatMessages.matchId, matchId), gt(chatMessages.createdAt, new Date(Date.now() - HISTORY_MS))),
+    )
     .orderBy(desc(chatMessages.id))
     .limit(limit);
   return rows.reverse().map(({ message, name }) => toChatMessage(message, name));
