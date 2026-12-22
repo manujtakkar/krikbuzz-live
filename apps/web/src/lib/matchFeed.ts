@@ -155,8 +155,9 @@ export class MatchFeed extends Store<FeedView> {
       return { ...view, feed, status: isBehind ? "catching-up" : "live", savedAt: null };
     });
     this.addUpMissed(message);
-    const { snapshot } = this.get().feed;
-    if (message.type === "ball" && snapshot) saveScorecard(snapshot);
+    const { feed, status } = this.get();
+    // With every live ball, so that the saved score is always the last one the fan saw.
+    if (message.type === "ball" && status === "live" && feed.snapshot) saveScorecard(feed.snapshot);
   }
 
   /** Collects the replayed balls, and says what they were once the last one has arrived. */

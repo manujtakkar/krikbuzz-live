@@ -7,15 +7,11 @@ export interface SavedScorecard {
 }
 
 const STORAGE_KEY = "krikbuzz.scorecard";
-const SAVE_EVERY_MS = 5_000;
-let lastSavedAt = 0;
 
 export function saveScorecard(snapshot: StateMessage): void {
-  const now = Date.now();
-  if (now - lastSavedAt < SAVE_EVERY_MS) return;
-  lastSavedAt = now;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ snapshot, savedAt: now } satisfies SavedScorecard));
+    const saved: SavedScorecard = { snapshot, savedAt: Date.now() };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {
     // Storage is full or blocked. Offline viewing is a bonus, so carry on.
   }

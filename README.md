@@ -54,7 +54,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 | Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/warming.test.ts)                                                               |
 | Bonus: wicket alerts                                                        | Alerts                                                                                               | [push](apps/server/test/push.test.ts)                                                                     |
 | Bonus: installable, with the scorecard offline                              | Turn on flight mode and open the app again                                                           | [browser tests](e2e/smoke.spec.ts)                                                                        |
-| Bonus: ask by voice                                                         | Ask, then Speak                                                                                      | Needs a real microphone                                                                                   |
+| Bonus: ask by voice                                                         | Ask, then Speak                                                                                      | [browser tests](e2e/smoke.spec.ts), with a stand-in for the microphone                                    |
 
 ![The page "Test it yourself", with 250 of 250 deliveries passed and an invented fifty refused](docs/images/proof.jpg)
 

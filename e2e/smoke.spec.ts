@@ -128,10 +128,17 @@ test("opens offline with the last scorecard and the time it was saved", async ({
   await openLive(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  // Wait for a new ball, so the score has changed since the page was loaded.
+  const loaded = Math.max(...(await seqs(page)));
+  await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(loaded);
   await context.setOffline(true);
+  await expect(status(page)).toHaveText("Offline");
+  const overs = page.getByRole("region", { name: "Scoreboard" }).locator("dl");
+  const lastSeen = await overs.innerText();
   await page.reload();
   await expect(status(page)).toHaveText("Offline");
   await expect(page.getByText(/Saved scorecard from \d+/)).toBeVisible();
+  expect(await overs.innerText(), "the saved score is older than the last one seen").toBe(lastSeen);
   await openTab(page, "Scorecard");
   await expect(page.getByRole("heading", { name: /batting/ })).toBeVisible();
 });
@@ -170,6 +177,29 @@ test("shows the admin panel to an admin, and it bowls the chosen ball", async ({
       return labels.some(([seq, text]) => seq > before && text.startsWith("66"));
     })
     .toBe(true);
+});
+
+test("answers a question asked by voice", async ({ page }) => {
+  // A stand-in for the browser's speech recognition, which needs a microphone and a person.
+  await page.addInitScript(() => {
+    class HeardAtOnce {
+      onresult?: (event: { results: { transcript: string }[][] }) => void;
+      onend?: () => void;
+      start() {
+        setTimeout(() => {
+          this.onresult?.({ results: [[{ transcript: "who is the top scorer" }]] });
+          this.onend?.();
+        }, 100);
+      }
+      stop() {}
+    }
+    Object.assign(window, { SpeechRecognition: HeardAtOnce });
+  });
+  await openLive(page);
+  await signUp(page, "Meera");
+  await openTab(page, "Ask");
+  await page.getByRole("button", { name: "Speak" }).click();
+  await expect(page.getByRole("region", { name: "Answers" })).toContainText(/is the top scorer with \d+/);
 });
 
 test("the scorecard draws both innings and every scoring shot", async ({ page }) => {
