@@ -7,6 +7,7 @@ import {
   type CrowdMessage,
   type InningsSummaryMessage,
   type LeaderboardEntry,
+  type Placard,
   type PredictionResultMessage,
   type ServerMessage,
   type StateMessage,
@@ -15,6 +16,13 @@ import {
 /** Long lists are capped, so a phone left open all evening stays fast. */
 const MAX_BALLS = 120;
 const MAX_CHAT = 200;
+const MAX_CARDS = 24;
+
+/** A card that a fan somewhere has just held up. */
+export interface RaisedCard {
+  id: number;
+  placard: Placard;
+}
 
 export interface Feed {
   snapshot: StateMessage | null;
@@ -27,6 +35,8 @@ export interface Feed {
   summaries: InningsSummaryMessage[];
   lastResult: PredictionResultMessage | null;
   crowd: CrowdMessage | null;
+  /** Oldest first. */
+  cards: RaisedCard[];
 }
 
 export const emptyFeed: Feed = {
@@ -37,7 +47,30 @@ export const emptyFeed: Feed = {
   summaries: [],
   lastResult: null,
   crowd: null,
+  cards: [],
 };
+
+/** What happened while the connection was down. */
+export interface Missed {
+  /** The seqs of the first and last ball that were missed. */
+  from: number;
+  to: number;
+  balls: number;
+  runs: number;
+  wickets: number;
+}
+
+/** Adds up the balls that were replayed after a lost connection, or null when there were none. */
+export function sumUpMissed(balls: BallMessage[]): Missed | null {
+  if (balls.length === 0) return null;
+  return {
+    from: balls[0]!.seq,
+    to: balls.at(-1)!.seq,
+    balls: balls.length,
+    runs: balls.reduce((sum, ball) => sum + ball.runs, 0),
+    wickets: balls.filter((ball) => ball.wicket !== null).length,
+  };
+}
 
 /** The last ball this client has. Sent as `since` when reconnecting. */
 export function lastSeqOf(feed: Feed): number {
@@ -69,7 +102,7 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
     case "innings_summary":
       return { ...feed, summaries: mergeSummaries(feed.summaries, [message]) };
     case "crowd":
-      return { ...feed, crowd: message };
+      return { ...feed, crowd: message, cards: raiseCards(feed.cards, message.waves) };
     case "error":
       return feed;
   }
@@ -90,6 +123,15 @@ function addBall(feed: Feed, ball: BallMessage): Feed {
     balls,
     snapshot: { ...snapshot, round: ball.round, lastSeq: ball.seq, state: applyBall(before, ball) },
   };
+}
+
+/** A wild crowd is shown by a few cards of each kind, so the picture stays readable. */
+function raiseCards(cards: RaisedCard[], waves: CrowdMessage["waves"]): RaisedCard[] {
+  let id = cards.at(-1)?.id ?? 0;
+  const raised = Object.entries(waves).flatMap(([placard, count]) =>
+    Array.from({ length: Math.min(count, 8) }, () => ({ id: ++id, placard: placard as Placard })),
+  );
+  return raised.length === 0 ? cards : [...cards, ...raised].slice(-MAX_CARDS);
 }
 
 /** Joins history from REST with live messages, without repeats, oldest first. */

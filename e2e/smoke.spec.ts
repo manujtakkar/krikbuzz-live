@@ -70,6 +70,47 @@ test("catches up after losing the network, with no ball missing or repeated", as
   await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(before + 2);
   const shown = await seqs(page);
   expect(shown).toEqual(shown.map((_, index) => shown[0]! - index));
+
+  // The fan is told what was missed, and the number is the number of balls that were replayed.
+  const card = page.getByText(/You missed \d+ balls/);
+  const missed = Number((await card.innerText()).match(/\d+/)![0]);
+  expect(missed).toBeGreaterThanOrEqual(5);
+  expect(shown).toContain(before + missed);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("a fan holds up a card, and another fan sees it in the stands", async ({ page, browser }) => {
+  const other = await (await browser.newContext()).newPage();
+  await Promise.all([openLive(page), openLive(other)]);
+  await expect(other.getByText(/^[2-9]\d* watching$/)).toBeVisible();
+  const cards = other.locator(".raise text", { hasText: "OUT" });
+  await expect(cards).toHaveCount(0);
+  await page.getByRole("button", { name: "Out", exact: true }).click();
+  await expect(cards).toHaveCount(1, { timeout: 2_500 });
+  await other.context().close();
+});
+
+test("reads the commentary in Hindi, and remembers the choice", async ({ page }) => {
+  await openLive(page);
+  await page.getByRole("button", { name: "Show commentary in Hindi" }).click();
+  await expect(rows(page).first().locator('[lang="hi"]')).toHaveText(/[\u0900-\u097F]/);
+  await page.reload();
+  await expect(rows(page).first().locator('[lang="hi"]')).toBeVisible();
+  await page.getByRole("button", { name: "Show commentary in English" }).click();
+  await expect(page.locator('article [lang="hi"]')).toHaveCount(0);
+});
+
+test("shows an older ball again on the ground, then goes back to live", async ({ page }) => {
+  await openLive(page);
+  await expect.poll(() => rows(page).count(), { timeout: 15_000 }).toBeGreaterThan(3);
+  await rows(page)
+    .nth(3)
+    .getByRole("button", { name: /Show it again/ })
+    .click();
+  await expect(page.getByText(/^Replay, ball/)).toBeVisible();
+  await expect(page.getByText(/^Replay, ball/)).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /The ground after ball/ })).toBeVisible();
 });
 
 test("opens offline with the last scorecard and the time it was saved", async ({ page, context }) => {

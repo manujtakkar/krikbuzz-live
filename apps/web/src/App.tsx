@@ -3,7 +3,9 @@ import { Announcer } from "./components/Announcer";
 import { Header } from "./components/Header";
 import { LoginDialog } from "./components/LoginDialog";
 import { Scoreboard } from "./components/Scoreboard";
+import { Stadium } from "./components/Stadium";
 import { matchFeed } from "./lib/matchFeed";
+import { useMedia, WIDE } from "./lib/media";
 import { useStore } from "./lib/store";
 import { AskTab } from "./tabs/AskTab";
 import { ChatTab } from "./tabs/ChatTab";
@@ -14,10 +16,19 @@ import { ScorecardTab } from "./tabs/ScorecardTab";
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"] as const;
 type Tab = (typeof TABS)[number];
 
+const ICONS: Record<Tab, string> = {
+  Live: "M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5.2 5.2a6.8 6.8 0 0 0 0 9.6M14.8 5.2a6.8 6.8 0 0 1 0 9.6",
+  Predict: "M10 3a7 7 0 1 0 7 7M10 6.8A3.2 3.2 0 1 0 13.2 10M10 10l6.5-6.5",
+  Chat: "M3.5 4.5h13v9h-7L6 16.5v-3H3.5z",
+  Scorecard: "M4 3.5h12v13H4zM7 7.5h6M7 10.5h6M7 13.5h3.5",
+  Ask: "M7.2 7.4a2.8 2.8 0 1 1 4 2.5c-.8.4-1.2.9-1.2 1.8M10 14.8v.1M10 2.8a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4",
+};
+
 export function App() {
   const view = useStore(matchFeed);
   const [tab, setTab] = useState<Tab>("Live");
   const scroller = useRef<HTMLDivElement>(null);
+  const isWide = useMedia(WIDE);
   useEffect(() => matchFeed.start(), []);
 
   function open(next: Tab) {
@@ -26,11 +37,12 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex h-dvh max-w-6xl flex-col lg:px-6">
+    <div className="mx-auto flex h-dvh max-w-[90rem] flex-col lg:px-6">
       <Header status={view.status} />
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8">
-        <div className="lg:row-span-2">
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
+        <div className="lg:row-span-2 lg:flex lg:min-h-0 lg:flex-col lg:gap-3 lg:pb-5">
           <Scoreboard view={view} />
+          {isWide && <Stadium view={view} className="flex min-h-0 flex-1 flex-col" />}
         </div>
         {/* Below the content on phones, within reach of a thumb. Above it on wide screens. */}
         <TabBar current={tab} onChange={open} />
@@ -82,8 +94,20 @@ function TabBar({ current, onChange }: { current: Tab; onChange(tab: Tab): void 
           aria-controls="panel"
           tabIndex={tab === current ? 0 : -1}
           onClick={() => onChange(tab)}
-          className="min-h-13 border-t-3 border-transparent text-sm font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
+          className="grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
         >
+          <svg
+            viewBox="0 0 20 20"
+            className="size-5 lg:hidden"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d={ICONS[tab]} />
+          </svg>
           {tab}
         </button>
       ))}

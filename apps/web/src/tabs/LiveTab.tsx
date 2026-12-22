@@ -1,10 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { getTeam, type BallMessage } from "@krikbuzz/shared";
 import { AdminPanel } from "../components/AdminPanel";
-import { BallChip } from "../components/BallChip";
+import { BallChip, spokenLabel } from "../components/BallChip";
+import { CatchUpCard } from "../components/CatchUpCard";
 import { Notice } from "../components/Notice";
+import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
-import type { FeedView } from "../lib/matchFeed";
+import { languageStore, lineOf, type Language } from "../lib/language";
+import { matchFeed, type FeedView } from "../lib/matchFeed";
+import { useMedia, WIDE } from "../lib/media";
+import { replay } from "../lib/replay";
 import { sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 
@@ -15,6 +20,12 @@ export function LiveTab({ view }: { view: FeedView }) {
   const list = useRef<HTMLDivElement>(null);
   const newBalls = useSteadyScroll(list, balls);
   const latestSummary = summaries[0];
+  const isWide = useMedia(WIDE);
+  const language = useStore(languageStore);
+  // After a minute of live balls the news of a lost connection is old.
+  const isRecent = view.missed !== null && balls.at(-1)!.seq - view.missed.to < 24;
+  const missed = isRecent ? view.missed : null;
+  const goToTop = () => scrollParent(list.current)?.scrollTo({ top: 0, behavior: "smooth" });
 
   return (
     <div ref={list} className="relative">
@@ -22,12 +33,27 @@ export function LiveTab({ view }: { view: FeedView }) {
       {newBalls > 0 && (
         <button
           className="btn fixed bottom-20 left-1/2 z-10 -translate-x-1/2 shadow-lg lg:bottom-8 lg:left-auto lg:translate-x-0"
-          onClick={() => scrollParent(list.current)?.scrollTo({ top: 0, behavior: "smooth" })}
+          onClick={goToTop}
         >
           {newBalls} new {newBalls === 1 ? "ball" : "balls"}, back to top
         </button>
       )}
-      {latestSummary && <SummaryCard summary={latestSummary} />}
+      {!isWide && <Stadium view={view} className="-mx-3 -mt-3 mb-1" />}
+      {missed && (
+        <CatchUpCard
+          missed={missed}
+          isComplete={balls[0]!.seq <= missed.from}
+          onClose={() => matchFeed.dismissMissed()}
+        />
+      )}
+      {latestSummary && (
+        // Open while the innings break is fresh. The key makes a new summary start open again.
+        <SummaryCard
+          key={`${latestSummary.round}-${latestSummary.innings}`}
+          summary={latestSummary}
+          isOpen={balls.length > 0 && balls.at(-1)!.over <= 2}
+        />
+      )}
       {balls.length === 0 ? (
         <Notice>
           {view.status === "offline" || view.savedAt
@@ -37,7 +63,17 @@ export function LiveTab({ view }: { view: FeedView }) {
       ) : (
         <ol aria-label="Ball by ball, newest first">
           {[...balls].reverse().map((ball, index, all) => (
-            <BallRow key={ball.seq} ball={ball} isOverStart={isNewOver(ball, all[index - 1])} />
+            <BallRow
+              key={ball.seq}
+              ball={ball}
+              language={language}
+              isOverStart={isNewOver(ball, all[index - 1])}
+              onReplay={() => {
+                replay(ball);
+                if (!isWide) goToTop();
+              }}
+              wasMissed={missed !== null && ball.seq >= missed.from && ball.seq <= missed.to}
+            />
           ))}
         </ol>
       )}
@@ -48,7 +84,16 @@ export function LiveTab({ view }: { view: FeedView }) {
 const isNewOver = (ball: BallMessage, newer: BallMessage | undefined) =>
   !newer || newer.over !== ball.over || newer.innings !== ball.innings || newer.round !== ball.round;
 
-function BallRow({ ball, isOverStart }: { ball: BallMessage; isOverStart: boolean }) {
+function BallRow(props: {
+  ball: BallMessage;
+  language: Language;
+  isOverStart: boolean;
+  /** True for a ball that was bowled while this device was offline. */
+  wasMissed: boolean;
+  onReplay(): void;
+}) {
+  const { ball, language, isOverStart, wasMissed, onReplay } = props;
+  const line = lineOf(ball, language);
   return (
     <li>
       {isOverStart && (
@@ -59,9 +104,19 @@ function BallRow({ ball, isOverStart }: { ball: BallMessage; isOverStart: boolea
           </span>
         </h3>
       )}
-      <article data-seq={ball.seq} className="flex gap-3 border-b border-line/50 px-1 py-2.5">
+      <article
+        data-seq={ball.seq}
+        className={`flex gap-3 border-b border-line/50 px-1 py-2.5 ${wasMissed ? "bg-board-dark shadow-[inset_3px_0_0_var(--color-lamp)]" : ""}`}
+      >
         <div className="grid w-11 shrink-0 justify-items-center gap-0.5">
-          <BallChip label={ball.label} />
+          <button
+            className="rounded-plate"
+            title="Show this ball again"
+            aria-label={`Ball ${ball.ballNumber}, ${spokenLabel(ball.label)}. Show it again`}
+            onClick={onReplay}
+          >
+            <BallChip label={ball.label} />
+          </button>
           <span className="numeric text-xs text-dust">{ball.ballNumber}</span>
         </div>
         <div className="min-w-0">
@@ -70,10 +125,14 @@ function BallRow({ ball, isOverStart }: { ball: BallMessage; isOverStart: boolea
             {ball.freeHit && <span className="font-semibold text-lamp"> (free hit)</span>}
           </p>
           <p className="leading-snug">
-            {ball.commentary ?? <span className="text-dust">{plainResult(ball)}</span>}
-            {ball.commentarySource === "ai" && (
+            {line ? (
+              <span lang={line.language}>{line.text}</span>
+            ) : (
+              <span className="text-dust">{plainResult(ball)}</span>
+            )}
+            {line?.source === "ai" && (
               <abbr
-                title="Commentary written by AI from the ball data"
+                title="Written by AI from the ball data, and checked against it"
                 className="ml-1.5 rounded-sm border border-line px-1 align-middle text-xs text-dust no-underline"
               >
                 AI

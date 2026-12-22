@@ -1,57 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyBall,
-  ballLabel,
-  createMatchState,
-  currentInnings,
-  formatBallNumber,
-  nextDelivery,
-  scriptForRound,
-  type BallMessage,
-  type ChatMessage,
-  type StateMessage,
-} from "@krikbuzz/shared";
+import type { ChatMessage, Waves } from "@krikbuzz/shared";
 import { backoffDelay } from "../src/lib/backoff";
-import { emptyFeed, lastSeqOf, reduceFeed, type Feed } from "../src/lib/feed";
+import { emptyFeed, lastSeqOf, reduceFeed, sumUpMissed, type Feed } from "../src/lib/feed";
 import { applyResult, nextPredictableOver } from "../src/lib/match";
+import { script } from "./script";
 
-/** Plays the script and returns every message a server would send, plus the state after each ball. */
-function script(count: number): { balls: BallMessage[]; states: StateMessage[] } {
-  let round = 1;
-  let state = createMatchState(scriptForRound(1).battingFirstTeamId);
-  const balls: BallMessage[] = [];
-  const states: StateMessage[] = [{ type: "state", matchId: "demo", title: "", round, lastSeq: 0, state }];
-  for (let seq = 1; seq <= count; seq++) {
-    if (state.status === "complete") state = createMatchState(scriptForRound(++round).battingFirstTeamId);
-    const delivery = nextDelivery(state, scriptForRound(round).seed);
-    const battingTeamId = currentInnings(state).battingTeamId;
-    state = applyBall(state, delivery);
-    balls.push({
-      ...delivery,
-      type: "ball",
-      matchId: "demo",
-      seq,
-      round,
-      ts: 0,
-      battingTeamId,
-      ballNumber: formatBallNumber(delivery),
-      runs: delivery.batRuns + delivery.extraRuns,
-      label: ballLabel(delivery),
-      batter: "",
-      nonStriker: "",
-      bowler: "",
-      playerOut: null,
-      fielder: null,
-      score: { runs: 0, wickets: 0, legalBalls: 0, overs: "" },
-      commentary: null,
-      commentarySource: null,
-      commentaryHi: null,
-      commentaryHiSource: null,
-    });
-    states.push({ type: "state", matchId: "demo", title: "", round, lastSeq: seq, state });
-  }
-  return { balls, states };
-}
 const { balls, states } = script(300);
 const seqs = (feed: Feed) => feed.balls.map((ball) => ball.seq);
 
@@ -105,6 +58,29 @@ describe("feed", () => {
     });
     for (const id of [2, 1, 2]) feed = reduceFeed(feed, chat(id));
     expect(feed.chat.map((message) => message.id)).toEqual([1, 2]);
+  });
+
+  it("raises a few cards for each wave, and keeps the newest", () => {
+    const crowd = (waves: Waves) => ({ type: "crowd" as const, matchId: "demo", watching: 5, waves });
+    let feed = reduceFeed(emptyFeed, crowd({ "4": 2, OUT: 1 }));
+    expect(feed.crowd!.watching).toBe(5);
+    expect(feed.cards.map((card) => card.placard)).toEqual(["4", "4", "OUT"]);
+    expect(reduceFeed(feed, crowd({})).cards).toBe(feed.cards);
+    for (let round = 0; round < 5; round++) feed = reduceFeed(feed, crowd({ "6": 5_000 }));
+    expect(feed.cards).toHaveLength(24);
+    expect(new Set(feed.cards.map((card) => card.id)).size).toBe(24);
+  });
+
+  it("adds up what was missed while offline", () => {
+    const missed = balls.slice(20, 50);
+    expect(sumUpMissed([])).toBeNull();
+    expect(sumUpMissed(missed)).toEqual({
+      from: 21,
+      to: 50,
+      balls: 30,
+      runs: states[50]!.state.innings[0]!.runs - states[20]!.state.innings[0]!.runs,
+      wickets: states[50]!.state.innings[0]!.wickets - states[20]!.state.innings[0]!.wickets,
+    });
   });
 
   it("knows which seq to resume from", () => {

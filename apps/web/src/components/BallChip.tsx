@@ -23,7 +23,7 @@ export function BallChip({ label, size = "md" }: { label: string; size?: "sm" | 
   );
 }
 
-function spokenLabel(label: string): string {
+export function spokenLabel(label: string): string {
   if (label === ".") return "dot ball";
   if (label === "W") return "wicket";
   return label

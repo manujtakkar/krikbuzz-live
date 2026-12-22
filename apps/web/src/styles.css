@@ -2,6 +2,8 @@
 @import "@fontsource/hind/latin-400.css";
 @import "@fontsource/hind/latin-500.css";
 @import "@fontsource/hind/latin-600.css";
+@import "@fontsource/hind/devanagari-400.css";
+@import "@fontsource/hind/devanagari-500.css";
 @import "@fontsource-variable/big-shoulders/index.css";
 
 /* A painted tin scoreboard at a night match: green boards, chalk numbers, lamp-yellow boundaries. */
@@ -118,6 +120,74 @@
   animation: drop-in 0.28s ease-out;
   transform-origin: top;
 }
+
+/* The ground. Only transform and opacity move, so phones can draw it without effort. */
+@keyframes jump-0 {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes jump-1 {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.cheer-0 .crowd {
+  animation: jump-0 0.36s ease-in-out 4;
+}
+.cheer-1 .crowd {
+  animation: jump-1 0.36s ease-in-out 4;
+}
+@keyframes blink {
+  from {
+    opacity: 0;
+  }
+}
+.at-moment {
+  animation: blink 0.18s steps(2) var(--moment) 4 backwards;
+}
+@keyframes shout {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+.shout {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shout 0.32s ease-out var(--moment) backwards;
+}
+@keyframes raise {
+  0% {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  12%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  30%,
+  60% {
+    transform: rotate(-9deg);
+  }
+  45%,
+  72% {
+    transform: rotate(9deg);
+  }
+  100% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+.raise {
+  animation: raise 2.8s ease-in-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

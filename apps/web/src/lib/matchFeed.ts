@@ -1,7 +1,15 @@
-import type { ServerMessage } from "@krikbuzz/shared";
+import type { BallMessage, Placard, ServerMessage, WaveMessage } from "@krikbuzz/shared";
 import { api, MATCH_ID } from "./api";
 import { backoffDelay } from "./backoff";
-import { emptyFeed, lastSeqOf, mergeSummaries, reduceFeed, type Feed } from "./feed";
+import {
+  emptyFeed,
+  lastSeqOf,
+  mergeSummaries,
+  reduceFeed,
+  sumUpMissed,
+  type Feed,
+  type Missed,
+} from "./feed";
 import { readScorecard, saveScorecard } from "./offline";
 import { Store } from "./store";
 
@@ -18,6 +26,8 @@ export interface FeedView {
   status: ConnectionStatus;
   /** Set while showing a scorecard saved earlier, because nothing newer could be loaded. */
   savedAt: number | null;
+  /** Set after a lost connection, once every missed ball has arrived. */
+  missed: Missed | null;
 }
 
 /** Loads the match once over REST, then keeps it current over the WebSocket. */
@@ -30,6 +40,8 @@ export class MatchFeed extends Store<FeedView> {
   /** Seq to reach before we stop saying "Catching up". */
   private catchUpTo = 0;
   private hasLoaded = false;
+  /** Balls replayed after a lost connection. Null when no connection was lost. */
+  private replayed: BallMessage[] | null = null;
 
   constructor() {
     const saved = readScorecard();
@@ -37,6 +49,7 @@ export class MatchFeed extends Store<FeedView> {
       feed: saved ? { ...emptyFeed, snapshot: saved.snapshot } : emptyFeed,
       status: navigator.onLine ? "loading" : "offline",
       savedAt: saved?.savedAt ?? null,
+      missed: null,
     });
   }
 
@@ -67,6 +80,16 @@ export class MatchFeed extends Store<FeedView> {
     };
   }
 
+  /** Holds up a card in the crowd. It is only fun, so it is not repeated when the network is down. */
+  wave(placard: Placard): void {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({ type: "wave", placard } satisfies WaveMessage));
+  }
+
+  dismissMissed(): void {
+    this.update((view) => ({ ...view, missed: null }));
+  }
+
   private isSocketHealthy(): boolean {
     return this.socket?.readyState === WebSocket.OPEN && Date.now() - this.lastMessageAt < SILENCE_LIMIT_MS;
   }
@@ -90,6 +113,7 @@ export class MatchFeed extends Store<FeedView> {
     const { balls } = await api.recentBalls(INITIAL_BALLS);
     const [{ snapshot }, { summaries }] = await Promise.all([api.snapshot(), api.summaries()]);
     this.hasLoaded = true;
+    this.replayed = null; // Only the latest balls are loaded here, so there is nothing to add up.
     this.update((view) => ({
       ...view,
       savedAt: null,
@@ -128,10 +152,21 @@ export class MatchFeed extends Store<FeedView> {
     this.update((view) => {
       const feed = reduceFeed(view.feed, message);
       const isBehind = lastSeqOf(feed) < this.catchUpTo;
-      return { feed, status: isBehind ? "catching-up" : "live", savedAt: null };
+      return { ...view, feed, status: isBehind ? "catching-up" : "live", savedAt: null };
     });
+    this.addUpMissed(message);
     const { snapshot } = this.get().feed;
     if (message.type === "ball" && snapshot) saveScorecard(snapshot);
+  }
+
+  /** Collects the replayed balls, and says what they were once the last one has arrived. */
+  private addUpMissed(message: ServerMessage): void {
+    if (!this.replayed) return;
+    if (message.type === "ball" && message.seq <= this.catchUpTo) this.replayed.push(message);
+    if (this.get().status !== "live") return;
+    const missed = sumUpMissed(this.replayed);
+    this.replayed = null;
+    if (missed) this.update((view) => ({ ...view, missed }));
   }
 
   private reconnectLater(): void {
@@ -143,8 +178,10 @@ export class MatchFeed extends Store<FeedView> {
   private dropSocket(): void {
     clearTimeout(this.retryTimer);
     const old = this.socket;
+    if (!old) return;
     this.socket = undefined;
-    old?.close();
+    this.replayed ??= [];
+    old.close();
   }
 
   private setStatus(status: ConnectionStatus): void {

@@ -6,10 +6,12 @@ import {
   getTeam,
   runRate,
   type InningsState,
+  type OverSummary,
 } from "@krikbuzz/shared";
 import type { FeedView } from "../lib/matchFeed";
 import { timeOf } from "../lib/match";
 import { BallChip } from "./BallChip";
+import { WinMeter } from "./WinMeter";
 
 /** Always visible: everything a fan needs at a glance. */
 export function Scoreboard({ view }: { view: FeedView }) {
@@ -20,61 +22,71 @@ export function Scoreboard({ view }: { view: FeedView }) {
   const innings = currentInnings(state);
   const first = state.innings[0]!;
   const chase = chaseEquation(state);
-  const over = innings.overs.at(-1);
 
   return (
-    <section aria-label="Scoreboard" className="bg-board px-3 pt-2 pb-2.5 lg:rounded-lg lg:p-5">
+    <section
+      aria-label="Scoreboard"
+      className="bg-board px-3 pt-2 pb-2.5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-6 lg:rounded-lg lg:px-5 lg:py-4"
+    >
       {view.savedAt && (
-        <p className="mb-2 rounded-plate bg-lamp px-2 py-1 text-sm font-medium text-night">
+        <p className="mb-2 rounded-plate bg-lamp px-2 py-1 text-sm font-medium text-night lg:col-span-2">
           Saved scorecard from {timeOf(view.savedAt)}. It will update when you are back online.
         </p>
       )}
-      <div className="flex items-end justify-between gap-2 lg:flex-col lg:items-stretch lg:gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg leading-tight lg:text-2xl">
-            {getTeam(innings.battingTeamId).name}
-          </h2>
-          <Score runs={innings.runs} wickets={innings.wickets} />
+      <div>
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg leading-tight lg:text-2xl">
+              {getTeam(innings.battingTeamId).name}
+            </h2>
+            <Score runs={innings.runs} wickets={innings.wickets} />
+          </div>
+          <dl className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 text-sm leading-snug lg:text-base">
+            <Stat name="Overs" value={formatOvers(innings.legalBalls)} />
+            <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
+            {state.target !== null && <Stat name="Target" value={String(state.target)} />}
+          </dl>
         </div>
-        <dl className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 text-sm leading-snug lg:grid-cols-[1fr_auto] lg:text-base">
-          <Stat name="Overs" value={formatOvers(innings.legalBalls)} />
-          <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
-          {state.target !== null && <Stat name="Target" value={String(state.target)} />}
-        </dl>
+        <p className="numeric mt-1.5 text-sm font-medium text-lamp lg:text-base">
+          {state.result
+            ? `${state.result.text}. Next match starting.`
+            : chase
+              ? `Need ${chase.runs} from ${chase.balls} balls at ${chase.rate.toFixed(2)} an over`
+              : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
+        </p>
+        <WinMeter state={state} />
       </div>
-
-      <p className="numeric mt-1.5 text-sm font-medium text-lamp lg:mt-3 lg:text-base">
-        {state.result
-          ? `${state.result.text}. Next match starting.`
-          : chase
-            ? `Need ${chase.runs} from ${chase.balls} balls at ${chase.rate.toFixed(2)} an over`
-            : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
-      </p>
-
-      <Players innings={innings} />
-
-      <div className="mt-2 flex items-center gap-1.5 lg:mt-4">
-        <span className="shrink-0 text-xs text-dust lg:text-sm">{over ? `Over ${over.over}` : "Over 1"}</span>
-        <ol aria-label="Balls this over" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-          {over?.balls.slice(-9).map((label, index) => (
-            <li key={index} className="flex">
-              <BallChip label={label} size="sm" />
-            </li>
-          ))}
-        </ol>
-        {over && (
-          <span className="numeric shrink-0 text-xs text-dust lg:text-sm">
-            {over.runs} {over.runs === 1 ? "run" : "runs"}
-          </span>
-        )}
+      <div>
+        <Players innings={innings} />
+        <ThisOver over={innings.overs.at(-1)} />
       </div>
     </section>
   );
 }
 
+function ThisOver({ over }: { over: OverSummary | undefined }) {
+  return (
+    <div className="mt-2 flex items-center gap-1.5 lg:mt-3">
+      <span className="shrink-0 text-xs text-dust lg:text-sm">Over {over?.over ?? 1}</span>
+      <ol aria-label="Balls this over" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+        {over?.balls.slice(-9).map((label, index) => (
+          <li key={index} className="flex">
+            <BallChip label={label} size="sm" />
+          </li>
+        ))}
+      </ol>
+      {over && (
+        <span className="numeric shrink-0 text-xs text-dust lg:text-sm">
+          {over.runs} {over.runs === 1 ? "run" : "runs"}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Score({ runs, wickets }: { runs: number; wickets: number }) {
   return (
-    <p className="mt-1 text-[2.9rem] leading-none lg:mt-2 lg:text-[4.5rem]">
+    <p className="mt-1 text-[2.9rem] leading-none lg:text-[4rem]">
       <span className="sr-only">
         {runs} for {wickets}
       </span>
@@ -113,7 +125,7 @@ function Players({ innings }: { innings: InningsState }) {
     (card) => card.playerId === innings.strikerId || card.playerId === innings.nonStrikerId,
   );
   return (
-    <div className="numeric mt-2 grid grid-cols-2 gap-x-3 rounded-plate bg-board-dark px-2.5 py-1.5 text-sm lg:mt-4 lg:grid-cols-1 lg:gap-y-1 lg:p-4 lg:text-base">
+    <div className="numeric mt-2 grid grid-cols-2 gap-x-3 rounded-plate bg-board-dark px-2.5 py-1.5 text-sm lg:mt-0 lg:gap-x-6 lg:px-4 lg:py-2.5 lg:text-base">
       <ul aria-label="Batters">
         {batters.map((card) => (
           <li key={card.playerId} className="flex justify-between gap-2">
@@ -135,7 +147,7 @@ function Players({ innings }: { innings: InningsState }) {
           </li>
         ))}
       </ul>
-      <div className="lg:mt-1 lg:border-t lg:border-line lg:pt-2">
+      <div>
         <p className="text-dust">Bowling</p>
         {bowler ? (
           <p className="flex justify-between gap-2">
