@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@import "@fontsource/hind/latin-400.css";
+@import "@fontsource/hind/latin-500.css";
+@import "@fontsource/hind/latin-600.css";
+@import "@fontsource-variable/big-shoulders/index.css";
+
+/* A painted tin scoreboard at a night match: green boards, chalk numbers, lamp-yellow boundaries. */
+@theme {
+  --color-night: #0b1713;
+  --color-pitch: #10221b;
+  --color-board: #17503d;
+  --color-board-dark: #113c2e;
+  --color-plate: #0c2a20;
+  --color-line: #2c5c4a;
+  --color-chalk: #f5eedc;
+  --color-dust: #a9c2b5;
+  --color-lamp: #ffcf5c;
+  --color-cherry: #c5342b;
+  --color-cherry-light: #ff9a8d;
+  --font-sans: "Hind", system-ui, sans-serif;
+  --font-board: "Big Shoulders Variable", "Hind", sans-serif;
+  --radius-plate: 4px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background:
+      radial-gradient(60rem 26rem at 8% -14rem, #3c6b5a88, transparent),
+      radial-gradient(60rem 26rem at 92% -14rem, #3c6b5a88, transparent), var(--color-night);
+    color: var(--color-chalk);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-lamp);
+    outline-offset: 2px;
+  }
+  h2,
+  h3 {
+    font-family: var(--font-board);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+}
+
+/* Each digit hangs on its own plate, so numbers never change width. */
+.plate {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 0.72em;
+  height: 1.12em;
+  background: var(--color-plate);
+  border-radius: var(--radius-plate);
+  font-family: var(--font-board);
+  font-weight: 800;
+  line-height: 1;
+}
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: var(--color-night);
+}
+
+.btn {
+  border-radius: 6px;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+  min-height: 44px;
+  background: var(--color-lamp);
+  color: var(--color-night);
+}
+.btn:disabled {
+  background: var(--color-board-dark);
+  color: var(--color-dust);
+}
+.btn-quiet {
+  background: transparent;
+  color: var(--color-chalk);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.field {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: var(--color-plate);
+  padding: 0.55rem 0.75rem;
+  color: var(--color-chalk);
+  font-size: 16px; /* Smaller text makes iOS zoom in on focus. */
+}
+.field::placeholder {
+  color: var(--color-dust);
+}
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes drop-in {
+  from {
+    transform: rotateX(-70deg);
+    opacity: 0.3;
+  }
+}
+.drop-in {
+  animation: drop-in 0.28s ease-out;
+  transform-origin: top;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

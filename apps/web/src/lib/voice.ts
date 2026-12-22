@@ -1,0 +1,54 @@
+/** Browser speech, typed only as far as we use it. It is not in TypeScript's DOM types. */
+interface Recognition {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: { results: { 0: { transcript: string } }[] }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+type RecognitionClass = new () => Recognition;
+
+const speechWindow = window as unknown as {
+  SpeechRecognition?: RecognitionClass;
+  webkitSpeechRecognition?: RecognitionClass;
+};
+const RecognitionImpl = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+
+export const canListen = RecognitionImpl !== undefined;
+export const canSpeak = "speechSynthesis" in window;
+
+/** Listens for one question. Returns a function that stops listening. */
+export function listen(handlers: {
+  onText(text: string): void;
+  onError(message: string): void;
+  onEnd(): void;
+}): () => void {
+  const recognition = new RecognitionImpl!();
+  recognition.lang = "en-IN";
+  recognition.interimResults = false;
+  recognition.onresult = (event) => handlers.onText(event.results[0]![0].transcript);
+  recognition.onerror = ({ error }) => {
+    if (error === "aborted") return;
+    handlers.onError(
+      error === "not-allowed"
+        ? "The microphone is blocked. Allow it in your browser settings, or type your question."
+        : "That was not heard clearly. Try again, or type your question.",
+    );
+  };
+  recognition.onend = handlers.onEnd;
+  recognition.start();
+  return () => recognition.stop();
+}
+
+export function speak(text: string): void {
+  speechSynthesis.cancel();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = "en-IN";
+  speechSynthesis.speak(speech);
+}
+
+export function stopSpeaking(): void {
+  if (canSpeak) speechSynthesis.cancel();
+}

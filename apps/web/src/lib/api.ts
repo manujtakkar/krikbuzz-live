@@ -1,0 +1,84 @@
+import type {
+  BallMessage,
+  Bucket,
+  ChatMessage,
+  ForcedOutcome,
+  InningsNumber,
+  InningsSummaryMessage,
+  LeaderboardEntry,
+  Prediction,
+  StateMessage,
+} from "@krikbuzz/shared";
+import { loginPrompt, saveSession, sessionStore, type Session } from "./session";
+
+export const MATCH_ID = "demo";
+
+export class ApiError extends Error {
+  constructor(
+    /** 0 when the server could not be reached. */
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    /** Seconds to wait, for a 429. */
+    readonly retryAfter: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = sessionStore.get()?.token;
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new ApiError(0, "offline", "Could not reach the server. Check your connection and try again.");
+  }
+  const data = (await response.json().catch(() => null)) as
+    (T & { error?: { code: string; message: string } }) | null;
+  if (response.ok && data) return data;
+
+  if (response.status === 401 && token) {
+    saveSession(null);
+    loginPrompt.set("Your session has ended. Log in again to continue.");
+  }
+  throw new ApiError(
+    response.status,
+    data?.error?.code ?? "unknown",
+    data?.error?.message ?? "Something went wrong. Try again.",
+    Number(response.headers.get("retry-after")) || null,
+  );
+}
+
+const match = `/matches/${MATCH_ID}`;
+
+export const api = {
+  signup: (body: { email: string; password: string; name: string }) =>
+    call<Session>("POST", "/auth/signup", body),
+  login: (body: { email: string; password: string }) => call<Session>("POST", "/auth/login", body),
+  snapshot: () => call<{ snapshot: StateMessage }>("GET", match),
+  recentBalls: (count: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?last=${count}`),
+  summaries: () => call<{ summaries: InningsSummaryMessage[] }>("GET", `${match}/summaries`),
+  leaderboard: () => call<{ leaderboard: LeaderboardEntry[] }>("GET", `${match}/leaderboard`),
+  myPredictions: () => call<{ predictions: Prediction[] }>("GET", `${match}/predictions/me`),
+  predict: (body: { innings: InningsNumber; over: number; bucket: Bucket }) =>
+    call<{ prediction: Prediction }>("POST", `${match}/predictions`, body),
+  chatHistory: () => call<{ messages: ChatMessage[] }>("GET", `${match}/chat?limit=50`),
+  sendChat: (text: string) => call<{ message: ChatMessage }>("POST", `${match}/chat`, { text }),
+  ask: (question: string) =>
+    call<{ answer: string; grounded: boolean; source: string }>("POST", `${match}/ask`, { question }),
+  simulate: (body: { count?: number; outcome?: ForcedOutcome }) =>
+    call<{ balls: BallMessage[] }>("POST", `${match}/simulate`, body),
+  pushConfig: () => call<{ publicKey: string | null }>("GET", "/push/config"),
+  pushSubscribe: (subscription: PushSubscriptionJSON) =>
+    call<{ ok: true }>("POST", `${match}/push`, subscription),
+  pushUnsubscribe: (endpoint: string) => call<{ ok: true }>("DELETE", `${match}/push`, { endpoint }),
+};

@@ -40,19 +40,19 @@ Resume from the first unchecked item. A phase is done only when its checks have 
 
 ## Phase 6: Web app
 
-- [ ] Scoreboard, Live, Predict, Chat, Scorecard, Ask, auth, admin
-- [ ] Reconnect, offline, empty, error and rate-limited states
-- [ ] Looked at in a browser at 360 px and desktop
+- [x] Scoreboard, Live, Predict, Chat, Scorecard, Ask, auth, admin
+- [x] Reconnect, offline, empty, error and rate-limited states
+- [x] Looked at in a browser at 360 px and desktop
 
 ## Phase 7: Bonus
 
-- [ ] PWA with offline scorecard
-- [ ] Wicket push notifications
-- [ ] Voice Ask
+- [x] PWA with offline scorecard
+- [x] Wicket push notifications
+- [x] Voice Ask
 
 ## Phase 8: Hardening, docs, deployment
 
-- [ ] Playwright smoke test
+- [x] Playwright smoke test
 - [ ] Dockerfile and Railway config
 - [ ] README, API, DECISIONS, WALKTHROUGH, DEPLOY
 - [ ] Clean install: lint, typecheck, tests, build

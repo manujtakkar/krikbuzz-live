@@ -1,0 +1,104 @@
+import {
+  applyBall,
+  createMatchState,
+  type BallMessage,
+  type ChatMessage,
+  type InningsSummaryMessage,
+  type LeaderboardEntry,
+  type PredictionResultMessage,
+  type ServerMessage,
+  type StateMessage,
+} from "@krikbuzz/shared";
+
+/** Long lists are capped, so a phone left open all evening stays fast. */
+const MAX_BALLS = 120;
+const MAX_CHAT = 200;
+
+export interface Feed {
+  snapshot: StateMessage | null;
+  /** Oldest first, contiguous. */
+  balls: BallMessage[];
+  chat: ChatMessage[];
+  /** Null until loaded. */
+  leaderboard: LeaderboardEntry[] | null;
+  /** Newest first. */
+  summaries: InningsSummaryMessage[];
+  lastResult: PredictionResultMessage | null;
+}
+
+export const emptyFeed: Feed = {
+  snapshot: null,
+  balls: [],
+  chat: [],
+  leaderboard: null,
+  summaries: [],
+  lastResult: null,
+};
+
+/** The last ball this client has. Sent as `since` when reconnecting. */
+export function lastSeqOf(feed: Feed): number {
+  return feed.balls.at(-1)?.seq ?? feed.snapshot?.lastSeq ?? 0;
+}
+
+/** Applies one server message. Pure, so every rule here is easy to test. */
+export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
+  switch (message.type) {
+    case "state":
+      return { ...feed, snapshot: message };
+    case "ball":
+      return addBall(feed, message);
+    case "commentary":
+      return {
+        ...feed,
+        balls: feed.balls.map((ball) =>
+          ball.seq === message.ballSeq
+            ? { ...ball, commentary: message.text, commentarySource: message.source }
+            : ball,
+        ),
+      };
+    case "chat":
+      return { ...feed, chat: mergeChat(feed.chat, [message]) };
+    case "leaderboard":
+      return { ...feed, leaderboard: message.leaderboard };
+    case "prediction_result":
+      return { ...feed, lastResult: message };
+    case "innings_summary":
+      return { ...feed, summaries: mergeSummaries(feed.summaries, [message]) };
+    case "error":
+      return feed;
+  }
+}
+
+/**
+ * Adds a ball to the list, and folds it into the score with the same `applyBall` the server uses.
+ * After a reconnect the snapshot is already ahead of the replayed balls, so those only join the list.
+ */
+function addBall(feed: Feed, ball: BallMessage): Feed {
+  if (ball.seq <= (feed.balls.at(-1)?.seq ?? 0)) return feed;
+  const balls = [...feed.balls, ball].slice(-MAX_BALLS);
+  const { snapshot } = feed;
+  if (!snapshot || ball.seq !== snapshot.lastSeq + 1) return { ...feed, balls };
+  const before = ball.round > snapshot.round ? createMatchState(ball.battingTeamId) : snapshot.state;
+  return {
+    ...feed,
+    balls,
+    snapshot: { ...snapshot, round: ball.round, lastSeq: ball.seq, state: applyBall(before, ball) },
+  };
+}
+
+/** Joins history from REST with live messages, without repeats, oldest first. */
+export function mergeChat(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map([...current, ...incoming].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-MAX_CHAT);
+}
+
+export function mergeSummaries(
+  current: InningsSummaryMessage[],
+  incoming: InningsSummaryMessage[],
+): InningsSummaryMessage[] {
+  const byInnings = new Map([...current, ...incoming].map((each) => [each.round * 2 + each.innings, each]));
+  return [...byInnings.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([, each]) => each)
+    .slice(0, 4);
+}

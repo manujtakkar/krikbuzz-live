@@ -1,0 +1,146 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"];
+const status = (page: Page) => page.getByTestId("connection");
+const rows = (page: Page) => page.locator("article[data-seq]");
+const seqs = (page: Page) =>
+  rows(page).evaluateAll((all) => all.map((row) => Number((row as HTMLElement).dataset.seq)));
+const openTab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
+
+async function openLive(page: Page) {
+  await page.goto("/");
+  await expect(status(page)).toHaveText("Live");
+  await expect(rows(page).first()).toBeVisible();
+}
+
+async function signUp(page: Page, name: string) {
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill(`${name.toLowerCase()}-${Date.now()}@example.com`);
+  await page.getByLabel(/Password/).fill("correct-horse");
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+}
+
+test("a visitor watches live balls without an account", async ({ page }) => {
+  await openLive(page);
+  const before = Math.max(...(await seqs(page)));
+  await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(before + 1);
+  await expect(page.getByRole("region", { name: "Scoreboard" })).toContainText("Run rate");
+  await expect(page.getByText("Bowl a ball now")).toHaveCount(0);
+});
+
+test("a fan signs up, predicts, chats and asks", async ({ page }) => {
+  await openLive(page);
+  await openTab(page, "Predict");
+  await page.getByRole("button", { name: "11+" }).click();
+  await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await signUp(page, "Kavya");
+
+  await expect(async () => {
+    await page.getByRole("button", { name: "11+" }).click({ timeout: 1_000 });
+    await expect(page.getByText(/11\+/).nth(1)).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await expect(page.getByText(/Kavya \(you\)/)).toBeVisible({ timeout: 25_000 });
+
+  await openTab(page, "Chat");
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("<img src=x onerror=alert(1)> what a match");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("list", { name: /Messages/ })).toContainText("<img src=x onerror=alert(1)>");
+  await box.fill("you f***ing idiot");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "breaks the chat rules" })).toBeVisible();
+
+  await openTab(page, "Ask");
+  await page.getByRole("button", { name: "What's the score?" }).click();
+  await expect(page.getByRole("region", { name: "Answers" })).toContainText(/\d+\/\d+ in \d+\.\d overs/);
+});
+
+test("catches up after losing the network, with no ball missing or repeated", async ({ page, context }) => {
+  await openLive(page);
+  await context.setOffline(true);
+  await expect(status(page)).toHaveText("Offline");
+  const before = Math.max(...(await seqs(page)));
+  await page.waitForTimeout(6_000);
+  await context.setOffline(false);
+  await expect(status(page)).toHaveText("Live");
+  await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(before + 2);
+  const shown = await seqs(page);
+  expect(shown).toEqual(shown.map((_, index) => shown[0]! - index));
+});
+
+test("opens offline with the last scorecard and the time it was saved", async ({ page, context }) => {
+  await openLive(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(status(page)).toHaveText("Offline");
+  await expect(page.getByText(/Saved scorecard from \d+/)).toBeVisible();
+  await openTab(page, "Scorecard");
+  await expect(page.getByRole("heading", { name: /batting/ })).toBeVisible();
+});
+
+test("keeps the reader's place when new balls arrive", async ({ page }) => {
+  await openLive(page);
+  // Wait for enough balls to scroll through.
+  await expect.poll(() => rows(page).count(), { timeout: 30_000 }).toBeGreaterThan(8);
+  const main = page.locator("[data-scroller]");
+  await main.evaluate((element) => element.scrollTo({ top: 300 }));
+  const newest = Math.max(...(await seqs(page)));
+  const target = page.locator(`article[data-seq="${newest - 5}"]`);
+  const before = (await target.boundingBox())!.y;
+  await expect(page.getByRole("button", { name: /new balls?, back to top/ })).toBeVisible();
+  // Commentary can add a line to the newest ball, so allow no more than rounding here.
+  expect(Math.abs((await target.boundingBox())!.y - before)).toBeLessThan(2);
+  await page.getByRole("button", { name: /back to top/ }).click();
+  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("shows the admin panel to an admin, and it bowls the chosen ball", async ({ page }) => {
+  await openLive(page);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "I already have an account" }).click();
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel(/Password/).fill("admin-password-1");
+  await page.getByRole("dialog").getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByText("Bowl a ball now")).toBeVisible();
+  const before = Math.max(...(await seqs(page)));
+  await page.getByRole("button", { name: "6", exact: true }).click();
+  await expect
+    .poll(async () => {
+      const labels = await rows(page).evaluateAll((all) =>
+        all.map((row) => [Number((row as HTMLElement).dataset.seq), row.textContent ?? ""] as const),
+      );
+      return labels.some(([seq, text]) => seq > before && text.startsWith("66"));
+    })
+    .toBe(true);
+});
+
+for (const [name, viewport] of [
+  ["phone", { width: 360, height: 740 }],
+  ["desktop", { width: 1280, height: 800 }],
+] as const) {
+  test(`every tab is accessible and fits on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openLive(page);
+    for (const tab of TABS) {
+      await openTab(page, tab);
+      await page.waitForTimeout(200);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${tab} scrolls sideways`).toBeLessThanOrEqual(0);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      expect(violations.map((each) => `${tab}: ${each.id} ${each.nodes[0]?.html}`)).toEqual([]);
+    }
+    // The tabs work from the keyboard alone.
+    await page.getByRole("tab", { name: "Ask" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Live" })).toBeFocused();
+  });
+}

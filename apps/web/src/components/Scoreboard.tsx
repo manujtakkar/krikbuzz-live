@@ -1,0 +1,170 @@
+import {
+  chaseEquation,
+  currentInnings,
+  formatOvers,
+  getPlayer,
+  getTeam,
+  runRate,
+  type InningsState,
+} from "@krikbuzz/shared";
+import type { FeedView } from "../lib/matchFeed";
+import { timeOf } from "../lib/match";
+import { BallChip } from "./BallChip";
+
+/** Always visible: everything a fan needs at a glance. */
+export function Scoreboard({ view }: { view: FeedView }) {
+  const { snapshot } = view.feed;
+  if (!snapshot) return <ScoreboardSkeleton isOffline={view.status === "offline"} />;
+
+  const { state } = snapshot;
+  const innings = currentInnings(state);
+  const first = state.innings[0]!;
+  const chase = chaseEquation(state);
+  const over = innings.overs.at(-1);
+
+  return (
+    <section aria-label="Scoreboard" className="bg-board px-3 pt-2 pb-2.5 lg:rounded-lg lg:p-5">
+      {view.savedAt && (
+        <p className="mb-2 rounded-plate bg-lamp px-2 py-1 text-sm font-medium text-night">
+          Saved scorecard from {timeOf(view.savedAt)}. It will update when you are back online.
+        </p>
+      )}
+      <div className="flex items-end justify-between gap-2 lg:flex-col lg:items-stretch lg:gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg leading-tight lg:text-2xl">
+            {getTeam(innings.battingTeamId).name}
+          </h2>
+          <Score runs={innings.runs} wickets={innings.wickets} />
+        </div>
+        <dl className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 text-sm leading-snug lg:grid-cols-[1fr_auto] lg:text-base">
+          <Stat name="Overs" value={formatOvers(innings.legalBalls)} />
+          <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
+          {state.target !== null && <Stat name="Target" value={String(state.target)} />}
+        </dl>
+      </div>
+
+      <p className="numeric mt-1.5 text-sm font-medium text-lamp lg:mt-3 lg:text-base">
+        {state.result
+          ? `${state.result.text}. Next match starting.`
+          : chase
+            ? `Need ${chase.runs} from ${chase.balls} balls at ${chase.rate.toFixed(2)} an over`
+            : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
+      </p>
+
+      <Players innings={innings} />
+
+      <div className="mt-2 flex items-center gap-1.5 lg:mt-4">
+        <span className="shrink-0 text-xs text-dust lg:text-sm">{over ? `Over ${over.over}` : "Over 1"}</span>
+        <ol aria-label="Balls this over" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+          {over?.balls.slice(-9).map((label, index) => (
+            <li key={index} className="flex">
+              <BallChip label={label} size="sm" />
+            </li>
+          ))}
+        </ol>
+        {over && (
+          <span className="numeric shrink-0 text-xs text-dust lg:text-sm">
+            {over.runs} {over.runs === 1 ? "run" : "runs"}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Score({ runs, wickets }: { runs: number; wickets: number }) {
+  return (
+    <p className="mt-1 text-[2.9rem] leading-none lg:mt-2 lg:text-[4.5rem]">
+      <span className="sr-only">
+        {runs} for {wickets}
+      </span>
+      <span aria-hidden="true" className="flex items-center gap-[0.05em]">
+        {[...String(runs)].map((digit, index) => (
+          // The key includes the digit, so a changed plate is replaced and drops into place.
+          <span key={`${index}-${digit}`} className="plate drop-in">
+            {digit}
+          </span>
+        ))}
+        <span className="font-board text-[0.7em] font-bold text-dust">/</span>
+        {[...String(wickets)].map((digit, index) => (
+          <span key={`${index}-${digit}`} className="plate drop-in text-cherry-light">
+            {digit}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
+
+function Stat({ name, value }: { name: string; value: string }) {
+  return (
+    <>
+      <dt className="text-dust">{name}</dt>
+      <dd className="text-right font-semibold">{value}</dd>
+    </>
+  );
+}
+
+function Players({ innings }: { innings: InningsState }) {
+  const bowlerId = innings.overs.at(-1)?.bowlerId;
+  const bowler = innings.bowlers.find((card) => card.playerId === bowlerId);
+  // Keep each batter on the same line when the strike changes, so the names do not jump about.
+  const batters = innings.batters.filter(
+    (card) => card.playerId === innings.strikerId || card.playerId === innings.nonStrikerId,
+  );
+  return (
+    <div className="numeric mt-2 grid grid-cols-2 gap-x-3 rounded-plate bg-board-dark px-2.5 py-1.5 text-sm lg:mt-4 lg:grid-cols-1 lg:gap-y-1 lg:p-4 lg:text-base">
+      <ul aria-label="Batters">
+        {batters.map((card) => (
+          <li key={card.playerId} className="flex justify-between gap-2">
+            <span className="truncate">
+              {getPlayer(card.playerId).shortName}
+              {card.playerId === innings.strikerId && (
+                <>
+                  <span aria-hidden="true" className="text-lamp">
+                    {" "}
+                    ●
+                  </span>
+                  <span className="sr-only"> on strike</span>
+                </>
+              )}
+            </span>
+            <span className="shrink-0">
+              <b className="font-semibold">{card.runs}</b> <span className="text-dust">({card.balls})</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="lg:mt-1 lg:border-t lg:border-line lg:pt-2">
+        <p className="text-dust">Bowling</p>
+        {bowler ? (
+          <p className="flex justify-between gap-2">
+            <span className="truncate">{getPlayer(bowler.playerId).shortName}</span>
+            <span className="shrink-0">
+              <b className="font-semibold">
+                {bowler.wickets}/{bowler.runs}
+              </b>{" "}
+              <span className="text-dust">({formatOvers(bowler.legalBalls)})</span>
+            </span>
+          </p>
+        ) : (
+          <p>New bowler</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ScoreboardSkeleton({ isOffline }: { isOffline: boolean }) {
+  return (
+    <section
+      aria-label="Scoreboard"
+      aria-busy={!isOffline}
+      className="grid min-h-48 place-items-center bg-board p-4 text-center text-dust lg:rounded-lg"
+    >
+      {isOffline
+        ? "You are offline, and no scorecard has been saved on this device yet."
+        : "Loading the score…"}
+    </section>
+  );
+}

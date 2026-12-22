@@ -19,13 +19,16 @@ import { chatRoutes } from "./routes/chat";
 import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
 import { predictionRoutes } from "./routes/predictions";
+import { pushRoutes } from "./routes/push";
 import { simulateRoutes } from "./routes/simulate";
+import { webRoutes } from "./routes/web";
 import { AuthService } from "./services/auth";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
 import { CommentaryService } from "./services/commentary";
 import { summariseInnings } from "./services/inningsSummary";
 import { DEMO_MATCH_ID, ensureMatch, getMatch } from "./services/matches";
 import { getLeaderboard } from "./services/predictions";
+import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
 
 const WARM_INTERVAL_MS = 15 * 60_000;
@@ -39,6 +42,8 @@ export interface AppOptions {
   llm?: Llm;
   /** Shortest time between live commentary calls. */
   commentaryGapMs?: number;
+  /** Replaces the real push services in tests. */
+  pushSender?: PushSender;
 }
 
 export interface App {
@@ -56,6 +61,10 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const { log } = http;
   const database = await openDatabase({ url: env.DATABASE_URL, dataDir: env.DATA_DIR });
   const { db } = database;
+  log.info({ database: database.kind, redis: Boolean(env.REDIS_URL) }, "Storage is ready");
+  if (env.NODE_ENV === "production" && database.kind === "pglite") {
+    log.warn({}, "DATABASE_URL is not set: using embedded PGlite, which suits a single local instance only");
+  }
 
   const redis: Redis[] = [];
   let bus: EventBus = new MemoryBus();
@@ -101,6 +110,9 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     liveGapMs: options.commentaryGapMs,
   });
 
+  const pushSender = createPushSender(env);
+  const push = new PushService(db, log, pushSender.publicKey, options.pushSender ?? pushSender.send);
+
   async function bowl(matchId: string, bowlOptions?: BowlOptions): Promise<BowledBall | NotDueYet> {
     const result = await bowlNextBall(db, matchId, bowlOptions);
     if ("ball" in result) {
@@ -114,6 +126,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   /** Everything here happens after the ball is out, and nothing waits for it. */
   async function afterBall({ ball, settled, innings, state }: BowledBall): Promise<void> {
     background(commentary.onBall(ball), "Commentary failed");
+    background(push.notifyWicket(ball), "Wicket alerts failed");
     if (innings.complete) {
       const deps = { db, llm, cache, log, publish };
       background(summariseInnings(deps, ball.matchId, ball.round, innings, state), "Innings summary failed");
@@ -147,6 +160,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   chatRoutes(http, { db, limiter, llm, log, publish }, guards);
   askRoutes(http, { db, llm, limiter }, guards);
+  pushRoutes(http, db, push, limiter);
+  await webRoutes(http);
 
   // Start only when everything is ready, so the first ball finds every listener in place.
   let warmTimer: NodeJS.Timeout | undefined;

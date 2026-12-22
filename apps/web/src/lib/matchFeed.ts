@@ -1,0 +1,155 @@
+import type { ServerMessage } from "@krikbuzz/shared";
+import { api, MATCH_ID } from "./api";
+import { backoffDelay } from "./backoff";
+import { emptyFeed, lastSeqOf, mergeSummaries, reduceFeed, type Feed } from "./feed";
+import { readScorecard, saveScorecard } from "./offline";
+import { Store } from "./store";
+
+export type ConnectionStatus = "loading" | "live" | "catching-up" | "reconnecting" | "offline";
+
+const INITIAL_BALLS = 30;
+/** Balls come every 2.5 s, so this much silence means the connection is dead even if it looks open. */
+const SILENCE_LIMIT_MS = 10_000;
+/** After this long away, load the latest balls again instead of replaying hundreds. */
+const STALE_AFTER_MS = 10 * 60_000;
+
+export interface FeedView {
+  feed: Feed;
+  status: ConnectionStatus;
+  /** Set while showing a scorecard saved earlier, because nothing newer could be loaded. */
+  savedAt: number | null;
+}
+
+/** Loads the match once over REST, then keeps it current over the WebSocket. */
+export class MatchFeed extends Store<FeedView> {
+  private socket: WebSocket | undefined;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private watchdog: ReturnType<typeof setInterval> | undefined;
+  private attempt = 0;
+  private lastMessageAt = 0;
+  /** Seq to reach before we stop saying "Catching up". */
+  private catchUpTo = 0;
+  private hasLoaded = false;
+
+  constructor() {
+    const saved = readScorecard();
+    super({
+      feed: saved ? { ...emptyFeed, snapshot: saved.snapshot } : emptyFeed,
+      status: navigator.onLine ? "loading" : "offline",
+      savedAt: saved?.savedAt ?? null,
+    });
+  }
+
+  start(): () => void {
+    const retryNow = () => {
+      if (this.isSocketHealthy()) return;
+      this.attempt = 0;
+      void this.connect();
+    };
+    const goOffline = () => {
+      this.dropSocket();
+      this.setStatus("offline");
+    };
+    const onVisible = () => document.visibilityState === "visible" && retryNow();
+    window.addEventListener("online", retryNow);
+    window.addEventListener("offline", goOffline);
+    document.addEventListener("visibilitychange", onVisible);
+    this.watchdog = setInterval(() => {
+      if (this.socket?.readyState === WebSocket.OPEN && !this.isSocketHealthy()) this.reconnectLater();
+    }, 2_000);
+    void this.connect();
+    return () => {
+      window.removeEventListener("online", retryNow);
+      window.removeEventListener("offline", goOffline);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(this.watchdog);
+      this.dropSocket();
+    };
+  }
+
+  private isSocketHealthy(): boolean {
+    return this.socket?.readyState === WebSocket.OPEN && Date.now() - this.lastMessageAt < SILENCE_LIMIT_MS;
+  }
+
+  private async connect(): Promise<void> {
+    this.dropSocket();
+    const isStale = this.hasLoaded && Date.now() - this.lastMessageAt > STALE_AFTER_MS;
+    if (!this.hasLoaded || isStale) {
+      try {
+        await this.load();
+      } catch {
+        this.reconnectLater();
+        return;
+      }
+    }
+    this.openSocket();
+  }
+
+  private async load(): Promise<void> {
+    // The snapshot comes second, so it is never older than the balls.
+    const { balls } = await api.recentBalls(INITIAL_BALLS);
+    const [{ snapshot }, { summaries }] = await Promise.all([api.snapshot(), api.summaries()]);
+    this.hasLoaded = true;
+    this.update((view) => ({
+      ...view,
+      savedAt: null,
+      feed: { ...view.feed, snapshot, balls, summaries: mergeSummaries([], summaries) },
+    }));
+    saveScorecard(snapshot);
+  }
+
+  private openSocket(): void {
+    this.dropSocket(); // Two overlapping connects must not leave two sockets open.
+    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const since = lastSeqOf(this.get().feed);
+    const socket = new WebSocket(`${protocol}//${location.host}/ws?matchId=${MATCH_ID}&since=${since}`);
+    this.socket = socket;
+    this.lastMessageAt = Date.now();
+    socket.onmessage = (event) => {
+      if (socket === this.socket) this.receive(JSON.parse(String(event.data)) as ServerMessage);
+    };
+    socket.onclose = () => {
+      if (socket === this.socket) this.reconnectLater();
+    };
+  }
+
+  private receive(message: ServerMessage): void {
+    this.lastMessageAt = Date.now();
+    if (message.type === "state") {
+      this.attempt = 0;
+      if (message.lastSeq < lastSeqOf(this.get().feed)) {
+        // The server has less than we do, so its data was reset. Start again.
+        this.hasLoaded = false;
+        void this.connect();
+        return;
+      }
+      this.catchUpTo = message.lastSeq;
+    }
+    this.update((view) => {
+      const feed = reduceFeed(view.feed, message);
+      const isBehind = lastSeqOf(feed) < this.catchUpTo;
+      return { feed, status: isBehind ? "catching-up" : "live", savedAt: null };
+    });
+    const { snapshot } = this.get().feed;
+    if (message.type === "ball" && snapshot) saveScorecard(snapshot);
+  }
+
+  private reconnectLater(): void {
+    this.dropSocket();
+    this.setStatus(navigator.onLine ? "reconnecting" : "offline");
+    this.retryTimer = setTimeout(() => void this.connect(), backoffDelay(this.attempt++));
+  }
+
+  private dropSocket(): void {
+    clearTimeout(this.retryTimer);
+    const old = this.socket;
+    this.socket = undefined;
+    old?.close();
+  }
+
+  private setStatus(status: ConnectionStatus): void {
+    this.update((view) => ({ ...view, status }));
+  }
+}
+
+export const matchFeed = new MatchFeed();
