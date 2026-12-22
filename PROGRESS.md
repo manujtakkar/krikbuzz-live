@@ -53,10 +53,16 @@ Resume from the first unchecked item. A phase is done only when its checks have 
 ## Phase 8: Hardening, docs, deployment
 
 - [x] Playwright smoke test
-- [ ] Dockerfile and Railway config
-- [ ] README, API, DECISIONS, WALKTHROUGH, DEPLOY
-- [ ] Clean install: lint, typecheck, tests, build
-- [ ] 50-client load test on the production build
-- [ ] Two instances on real Postgres and Redis
-- [ ] Every requirement in PROMPT.md re-checked
-- [ ] No secrets committed
+- [x] Dockerfile and Railway config
+- [x] README, API, DECISIONS, WALKTHROUGH, DEPLOY
+- [x] Clean install: lint, typecheck, tests, build
+- [x] 50-client load test on the production build
+- [x] Two instances on real Postgres and Redis
+- [x] Every requirement in PROMPT.md re-checked
+- [x] No secrets committed
+
+## Not verified
+
+- Live AI calls: no API key was available. `npm run ai:check` does this check.
+- The Railway deployment, and `.railway/railway.ts` on a real project.
+- Voice questions with a real microphone, and installing on iOS or Android.
