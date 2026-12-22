@@ -1,8 +1,12 @@
-import Fastify, { LogController, type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { LogController, type FastifyError, type FastifyInstance, type FastifyReply } from "fastify";
 import helmet from "@fastify/helmet";
 import type { z } from "zod";
 import type { Env } from "./env";
+import { isUnstorableText } from "./db/errors";
 import { badRequest, HttpError } from "./errors";
+import { describeError } from "./logger";
+
+const UNREADABLE = { error: { code: "invalid_request", message: "The request could not be read." } };
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -18,8 +22,11 @@ export async function createHttpServer(env: Env): Promise<FastifyInstance> {
     logger: {
       level: env.LOG_LEVEL,
       redact: ["req.headers.authorization"],
+      serializers: { err: describeError },
       ...(env.NODE_ENV === "development" ? { transport: { target: "pino-pretty" } } : {}),
     },
+    // Fastify answers these, such as a badly encoded address, before the error handler below.
+    frameworkErrors: (_error, _request, reply: FastifyReply) => void reply.code(400).send(UNREADABLE),
     logController: new LogController({ disableRequestLogging: true }),
   });
 
@@ -62,10 +69,9 @@ export async function createHttpServer(env: Env): Promise<FastifyInstance> {
     }
     // Errors that Fastify raises itself, such as malformed JSON or a body that is too large.
     if (error.statusCode && error.statusCode < 500) {
-      return reply
-        .code(error.statusCode)
-        .send({ error: { code: "invalid_request", message: "The request could not be read." } });
+      return reply.code(error.statusCode).send(UNREADABLE);
     }
+    if (isUnstorableText(error)) return reply.code(400).send(UNREADABLE);
     request.log.error({ err: error, url: request.url }, "Request failed");
     return reply
       .code(500)

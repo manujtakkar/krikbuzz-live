@@ -13,8 +13,10 @@ export function attachWebSocket(server: Server, hub: Hub): void {
   });
 
   server.on("upgrade", (request, socket, head) => {
-    const url = new URL(request.url ?? "/", "http://localhost");
-    if (url.pathname !== "/ws") {
+    // Without this, a client that resets the connection right now would crash the process.
+    socket.on("error", () => socket.destroy());
+    const url = URL.parse(request.url ?? "/", "http://localhost"); // null when it is malformed
+    if (url?.pathname !== "/ws") {
       socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
       return;
     }

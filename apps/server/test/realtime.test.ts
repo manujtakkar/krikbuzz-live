@@ -1,3 +1,4 @@
+import net from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BroadcastMessage } from "@krikbuzz/shared";
 import { range, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
@@ -197,6 +198,48 @@ describe("an unreliable bus", () => {
       },
     );
     socket.close();
+  });
+});
+
+describe("hostile clients", () => {
+  /** Sends raw bytes, so the request can be one that no WebSocket library would make. */
+  function sendRaw(text: string, thenReset = false): Promise<string> {
+    return new Promise((resolve) => {
+      let reply = "";
+      const socket = net.connect(Number(new URL(app.url).port), "localhost", () => {
+        socket.write(text);
+        if (thenReset) socket.resetAndDestroy();
+      });
+      socket.on("data", (data) => (reply += String(data)));
+      socket.on("error", () => {});
+      socket.on("close", () => resolve(reply));
+    });
+  }
+  const upgrade = (target: string) =>
+    `GET ${target} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+
+  it("survives malformed addresses and connections that reset during the upgrade", async () => {
+    expect(await sendRaw(upgrade("//"))).toContain("404");
+    expect(await sendRaw(upgrade("/nowhere"))).toContain("404");
+    for (const target of ["//", "/nowhere", "/ws?matchId=demo"]) await sendRaw(upgrade(target), true);
+
+    const matchId = await app.newMatch();
+    const socket = await TestSocket.open(app, matchId);
+    await app.bowlBall(matchId);
+    await socket.waitForSeq(1);
+    socket.close();
+  });
+
+  it("closes a socket that sends too much, and keeps serving the others", async () => {
+    const matchId = await app.newMatch();
+    const healthy = await TestSocket.open(app, matchId);
+    const noisy = new WebSocket(`${app.url.replace("http", "ws")}/ws?matchId=${matchId}`);
+    noisy.addEventListener("open", () => noisy.send("x".repeat(5_000)));
+    await new Promise((resolve) => noisy.addEventListener("close", resolve));
+    await app.bowlBall(matchId);
+    await healthy.waitForSeq(1);
+    healthy.close();
   });
 });
 
