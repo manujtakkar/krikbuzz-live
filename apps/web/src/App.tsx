@@ -34,20 +34,22 @@ export function App() {
         </div>
         {/* Below the content on phones, within reach of a thumb. Above it on wide screens. */}
         <TabBar current={tab} onChange={open} />
-        <main
-          ref={scroller}
-          data-scroller
-          id="panel"
-          role="tabpanel"
-          aria-labelledby={`tab-${tab}`}
-          tabIndex={0}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 [overflow-anchor:none] lg:px-1 lg:pb-8"
-        >
-          {tab === "Live" && <LiveTab view={view} />}
-          {tab === "Predict" && <PredictTab view={view} />}
-          {tab === "Chat" && <ChatTab view={view} />}
-          {tab === "Scorecard" && <ScorecardTab view={view} />}
-          {tab === "Ask" && <AskTab isOffline={view.status === "offline"} />}
+        <main className="flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scroller}
+            data-scroller
+            id="panel"
+            role="tabpanel"
+            aria-labelledby={`tab-${tab}`}
+            tabIndex={0}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 [overflow-anchor:none] lg:px-1 lg:pb-8"
+          >
+            {tab === "Live" && <LiveTab view={view} />}
+            {tab === "Predict" && <PredictTab view={view} />}
+            {tab === "Chat" && <ChatTab view={view} />}
+            {tab === "Scorecard" && <ScorecardTab view={view} />}
+            {tab === "Ask" && <AskTab isOffline={view.status === "offline"} />}
+          </div>
         </main>
       </div>
       <Announcer balls={view.feed.balls} />

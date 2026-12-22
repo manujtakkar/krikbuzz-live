@@ -1,4 +1,5 @@
 import Fastify, { LogController, type FastifyError, type FastifyInstance, type FastifyReply } from "fastify";
+import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import type { z } from "zod";
 import type { Env } from "./env";
@@ -38,6 +39,10 @@ export async function createHttpServer(env: Env): Promise<FastifyInstance> {
       return typeof header === "string" && header ? header : this.ip;
     },
   });
+
+  // Any website may call the API. That is safe here, because a fan is identified only by a token
+  // that the caller sends on purpose. There are no cookies for another site to borrow.
+  await app.register(cors, { origin: "*", exposedHeaders: ["retry-after"], maxAge: 86_400 });
 
   await app.register(helmet, {
     contentSecurityPolicy: {

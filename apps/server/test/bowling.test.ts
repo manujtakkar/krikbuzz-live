@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { get, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -133,8 +134,8 @@ describe("REST", () => {
   it("returns every ball after since, across page boundaries", async () => {
     const matchId = await app.newMatch();
     await app.bowlMany(matchId, 520);
-    const all = await request(app, "GET", `/api/matches/${matchId}/balls?since=0`);
-    expect(seqs(all.body.balls)).toEqual(range(1, 520));
+    const all = await request(app, "GET", `/api/matches/${matchId}/balls?since=1`);
+    expect(seqs(all.body.balls)).toEqual(range(2, 520));
     const some = await request(app, "GET", `/api/matches/${matchId}/balls?since=515`);
     expect(seqs(some.body.balls)).toEqual(range(516, 520));
     expect(some.body.balls[0]).toMatchObject({
@@ -146,6 +147,43 @@ describe("REST", () => {
     expect(none.body).toEqual({ balls: [] });
     const last = await request(app, "GET", `/api/matches/${matchId}/balls?last=30`);
     expect(seqs(last.body.balls)).toEqual(range(491, 520));
+  });
+
+  it("starts since=0 at the previous match, and can still read every match ever bowled", async () => {
+    const matchId = await app.newMatch();
+    const path = `/api/matches/${matchId}/balls`;
+    const bowled = [await app.bowlBall(matchId)];
+    while (bowled.at(-1)!.round < 3) bowled.push(await app.bowlBall(matchId));
+    const bowledIn = (...rounds: number[]) => seqs(bowled.filter((ball) => rounds.includes(ball.round)));
+
+    for (const query of ["", "?since=0"]) {
+      const { body } = await request(app, "GET", path + query);
+      expect(seqs(body.balls)).toEqual(bowledIn(2, 3));
+    }
+    const first = await request(app, "GET", `${path}?round=1`);
+    expect(seqs(first.body.balls)).toEqual(bowledIn(1));
+    const chase = await request(app, "GET", `${path}?round=1&innings=2`);
+    expect(seqs(chase.body.balls)).toEqual(
+      seqs(bowled.filter((ball) => ball.round === 1 && ball.innings === 2)),
+    );
+  });
+
+  it("compresses history only for clients that accept it", async () => {
+    const matchId = await app.newMatch();
+    await app.bowlMany(matchId, 60);
+    const size = async (encoding: string) => {
+      const url = new URL(`${app.url}/api/matches/${matchId}/balls?since=0`);
+      const response = await new Promise<IncomingMessage>((resolve) =>
+        get(url, { headers: { "accept-encoding": encoding } }, resolve),
+      );
+      let bytes = 0;
+      for await (const chunk of response) bytes += (chunk as Buffer).length;
+      return { encoding: response.headers["content-encoding"], bytes };
+    };
+    const [plain, zipped] = [await size("identity"), await size("gzip, br")];
+    expect(plain.encoding).toBeUndefined();
+    expect(zipped.encoding).toBe("gzip");
+    expect(zipped.bytes * 8).toBeLessThan(plain.bytes);
   });
 
   it("rejects bad input and unknown matches", async () => {

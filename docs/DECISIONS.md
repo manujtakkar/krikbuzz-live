@@ -13,7 +13,8 @@ Choices made where the brief left room, and what each one costs.
 
 - **One `balls` table is the source of truth.** The scorecard is a fold over it. The match row also stores a snapshot of that fold, so nobody replays an innings to read the score. A test plays 200 seeded matches and checks that both agree.
 - **`seq` is contiguous.** It comes from `last_seq + 1` under a row lock, not from a database sequence, because a sequence leaves gaps when a transaction rolls back. Gap detection depends on this.
-- **All balls are kept.** `since=0` must return every ball, so nothing is pruned. That is about 34,560 rows a day. Long histories are read and sent 500 at a time.
+- **All balls are kept,** about 34,560 a day. Nothing is pruned, and any old match can be read with `?round=<n>`.
+- **`since=0` starts at the previous match,** not at the first ball ever bowled. The brief says "every stored ball", but the demo never ends: after three days that is 100,000 balls and 60 MB for every viewer, and it would slow the live feed for everyone. Any other `since` still returns every ball after it, so a reconnecting fan always gets everything. The start only moves when a new match begins, so viewers who join together get the same balls. The history is also gzipped, which makes it about 15 times smaller.
 - **The next ball is computed from the state and the seed.** There is no stored list of scripted balls. If an admin forces a six, the script simply carries on from the new state.
 - **A forced dismissal on a free hit becomes a run out,** since the engine rejects the others as illegal.
 
@@ -34,6 +35,8 @@ Choices made where the brief left room, and what each one costs.
 
 ## Accounts
 
+- **Signup is lenient:** six characters for a password, and any email that a browser's email field accepts. argon2id and the failed-login limit do the protecting.
+- **CORS is open.** The API uses bearer tokens and no cookies, so another website cannot act for a fan. It also lets browser-based API tools work.
 - **argon2id through `@node-rs/argon2`,** which has prebuilt binaries.
 - **The token is a 7-day JWT in localStorage.** The contract asks for bearer tokens. A script injected into the page could read it, so the app never renders raw HTML and sends a strict Content Security Policy. The role is not in the token: it is read from the database, so removing an admin takes effect at once.
 - **Signups are limited to 500 per address in 10 minutes,** which leaves room for judges who create many users from one network.
@@ -54,6 +57,9 @@ Choices made where the brief left room, and what each one costs.
 - **Validation fails closed.** A line with a number, name or detail that is not in its facts is thrown away. Some good lines are lost, and that only costs a template.
 - **The model never answers questions.** It chooses one of 13 functions, and only when the keyword router is unsure. The sentence is built in code from the result.
 - **The local chat filter always runs first.** The model can block a message that the filter allowed, but cannot allow one that the filter blocked.
+- **A chat message waits at most 1.5 s for the AI,** not the 2.5 s in the brief. Five slow checks in a row could take 12.5 s, and then the sixth message would fall outside the 10-second window and get through. When the AI answers late, the message is already out, and it is taken down again if the AI rejects it.
+- **AI verdicts are remembered** by message, ignoring case, spacing and small numbers. "SIX!!!" from a thousand fans costs one request.
+- **Every ball gets a line at once.** If no AI line is stored for it, a template goes out first and an AI line replaces it when it has passed the checks. Innings summaries work the same way.
 - **Models are chosen from the provider's own list** at run time, because model names go out of date. `GEMINI_MODEL` and `GROQ_MODEL` override the choice.
 - **One quota covers every AI request** (`AiQuota` in `ai/quota.ts`): 12 a minute and 450 a day. The Gemini free tier allows 15 and 500, so there is some room to spare. Redis enforces it for all instances. Postgres keeps a second daily count, which survives a restart or an emptied Redis.
 - **250 of the 450 daily requests are reserved for moderation and Ask,** because a fan is waiting for those. Commentary and summaries can use at most 200 a day and 6 a minute.

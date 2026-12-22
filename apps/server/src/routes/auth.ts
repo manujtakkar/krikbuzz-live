@@ -12,13 +12,19 @@ declare module "fastify" {
   }
 }
 
-const email = z.string().trim().toLowerCase().max(254).pipe(z.email("must be a valid email address"));
+/** The same rule as a browser's own email field, so the form and the server never disagree. */
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .pipe(z.email({ pattern: z.regexes.html5Email, error: "must be a valid email address" }));
 const loginBody = z.object({ email, password: z.string().min(1).max(200) });
 // Unknown fields such as `role` are dropped by Zod.
 const signupBody = z.object({
   email,
-  password: z.string().min(8, "must be at least 8 characters").max(200),
-  name: z.string().trim().min(1, "is required").max(40, "must be at most 40 characters"),
+  password: z.string().min(6, "must be at least 6 characters").max(200),
+  name: z.string().trim().min(1, "is required").max(80, "must be at most 80 characters"),
 });
 
 export interface Guards {

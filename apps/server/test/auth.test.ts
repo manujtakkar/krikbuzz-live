@@ -34,6 +34,13 @@ describe("signup", () => {
     expect(simulate.status).toBe(403);
   });
 
+  it("accepts whatever a browser's email field accepts, a six-character password and a long name", async () => {
+    for (const email of ["judge_1+test@localhost", "a@b.c", "fan.50@load.test"]) {
+      const { status } = await signup({ email, password: "abc123", name: "A".repeat(80) });
+      expect(status).toBe(201);
+    }
+  });
+
   it("rejects a duplicate email in any letter case", async () => {
     const { status, body } = await signup({ ...valid, email: "RAVI@example.com" });
     expect(status).toBe(409);

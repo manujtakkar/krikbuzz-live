@@ -56,6 +56,13 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+/** Moderation decided too late to stop this message, so clients take it down. */
+export interface ChatRemovedMessage {
+  type: "chat_removed";
+  matchId: string;
+  id: number;
+}
+
 export interface LeaderboardEntry {
   rank: number;
   userId: string;
@@ -102,6 +109,7 @@ export type BroadcastMessage =
   | BallMessage
   | CommentaryMessage
   | ChatMessage
+  | ChatRemovedMessage
   | LeaderboardMessage
   | PredictionResultMessage
   | InningsSummaryMessage;

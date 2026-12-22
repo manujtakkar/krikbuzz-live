@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WAIT_MS } from "../src/ai/moderation";
 import { chatMessages } from "../src/db/schema";
+import { CHAT_LIMIT } from "../src/services/chat";
 import { FakeLlm } from "./fakeLlm";
 import { newFan, request, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
@@ -88,6 +90,36 @@ it("needs a token and a real match", async () => {
 });
 
 describe("when moderation is slow", () => {
+  it("posts the message anyway, and takes it down when the AI rejects it", async () => {
+    const slow = await startTestApp({
+      moderationWaitMs: 50,
+      llm: new FakeLlm(async ({ user }) => {
+        await sleep(300);
+        return { allowed: !user.includes("where you live"), reason: "checked" };
+      }),
+    });
+    const matchId = await slow.newMatch();
+    const path = `/api/matches/${matchId}/chat`;
+    const { token } = await newFan(slow);
+    const socket = await TestSocket.open(slow, matchId);
+    for (const text of ["we know where you live", "lovely shot"]) {
+      expect((await request(slow, "POST", path, { token, body: { text } })).status).toBe(201);
+    }
+    expect(socket.ofType("chat_removed")).toHaveLength(0);
+    await waitFor(() => socket.ofType("chat_removed").length === 1);
+    expect(socket.ofType("chat_removed")[0]!.id).toBe(socket.ofType("chat")[0]!.id);
+    await sleep(100);
+    const { body } = await request(slow, "GET", path);
+    expect(body.messages.map((message: { text: string }) => message.text)).toEqual(["lovely shot"]);
+    socket.close();
+    await slow.close();
+  });
+
+  it("waits so briefly that five slow checks in a row leave the sixth message inside the window", () => {
+    const longest = CHAT_LIMIT.max * WAIT_MS;
+    expect(longest).toBeLessThanOrEqual(CHAT_LIMIT.windowMs - 2_000); // The rest is for the network.
+  });
+
   it("does not delay balls", async () => {
     const slow = await startTestApp({
       llm: new FakeLlm(async () => {

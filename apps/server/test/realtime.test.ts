@@ -38,12 +38,23 @@ describe("connecting", () => {
     socket.close();
   });
 
-  it("sends every stored ball for since=0", async () => {
+  it("sends the match from its first ball for since=0", async () => {
     const matchId = await app.newMatch();
     await app.bowlMany(matchId, 25);
     const socket = await TestSocket.open(app, matchId, 0);
     await socket.waitForSeq(25);
     expect(socket.seqs).toEqual(range(1, 25));
+    socket.close();
+  });
+
+  it("starts since=0 at the previous match, so days of history cannot flood a new viewer", async () => {
+    const matchId = await app.newMatch();
+    const bowled = [await app.bowlBall(matchId)];
+    while (bowled.at(-1)!.round < 3) bowled.push(await app.bowlBall(matchId));
+    const last = bowled.at(-1)!.seq;
+    const socket = await TestSocket.open(app, matchId, 0);
+    await socket.waitForSeq(last);
+    expect(socket.seqs).toEqual(range(bowled.find((ball) => ball.round === 2)!.seq, last));
     socket.close();
   });
 
@@ -122,9 +133,9 @@ describe("reconnecting", () => {
     // Opening a socket creates the room, so its ring then has to drop old balls.
     const watcher = await TestSocket.open(app, matchId);
     await app.bowlMany(matchId, 1_150);
-    const late = await TestSocket.open(app, matchId, 0);
+    const late = await TestSocket.open(app, matchId, 1);
     await Promise.all([late.waitForSeq(1_150), watcher.waitForSeq(1_150)]);
-    expect(late.seqs).toEqual(range(1, 1_150));
+    expect(late.seqs).toEqual(range(2, 1_150));
     expect(watcher.seqs).toEqual(range(1, 1_150));
     late.close();
     watcher.close();

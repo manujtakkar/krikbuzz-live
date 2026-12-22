@@ -4,6 +4,7 @@ import { MATCH_SCRIPTS, type BroadcastMessage } from "@krikbuzz/shared";
 import { createLlm } from "./ai";
 import { AiCache } from "./ai/cache";
 import type { Llm } from "./ai/llm";
+import { Moderator } from "./ai/moderation";
 import { openDatabase, type Database } from "./db/client";
 import type { Env } from "./env";
 import { createHttpServer } from "./http";
@@ -43,6 +44,8 @@ export interface AppOptions {
   llm?: Llm;
   /** Shortest time between live commentary calls. */
   commentaryGapMs?: number;
+  /** How long a chat message waits for AI moderation. Tests make it shorter. */
+  moderationWaitMs?: number;
   /** Replaces the real push services in tests. */
   pushSender?: PushSender;
 }
@@ -160,7 +163,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     return result.ball;
   });
 
-  chatRoutes(http, { db, limiter, llm, log, publish }, guards);
+  const moderator = new Moderator(llm, log, options.moderationWaitMs);
+  chatRoutes(http, { db, limiter, moderator, log, publish }, guards);
   askRoutes(http, { db, llm, limiter }, guards);
   pushRoutes(http, db, push, limiter);
   await webRoutes(http);

@@ -56,7 +56,7 @@ export function LoginDialog() {
         {isSignup && (
           <label className="grid gap-1 text-sm font-medium">
             Name
-            <input className="field" name="name" autoComplete="nickname" required maxLength={40} />
+            <input className="field" name="name" autoComplete="nickname" required maxLength={80} />
           </label>
         )}
         <label className="grid gap-1 text-sm font-medium">
@@ -64,14 +64,14 @@ export function LoginDialog() {
           <input className="field" name="email" type="email" autoComplete="email" required />
         </label>
         <label className="grid gap-1 text-sm font-medium">
-          {isSignup ? "Password (at least 8 characters)" : "Password"}
+          {isSignup ? "Password (at least 6 characters)" : "Password"}
           <input
             className="field"
             name="password"
             type="password"
             autoComplete={isSignup ? "new-password" : "current-password"}
             required
-            minLength={isSignup ? 8 : 1}
+            minLength={isSignup ? 6 : 1}
           />
         </label>
         <FormError message={error.text} />

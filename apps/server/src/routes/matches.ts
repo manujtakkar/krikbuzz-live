@@ -1,4 +1,5 @@
-import { Readable } from "node:stream";
+import { pipeline, Readable } from "node:stream";
+import { createGzip } from "node:zlib";
 import type { FastifyInstance } from "fastify";
 import { formatOvers, getTeam, otherTeam, TEAMS } from "@krikbuzz/shared";
 import { z } from "zod";
@@ -8,9 +9,11 @@ import {
   getBallsAfter,
   getLastBalls,
   getMatch,
+  getRoundBalls,
   listMatches,
   PAGE_SIZE,
   requireMatch,
+  startForNewViewer,
   toStateMessage,
   type MatchRow,
 } from "../services/matches";
@@ -27,6 +30,9 @@ const ballsQuery = z.object({
     .default(0),
   /** Returns only the newest N balls. The web app uses it for a fast first load. */
   last: z.coerce.number().int().min(1).max(200).optional(),
+  /** Returns one whole match, or one innings of it. Every ball ever bowled can be read this way. */
+  round: z.coerce.number().int().min(1).max(MAX_SEQ).optional(),
+  innings: z.enum(["1", "2"]).optional(),
 });
 
 export function matchRoutes(app: FastifyInstance, db: Db): void {
@@ -39,13 +45,20 @@ export function matchRoutes(app: FastifyInstance, db: Db): void {
 
   app.get<MatchParams>("/api/matches/:id/balls", async (request, reply) => {
     const { id } = request.params;
-    const { since, last } = parse(ballsQuery, request.query);
+    const { since, last, round, innings } = parse(ballsQuery, request.query);
     await requireMatch(db, id);
     if (last) {
       const recent = await getLastBalls(db, id, last);
       return { balls: recent.filter((ball) => ball.seq > since) };
     }
-    return reply.type("application/json").send(Readable.from(streamBalls(db, id, since)));
+    if (round) return { balls: await getRoundBalls(db, id, round, innings && (Number(innings) as 1 | 2)) };
+
+    const start = since === 0 ? await startForNewViewer(db, id) : since;
+    const json = Readable.from(streamBalls(db, id, start));
+    void reply.type("application/json").header("vary", "accept-encoding");
+    if (!/\bgzip\b/.test(request.headers["accept-encoding"] ?? "")) return reply.send(json);
+    // Balls repeat the same fields, so this makes them about 15 times smaller.
+    return reply.header("content-encoding", "gzip").send(pipeline(json, createGzip(), () => {}));
   });
 }
 

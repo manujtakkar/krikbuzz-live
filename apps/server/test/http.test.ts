@@ -23,6 +23,15 @@ describe("unreadable input", () => {
   });
 });
 
+it("can be called from another website, but only with a token that the site was given", async () => {
+  const response = await fetch(`${app.url}/api/matches`, {
+    headers: { origin: "https://elsewhere.example" },
+  });
+  expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  // Without this header a browser never sends cookies or saved logins along.
+  expect(response.headers.get("access-control-allow-credentials")).toBeNull();
+});
+
 it("never logs query parameters, because they can hold a password hash", async () => {
   const row = { email: "leak@example.com", name: "A\u0000B", passwordHash: "$argon2id$secret-hash" };
   const error: unknown = await app.database.db

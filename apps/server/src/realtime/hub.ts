@@ -4,7 +4,7 @@ import type { Db } from "../db/client";
 import { HttpError } from "../errors";
 import type { EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
-import { getBallsAfter, getMatch, toStateMessage } from "../services/matches";
+import { getBallsAfter, getMatch, startForNewViewer, toStateMessage } from "../services/matches";
 
 /** Balls kept in memory per match, so a mass reconnect does not reach the database. */
 const RING_SIZE = 1_000;
@@ -273,7 +273,9 @@ export class Hub {
       const state = await room.state();
       socket.send(state.json);
       // No `since` means live only. A `since` from the future is treated the same way.
-      client.lastSentSeq = Math.min(since === null ? Infinity : Number(since), state.lastSeq);
+      let start = since === null ? Infinity : Number(since);
+      if (start === 0) start = await startForNewViewer(this.db, matchId);
+      client.lastSentSeq = Math.min(start, state.lastSeq);
       await room.replay(client);
     } catch (error) {
       this.log.warn({ err: error, matchId }, "Dropped a socket during replay");

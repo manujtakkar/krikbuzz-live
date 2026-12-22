@@ -4,6 +4,7 @@ The base address is wherever the server runs, such as `http://localhost:3000`. R
 
 ## Conventions
 
+- **Any website may call the API** (CORS is open). Fans are identified only by the token in the header, never by a cookie.
 - **Login.** Send `Authorization: Bearer <token>`. Tokens last 7 days.
 - **Match id.** The demo match is `demo`.
 - **`seq`** is the number of a ball within its match. It has no gaps and never resets, not even between innings, rounds or restarts.
@@ -76,7 +77,16 @@ Returns `{ "match": {...}, "snapshot": {...} }`. `match` has the shape above. `s
 
 ### `GET /api/matches/:id/balls?since=<seq>`
 
-Returns every ball after `since`, oldest first. The default is `0`, which is every ball. `last=<1-200>` keeps only the newest ones. A `since` that is not a whole number gets 400.
+Returns every ball after `since`, oldest first. A `since` that is not a whole number gets 400.
+
+| Query                         | What you get                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| `since=<n>`                   | Every ball after `n`, however many there are                                                 |
+| `since=0`, or nothing         | The previous match and the current one, from their first ball. This is for a new viewer      |
+| `last=<1-200>`                | The newest balls only                                                                        |
+| `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it. Every ball ever bowled is stored and can be read here |
+
+The history is sent with gzip when the client accepts it.
 
 ```json
 {
@@ -119,7 +129,7 @@ Returns every ball after `since`, oldest first. The default is `0`, which is eve
 - `extraType` is `"wide"`, `"noball"`, `"bye"`, `"legbye"` or `null`.
 - `wicket` is `null` or `{ "kind", "playerOutId", "fielderId" }`. `kind` is `"bowled"`, `"caught"`, `"lbw"`, `"stumped"` or `"runout"`.
 - `score` is the innings score after the ball.
-- `commentary` is `null` until it has been written, usually a moment later.
+- `commentary` is `null` for the moment before the first line is written. A template line may later be replaced by an AI line.
 - `commentarySource` is `"ai"` or `"template"`.
 
 ### `GET /api/matches/:id/leaderboard`
@@ -143,7 +153,7 @@ Returns `{ "summaries": [...] }`. Each has the shape of the WebSocket [`innings_
 ### `POST /api/auth/signup`
 
 ```json
-{ "email": "asha@example.com", "password": "at-least-8-characters", "name": "Asha" }
+{ "email": "asha@example.com", "password": "at-least-6-characters", "name": "Asha" }
 ```
 
 Returns **201**:
@@ -239,12 +249,12 @@ Admin token required. Bowls immediately. The body is optional.
 
 Connect to `/ws?matchId=demo&since=<seq>`. No token is needed. Clients only listen.
 
-| `since`                    | What you get                    |
-| -------------------------- | ------------------------------- |
-| not given                  | Live balls only                 |
-| `0`                        | Every stored ball, then live    |
-| `N`                        | Every ball after `N`, then live |
-| later than the newest ball | Live balls only                 |
+| `since`                    | What you get                               |
+| -------------------------- | ------------------------------------------ |
+| not given                  | Live balls only                            |
+| `0`                        | The previous match and this one, then live |
+| `N`                        | Every ball after `N`, then live            |
+| later than the newest ball | Live balls only                            |
 
 To reconnect, use the `seq` of the last ball you received. Each missed ball arrives once, in order, before any live one.
 
@@ -273,7 +283,7 @@ The same object as in `GET /balls`.
 
 ### `commentary`
 
-Arrives after its ball.
+Arrives after its ball. A second one for the same ball replaces the first: a template line comes at once, and an AI line may follow.
 
 ```json
 {
@@ -300,6 +310,10 @@ Arrives after its ball.
 ```
 
 `name` and `text` are written by users. Show them as text, never as HTML.
+
+### `chat_removed`
+
+`{ "type": "chat_removed", "matchId": "demo", "id": 5 }`. AI moderation answered late and rejected a message that was already out. Remove it from the screen.
 
 ### `prediction_result`
 

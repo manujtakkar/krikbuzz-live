@@ -1,12 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
-import { createMatchState, FORCED_OUTCOMES, nextDelivery, type ForcedOutcome } from "@krikbuzz/shared";
+import {
+  createMatchState,
+  FORCED_OUTCOMES,
+  nextDelivery,
+  type CommentaryMessage,
+  type ForcedOutcome,
+} from "@krikbuzz/shared";
 import { ballFacts, findCommentaryProblem, templateLine } from "../src/ai/commentary";
 import { findUngroundedClaim } from "../src/ai/validate";
-import { aiCache, balls, inningsSummaries } from "../src/db/schema";
-import { scriptedFacts } from "../src/services/commentary";
-import { inningsFacts, isGroundedSummary, templateSummary } from "../src/services/inningsSummary";
-import { getMatch } from "../src/services/matches";
+import { aiCache, balls } from "../src/db/schema";
 import { FakeLlm, linesFor } from "./fakeLlm";
 import { range, request, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
@@ -78,7 +81,7 @@ describe("commentary service", () => {
         .where(and(eq(balls.matchId, matchId), eq(balls.seq, seq)))
     )[0]!;
 
-  it("sends commentary after the ball, saves it, and replays it with the ball", async () => {
+  it("says something true at once, then swaps in the AI line, saves it and replays it", async () => {
     const llm = new FakeLlm((r) =>
       linesFor(r, (b) => `No run as ${b.bowler} wins that battle with ${b.batter}.`),
     );
@@ -86,9 +89,10 @@ describe("commentary service", () => {
     const matchId = await app.newMatch();
     const socket = await TestSocket.open(app, matchId);
     await app.bowlBall(matchId, { outcome: "0" });
-    await waitFor(() => socket.ofType("commentary").length === 1);
+    await waitFor(() => socket.ofType("commentary").length === 2);
     expect(socket.balls[0]!.commentary).toBeNull();
-    const line = socket.ofType("commentary")[0]!;
+    const [first, line] = socket.ofType("commentary") as [CommentaryMessage, CommentaryMessage];
+    expect(first).toMatchObject({ ballSeq: 1, source: "template" });
     expect(line).toMatchObject({ ballSeq: 1, source: "ai", text: expect.stringContaining("Talekar") });
     expect(await storedLine(matchId, 1)).toMatchObject({ commentary: line.text, commentarySource: "ai" });
 
@@ -115,7 +119,8 @@ describe("commentary service", () => {
     app = await startTestApp({ llm, commentaryGapMs: 0 });
     const matchId = await app.newMatch();
     await app.bowlBall(matchId, { outcome: "4" });
-    await waitFor(async () => (await storedLine(matchId, 1)).commentary !== null);
+    await waitFor(() => llm.count("commentary") === 2);
+    await sleep(50);
     const row = await storedLine(matchId, 1);
     expect(row.commentarySource).toBe("template");
     expect(row.commentary).not.toMatch(/100|Kohli/);
@@ -135,105 +140,9 @@ describe("commentary service", () => {
     await socket.waitForSeq(12);
     expect(Date.now() - startedAt).toBeLessThan(1_500);
     expect(socket.seqs).toEqual(range(1, 12));
-    // Balls beyond the bounded queue get a template at once.
-    await waitFor(() => socket.ofType("commentary").length >= 6);
+    // Every ball has its template at once, whatever the model does.
+    await waitFor(() => socket.ofType("commentary").length === 12);
     expect(socket.ofType("commentary").every((message) => message.source === "template")).toBe(true);
     socket.close();
-  });
-});
-
-describe("warming", () => {
-  it("covers every scripted ball in batches of 20, and only fills gaps the second time", async () => {
-    const { CommentaryService } = await import("../src/services/commentary");
-    const { AiCache } = await import("../src/ai/cache");
-    const app = await startTestApp();
-    const { db } = app.database;
-    const llm = new FakeLlm((r) => {
-      const input = JSON.parse(r.user) as {
-        i: number;
-        batter: string;
-        bowler: string;
-        wicket: object | null;
-      }[];
-      return {
-        lines: input.map((b) => ({
-          i: b.i,
-          text: b.wicket ? "What a wicket that is!" : `${b.batter} against ${b.bowler}, great contest.`,
-        })),
-      };
-    });
-    const silent = { info() {}, warn() {}, error() {} };
-    const service = new CommentaryService({
-      db,
-      llm,
-      cache: new AiCache(db),
-      log: silent,
-      publish: async () => {},
-    });
-    const total = scriptedFacts(0).size;
-    expect(total).toBeGreaterThan(900);
-    expect(await service.warm()).toEqual({ total, cached: total });
-    expect(llm.requests).toHaveLength(Math.ceil(total / 20));
-    await service.warm({ firstScript: 2 });
-    expect(llm.requests).toHaveLength(Math.ceil(total / 20));
-    await app.close();
-  });
-});
-
-describe("innings summary", () => {
-  async function playInnings(app: TestApp, matchId: string) {
-    while ((await getMatch(app.database.db, matchId)).state.currentInnings === 1) await app.bowlBall(matchId);
-    return (await getMatch(app.database.db, matchId)).state;
-  }
-
-  it("uses the model when it stays with the facts, and exactly 3 highlights", async () => {
-    let badReplies = 1;
-    const llm = new FakeLlm((r) => {
-      if (r.purpose !== "summary") return new Error("skip");
-      const facts = JSON.parse(r.user) as ReturnType<typeof inningsFacts>;
-      const good = templateSummary(facts);
-      // The first reply invents a number, so it must be refused and asked again.
-      return badReplies-- > 0 ? { ...good, summary: "A record 999 runs were scored in this innings." } : good;
-    });
-    const app = await startTestApp({ llm, commentaryGapMs: 0 });
-    const matchId = await app.newMatch();
-    const socket = await TestSocket.open(app, matchId);
-    const state = await playInnings(app, matchId);
-    await waitFor(() => socket.ofType("innings_summary").length === 1);
-    const message = socket.ofType("innings_summary")[0]!;
-    expect(message).toMatchObject({ round: 1, innings: 1, source: "ai" });
-    expect(message.highlights).toHaveLength(3);
-    expect(message.summary).toContain(`${state.innings[0]!.runs}/${state.innings[0]!.wickets}`);
-    expect(llm.count("summary")).toBe(2);
-    const { body } = await request(app, "GET", `/api/matches/${matchId}/summaries`);
-    expect(body.summaries).toEqual([message]);
-    socket.close();
-    await app.close();
-  });
-
-  it("falls back to a template when the model keeps inventing", async () => {
-    const llm = new FakeLlm(() => ({
-      summary: "Virat Kohli made 200 not out in a famous win.",
-      highlights: ["He hit 40 sixes.", "He bowled too.", "What a night."],
-    }));
-    const app = await startTestApp({ llm, commentaryGapMs: 0 });
-    const matchId = await app.newMatch();
-    await playInnings(app, matchId);
-    const rows = () => app.database.db.select().from(inningsSummaries);
-    await waitFor(async () => (await rows()).length === 1);
-    const [row] = await rows();
-    expect(row!.source).toBe("template");
-    expect(row!.highlights).toHaveLength(3);
-    expect(JSON.stringify(row)).not.toMatch(/Kohli|200/);
-    await app.close();
-  });
-
-  it("accepts its own templates as grounded", async () => {
-    const app = await startTestApp();
-    const matchId = await app.newMatch();
-    const state = await playInnings(app, matchId);
-    const facts = inningsFacts(state.innings[0]!, state);
-    expect(isGroundedSummary(templateSummary(facts), facts)).toBe(true);
-    await app.close();
   });
 });

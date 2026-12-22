@@ -23,6 +23,7 @@ import type { Db } from "../db/client";
 import { balls } from "../db/schema";
 import type { Lease } from "../infra/lease";
 import type { Logger } from "../logger";
+import { inningsFacts, writeSummary } from "./inningsSummary";
 
 /** Balls that may wait for a live call. More than this get a template at once. */
 const MAX_QUEUE = 5;
@@ -53,10 +54,12 @@ export class CommentaryService {
     const facts = ballFacts(ball);
     const cached = await this.deps.cache.get(factsKey(facts));
     if (typeof cached === "string") return this.save(ball, cached, "ai");
+    // Say something true at once. An AI line replaces it when one has passed the checks.
+    await this.save(ball, templateLine(facts, ball.seq), "template");
     // While warming, the next batch will cover this script, so a live call would be wasted.
     const canAsk =
       this.deps.llm.isAvailable("commentary") && !this.isWarming && this.queue.length < MAX_QUEUE;
-    if (!canAsk) return this.save(ball, templateLine(facts, ball.seq), "template");
+    if (!canAsk) return;
     this.queue.push({ ball, facts });
     if (!this.isDraining) await this.drain();
   }
@@ -78,9 +81,8 @@ export class CommentaryService {
           batch.map(({ facts }) => facts),
           LIVE_TIMEOUT_MS,
         );
-        for (const [index, { ball, facts }] of batch.entries()) {
-          const line = lines[index];
-          await this.save(ball, line ?? templateLine(facts, ball.seq), line ? "ai" : "template");
+        for (const [index, { ball }] of batch.entries()) {
+          if (lines[index]) await this.save(ball, lines[index], "ai");
         }
       }
     } finally {
@@ -88,7 +90,7 @@ export class CommentaryService {
     }
   }
 
-  /** Writes and caches lines. Returns null for each ball that has to use a template. */
+  /** Writes and caches lines. Returns null for each ball that has to keep its template. */
   private async write(facts: BallFacts[], timeoutMs: number): Promise<(string | null)[]> {
     try {
       const lines = await writeCommentary(this.deps.llm, facts, timeoutMs);
@@ -112,8 +114,9 @@ export class CommentaryService {
   }
 
   /**
-   * Writes lines for every scripted ball that has none, 20 per call, starting with `firstScript`.
-   * Stops early when the provider or budget runs out. Returns how many balls are covered.
+   * Writes lines for every scripted ball that has none, 20 per call, starting with `firstScript`,
+   * and then the innings summaries. Stops early when the provider or budget runs out. Returns how
+   * many balls are covered.
    */
   async warm(
     options: {
@@ -138,6 +141,9 @@ export class CommentaryService {
         options.onProgress?.(cached);
         if (options.pauseMs) await sleep(options.pauseMs, undefined, { ref: false });
       }
+      for (const { innings, state } of playScripts(options.firstScript ?? 0)) {
+        if (innings.complete && !this.isStopped) await writeSummary(this.deps, inningsFacts(innings, state));
+      }
     } finally {
       this.isWarming = false;
     }
@@ -145,18 +151,25 @@ export class CommentaryService {
   }
 }
 
-/** The facts for every ball of all four scripts, by cache key, starting with the given script. */
-export function scriptedFacts(firstScript: number): Map<string, BallFacts> {
-  const facts = new Map<string, BallFacts>();
+/** Plays all four scripts, starting with the given one. Yields every ball and the state after it. */
+function* playScripts(firstScript: number) {
   for (let offset = 0; offset < MATCH_SCRIPTS.length; offset++) {
     const script = MATCH_SCRIPTS[(firstScript + offset) % MATCH_SCRIPTS.length]!;
     let state = createMatchState(script.battingFirstTeamId);
     while (state.status === "live") {
       const ball = nextDelivery(state, script.seed);
-      const value = ballFacts(ball);
-      facts.set(factsKey(value), value);
       state = applyBall(state, ball);
+      yield { ball, state, innings: state.innings[ball.innings - 1]! };
     }
+  }
+}
+
+/** The facts for every scripted ball, by cache key. */
+export function scriptedFacts(firstScript: number): Map<string, BallFacts> {
+  const facts = new Map<string, BallFacts>();
+  for (const { ball } of playScripts(firstScript)) {
+    const value = ballFacts(ball);
+    facts.set(factsKey(value), value);
   }
   return facts;
 }

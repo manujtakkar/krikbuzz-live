@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",
+    "@fastify/cors": "11.4.3",
     "@fastify/helmet": "13.2.1",
     "@fastify/static": "11.0.0",
     "@krikbuzz/shared": "1.0.0",

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -7,6 +8,7 @@ import {
   getTeam,
   runRate,
   totalExtras,
+  type CommentarySource,
   type InningsState,
   type InningsSummaryMessage,
   type MatchState,
@@ -109,14 +111,21 @@ export function templateSummary(facts: InningsFacts): Summary {
   };
 }
 
-export interface SummaryDeps {
-  db: Db;
+interface WriterDeps {
   llm: Llm;
   cache: AiCache;
   log: Logger;
+}
+
+export interface SummaryDeps extends WriterDeps {
+  db: Db;
   publish(message: InningsSummaryMessage): Promise<void>;
 }
 
+/** A busy model or a full minute limit has usually cleared by then. */
+const TRY_AGAIN_AFTER_MS = 90_000;
+
+/** Stores and broadcasts a summary. If only a template was possible, the AI gets a second chance. */
 export async function summariseInnings(
   deps: SummaryDeps,
   matchId: string,
@@ -125,20 +134,38 @@ export async function summariseInnings(
   state: MatchState,
 ): Promise<void> {
   const facts = inningsFacts(innings, state);
+
+  async function save(summary: Summary, source: CommentarySource): Promise<void> {
+    await deps.db
+      .insert(inningsSummaries)
+      .values({ matchId, round, innings: innings.number, ...summary, source })
+      .onConflictDoUpdate({
+        target: [inningsSummaries.matchId, inningsSummaries.round, inningsSummaries.innings],
+        set: { ...summary, source },
+      });
+    await deps.publish({
+      type: "innings_summary",
+      matchId,
+      round,
+      innings: innings.number,
+      ...summary,
+      source,
+    });
+  }
+
   const written = await writeSummary(deps, facts);
-  const row = {
-    matchId,
-    round,
-    innings: innings.number,
-    ...(written ?? templateSummary(facts)),
-    source: written ? ("ai" as const) : ("template" as const),
-  };
-  await deps.db.insert(inningsSummaries).values(row).onConflictDoNothing();
-  await deps.publish({ type: "innings_summary", ...row });
+  if (written) return save(written, "ai");
+  await save(templateSummary(facts), "template");
+  await sleep(TRY_AGAIN_AFTER_MS, undefined, { ref: false });
+  const later = await writeSummary(deps, facts);
+  if (later) await save(later, "ai");
 }
 
 /** Cache, then the model with one retry. Returns null when only a template is left. */
-async function writeSummary({ llm, cache, log }: SummaryDeps, facts: InningsFacts): Promise<Summary | null> {
+export async function writeSummary(
+  { llm, cache, log }: WriterDeps,
+  facts: InningsFacts,
+): Promise<Summary | null> {
   const json = JSON.stringify(facts);
   const key = `summary:${createHash("sha256").update(json).digest("hex").slice(0, 32)}`;
   const cached = summarySchema.safeParse(await cache.get(key));

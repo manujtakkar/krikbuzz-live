@@ -3,7 +3,7 @@ import { createProviders, createQuota } from "../ai";
 import { ballFacts, findCommentaryProblem, writeCommentary } from "../ai/commentary";
 import type { Llm } from "../ai/llm";
 import { MemoryRateLimiter } from "../infra/rateLimiter";
-import { moderate } from "../ai/moderation";
+import { Moderator } from "../ai/moderation";
 import { createMatchState, nextDelivery } from "@krikbuzz/shared";
 import { consoleLog, setUpCli } from "./setup";
 
@@ -35,8 +35,9 @@ for (const provider of providers) {
       if (!line || findCommentaryProblem(line, facts[index]!)) failures += 1;
       console.log(`  ${line ?? "(rejected by validation)"}`);
     });
-    const clean = await moderate("What a shot, Zaveri is on fire tonight", llm, consoleLog);
-    const rude = await moderate("everyone who supports the Herons is subhuman filth", llm, consoleLog);
+    const moderator = new Moderator(llm, consoleLog, 10_000);
+    const { verdict: clean } = await moderator.check("What a shot, Zaveri is on fire tonight");
+    const { verdict: rude } = await moderator.check("everyone who supports the Herons is subhuman filth");
     console.log(
       `Moderation: clean=${clean.allowed} (${clean.source}), rude=${rude.allowed} (${rude.source})`,
     );

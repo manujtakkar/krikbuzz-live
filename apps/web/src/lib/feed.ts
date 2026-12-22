@@ -58,6 +58,8 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
       };
     case "chat":
       return { ...feed, chat: mergeChat(feed.chat, [message]) };
+    case "chat_removed":
+      return { ...feed, chat: feed.chat.filter((each) => each.id !== message.id) };
     case "leaderboard":
       return { ...feed, leaderboard: message.leaderboard };
     case "prediction_result":
