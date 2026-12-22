@@ -149,16 +149,27 @@ const WEIGHTS: Record<"powerplay" | "middle" | "death", [ForcedOutcome, number][
 };
 
 function chooseOutcome(innings: InningsState, over: number, rng: Rng): ForcedOutcome {
-  const phase = over <= 6 ? "powerplay" : over <= 15 ? "middle" : "death";
-  // Players 8 to 11 get out more and hit fewer boundaries.
   const isTailender = innings.batters.findIndex((card) => card.playerId === innings.strikerId) >= 7;
-  const weights = WEIGHTS[phase].map(([outcome, weight]): [ForcedOutcome, number] => {
+  return pickWeighted(outcomeWeights(over, isTailender), rng);
+}
+
+/** The odds of one ball. Players 8 to 11 get out more and hit fewer boundaries. */
+export function outcomeWeights(over: number, isTailender: boolean): [ForcedOutcome, number][] {
+  const phase = over <= 6 ? "powerplay" : over <= 15 ? "middle" : "death";
+  return WEIGHTS[phase].map(([outcome, weight]) => {
     if (!isTailender) return [outcome, weight];
     if (outcome === "wicket") return [outcome, weight * 2];
     return [outcome, outcome === "4" || outcome === "6" ? weight * 0.5 : weight];
   });
-  return pickWeighted(weights, rng);
 }
+
+/** How many runs the extras are worth. Each number in a list is equally likely. */
+export const EXTRA_RUNS = {
+  noballOffTheBat: [0, 0, 1, 1, 2, 4, 6],
+  bye: [1, 1, 1, 2, 4],
+  legbye: [1, 1, 1, 1, 2, 4],
+};
+export const SINGLE_WIDE_CHANCE = 0.85;
 
 function playOutcome(ball: Delivery, outcome: ForcedOutcome, innings: InningsState, rng: Rng): Delivery {
   const extra = (extraType: ExtraType, extraRuns: number, batRuns = 0): Delivery => ({
@@ -179,13 +190,13 @@ function playOutcome(ball: Delivery, outcome: ForcedOutcome, innings: InningsSta
     case "6":
       return { ...ball, batRuns: 6, boundary: 6 };
     case "wide":
-      return extra("wide", rng() < 0.85 ? 1 : 2);
+      return extra("wide", rng() < SINGLE_WIDE_CHANCE ? 1 : 2);
     case "noball":
-      return extra("noball", 1, pick([0, 0, 1, 1, 2, 4, 6], rng));
+      return extra("noball", 1, pick(EXTRA_RUNS.noballOffTheBat, rng));
     case "bye":
-      return extra("bye", pick([1, 1, 1, 2, 4], rng));
+      return extra("bye", pick(EXTRA_RUNS.bye, rng));
     case "legbye":
-      return extra("legbye", pick([1, 1, 1, 1, 2, 4], rng));
+      return extra("legbye", pick(EXTRA_RUNS.legbye, rng));
     default:
       return dismiss(ball, outcome, innings, rng);
   }
