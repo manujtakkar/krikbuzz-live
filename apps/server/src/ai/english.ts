@@ -19,6 +19,7 @@ Rules:
 - You do not know the speed or the type of delivery, so do not mention them.
 - If there is a wicket, say how the player got out and name them.
 - Vary the openings. No hashtags, no emoji.
+- When a ball has "refused", your last line for it was turned down for that reason. Write a different one.
 
 A program refuses every line with a word it does not know. It knows words for what happened, when they are
 true of that ball: four, six, boundary, rope, dot, wicket, out, caught, bowled, beaten, defends, wide, no-ball,

@@ -36,7 +36,7 @@ import { createPushSender, PushService, type PushSender } from "./services/push"
 import { MatchRunner } from "./services/runner";
 
 /** When everything is stored, a run is only a few reads from the database. */
-const WARM_INTERVAL_MS = 30 * 60_000;
+const WARM_INTERVAL_MS = 10 * 60_000;
 /** At most 6 calls a minute, retries included. */
 export const WARM_PAUSE_MS = 20_000;
 

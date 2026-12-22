@@ -18,6 +18,8 @@ const groupOf = (purpose: LlmRequest["purpose"]): Group =>
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
+/** A new day can begin at any moment, so a closed gate is tried again after this long. */
+const LOOK_AGAIN_MS = 5 * MINUTE_MS;
 
 /**
  * The one gate in front of every AI request. All features share a limit per minute and per day.
@@ -48,19 +50,23 @@ export class AiQuota {
     const group = groupOf(purpose);
     const { perMinute, perDay } = this.limits;
     const isBackground = group === "background";
+    // Named after the day, so the count starts again when the provider's does and not 24 hours later.
+    const day = quotaDay();
     const windows = [
       ...(isBackground
         ? [{ key: "minute:background", max: Math.ceil(perMinute / 2), windowMs: MINUTE_MS }]
         : []),
       { key: "minute", max: perMinute, windowMs: MINUTE_MS },
-      ...(isBackground ? [{ key: "day:background", max: this.dailyLimit(group), windowMs: DAY_MS }] : []),
-      { key: "day", max: perDay, windowMs: DAY_MS },
+      ...(isBackground
+        ? [{ key: `day:${day}:background`, max: this.dailyLimit(group), windowMs: DAY_MS }]
+        : []),
+      { key: `day:${day}`, max: perDay, windowMs: DAY_MS },
     ];
     for (const { key, max, windowMs } of windows) {
       const result = await this.limiter.hit(`ai:${key}`, { max, windowMs });
       if (!result.allowed) return this.block(group, result.retryAfterMs);
     }
-    return (await this.countInDatabase(group)) || this.block(group, 5 * MINUTE_MS);
+    return (await this.countInDatabase(group)) || this.block(group, LOOK_AGAIN_MS);
   }
 
   private dailyLimit(group: Group): number {
@@ -69,7 +75,7 @@ export class AiQuota {
   }
 
   private block(group: Group, forMs: number): false {
-    this.blockedUntil[group] = Date.now() + forMs;
+    this.blockedUntil[group] = Date.now() + Math.min(forMs, LOOK_AGAIN_MS);
     return false;
   }
 

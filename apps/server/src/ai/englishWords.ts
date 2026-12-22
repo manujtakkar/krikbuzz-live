@@ -12,7 +12,7 @@ here's what's he's isn't doesn't didn't can't couldn't and or but as at by for f
 past through across along around against between to towards toward up down away with without while so just only
 not no is are was be been being has have had do does did can cannot could get gets got getting go goes going
 come comes coming there here now then than any some such quite very too enough when where one ones anything
-during under
+during under after ahead everyone
 
 ball bat blade willow batter batsman bowler fielder fielders fielding field gap gaps crowd fans umpire signal
 signals signalled arms shot shots stroke run runs running score scores scored scoring scoreboard total tally
@@ -43,7 +43,7 @@ challenged command commands unleash unleashes produce produces produced producin
 capitalise capitalises capitalize capitalizes use uses used using reach reaches face faces facing works worked
 working batting display leave leaves leaving complete completes completed completing taken blow worth forces
 forcing pinch pinches serves struggle struggles struggling apply applies room infield batters partner search
-searches searching reply
+searches searching reply greets greeted
 bisect bisects split splits thread threads threaded threading caress caresses caressed glide glides glided
 whistles whistled thunders rockets scorches trickles cruises raising reaching gather gathers gathered jubilant
 ecstatic delighted

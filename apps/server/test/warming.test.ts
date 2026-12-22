@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { MATCH_SCRIPTS } from "@krikbuzz/shared";
+import { MATCH_SCRIPTS, type CommentaryMessage } from "@krikbuzz/shared";
 import { olderKey, type BallFacts } from "../src/ai/ballFacts";
 import { AiCache } from "../src/ai/cache";
 import { GuardLog } from "../src/ai/guardLog";
+import type { LlmRequest } from "../src/ai/llm";
 import type { Db } from "../src/db/client";
 import { balls, inningsSummaries } from "../src/db/schema";
 import { CommentaryService, scriptedFacts } from "../src/services/commentary";
@@ -14,7 +15,7 @@ import {
   type InningsFacts,
 } from "../src/services/inningsSummary";
 import { getMatch } from "../src/services/matches";
-import { FakeLlm } from "./fakeLlm";
+import { FakeLlm, linesFor } from "./fakeLlm";
 import { request, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
@@ -37,15 +38,29 @@ describe("warming", () => {
       };
     });
   const silent = { info() {}, warn() {}, error() {} };
-  const serviceWith = (db: Db, llm: FakeLlm) =>
+  const serviceWith = (db: Db, llm: FakeLlm, published: CommentaryMessage[] = []) =>
     new CommentaryService({
       db,
       llm,
       cache: new AiCache(db),
       guard: new GuardLog(db, silent),
       log: silent,
-      publish: async () => {},
+      publish: async (message) => void published.push(message),
+      liveGapMs: 0,
     });
+  /** Covers the English lines of the first script, which is enough for most tests. */
+  const warmOneScript = async (service: CommentaryService) => {
+    const progress: { stored: number; total: number }[] = [];
+    const onProgress = (stored: number, total: number) => {
+      progress.push({ stored, total });
+      service.stop();
+    };
+    await service.warm({ onProgress });
+    return progress[0]!;
+  };
+  type Asked = { i: number; batter: string; bowler: string; wicket: object | null; refused?: string }[];
+  const asked = (llm: FakeLlm) =>
+    llm.requests.filter((r) => r.purpose === "commentary").map((r) => JSON.parse(r.user) as Asked);
 
   it("covers every scripted ball in both languages, 20 at a time, and all summaries, once", async () => {
     const app = await startTestApp();
@@ -66,15 +81,76 @@ describe("warming", () => {
     await app.close();
   });
 
-  it("starts with the match that is being played, in both languages", async () => {
+  it("starts with the match that is being played, and does all English lines before Hindi", async () => {
     const app = await startTestApp();
     const llm = goodModel();
-    const service = serviceWith(app.database.db, llm);
-    let isFirst = true;
-    await service.warm({ firstScript: 2, onProgress: () => isFirst && ((isFirst = false), service.stop()) });
+    await serviceWith(app.database.db, llm).warm({ firstScript: 2 });
     const [first] = scriptedFacts("en", MATCH_SCRIPTS[2]!).values();
     expect(llm.requests[0]!.user).toContain(first!.batter);
-    expect(llm.requests.every((request) => !request.system.includes("Devanagari"))).toBe(true);
+    const isHindi = llm.requests
+      .filter((request) => request.purpose === "commentary")
+      .map((request) => request.system.includes("Devanagari"));
+    expect(isHindi.indexOf(true)).toBeGreaterThan(40);
+    expect(isHindi.slice(isHindi.indexOf(true)).every(Boolean)).toBe(true);
+    await app.close();
+  });
+
+  it("sends a refused line back with the reason, together with others, so few calls are needed", async () => {
+    const app = await startTestApp();
+    // Every fifth line is refused, until the model is told why.
+    const llm = new FakeLlm((r) => ({
+      lines: (JSON.parse(r.user) as Asked).map((b) => ({
+        i: b.i,
+        text:
+          b.i % 5 === 0 && !b.refused
+            ? `Another one from ${b.bowler}.`
+            : b.wicket
+              ? "What a wicket that is!"
+              : `${b.batter} against ${b.bowler}, great contest.`,
+      })),
+    }));
+    const { stored, total } = await warmOneScript(serviceWith(app.database.db, llm));
+    expect(stored).toBe(total);
+    const calls = asked(llm);
+    // 20% more balls to write about, so 20% more calls. One retry per batch would have doubled them.
+    expect(calls.length).toBeLessThanOrEqual(Math.ceil((total * 1.2) / 20) + 1);
+    const again = calls.flat().filter((ball) => ball.refused);
+    expect(again.length).toBeGreaterThan(40);
+    expect(again.every((ball) => ball.refused!.includes('"another" is not in the facts'))).toBe(true);
+    await app.close();
+  });
+
+  it.each<[string, (r: LlmRequest) => object | string]>([
+    ["is always refused", (r) => linesFor(r, () => "Virat Kohli hits his 100th six!")],
+    ["cannot be read", () => "Sorry, I cannot do that."],
+  ])("gives up after three tries when the answer %s", async (_name, reply) => {
+    const app = await startTestApp();
+    const llm = new FakeLlm(reply);
+    const service = serviceWith(app.database.db, llm);
+    expect((await service.warm()).stored).toBe(0);
+    // Two scripts can hold the same ball, which is asked about only once.
+    const scripts = (["en", "hi"] as const).flatMap((language) =>
+      MATCH_SCRIPTS.map((script) => scriptedFacts(language, script)),
+    );
+    const different = new Set(scripts.flatMap((facts) => [...facts.keys()]));
+    expect(asked(llm).flat()).toHaveLength(3 * different.size);
+    const calls = llm.count("commentary");
+    await service.warm();
+    expect(llm.count("commentary")).toBe(calls);
+    await app.close();
+  });
+
+  it("still writes a live line for a ball that no script has, while it prepares the others", async () => {
+    const app = await startTestApp();
+    const matchId = await app.newMatch();
+    const ball = await app.bowlBall(matchId, { outcome: "stumped" });
+    const published: CommentaryMessage[] = [];
+    const service = serviceWith(app.database.db, goodModel(), published);
+    const warming = service.warm({ pauseMs: 5 });
+    await service.onBall(ball);
+    expect(published.map((message) => message.source)).toEqual(["template", "ai"]);
+    service.stop();
+    await warming;
     await app.close();
   });
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderChain } from "../src/ai/chain";
 import type { LlmRequest } from "../src/ai/llm";
 import { pickGeminiModel, pickGroqModel, ProviderError, type Provider } from "../src/ai/providers";
@@ -139,6 +139,19 @@ describe("AI quota", () => {
 
   it("allows nothing when set to 0", async () => {
     expect(await quotaOf({ perDay: 0 }).take("ask")).toBe(false);
+  });
+
+  it("opens again when the provider's day begins, not 24 hours after the first request", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T07:30:00Z") });
+    try {
+      const quota = quotaOf({ perDay: 3 });
+      expect(await takeMany(quota, "ask", 5)).toBe(3);
+      expect(quota.isOpen("ask")).toBe(false);
+      vi.setSystemTime(new Date("2026-12-23T08:01:00Z"));
+      expect(await takeMany(quota, "ask", 5)).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("starts a new day at midnight Pacific time, when Gemini does", () => {

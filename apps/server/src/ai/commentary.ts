@@ -16,15 +16,58 @@ export interface Voice {
   template(facts: BallFacts, variant: number): string;
 }
 
+/** A ball to write about. After a refusal it says why, so that the model can do better. */
+export interface Job {
+  facts: BallFacts;
+  refused?: string;
+}
+
+/** A line that passed the check, or the reason why there is none. */
+export type Result = { line: string } | { refused: string };
+
 /** Called for each line that the check refused. */
 export type OnRejected = (line: string, problem: string, facts: BallFacts) => void;
 
 const reply = z.object({ lines: z.array(z.object({ i: z.number().int(), text: z.string() })) });
 
-/**
- * Asks for one line per ball in a single call. Lines that fail the check are asked for once more.
- * The result has null where no acceptable line was written. Throws only if the first call fails.
- */
+/** Asks for one line per ball in a single call, and checks each one. Throws only if the call fails. */
+export async function writeLines(
+  llm: Llm,
+  voice: Voice,
+  jobs: Job[],
+  timeoutMs: number,
+  onRejected?: OnRejected,
+): Promise<Result[]> {
+  const answer = await llm.complete({
+    purpose: "commentary",
+    system: voice.prompt,
+    user: JSON.stringify(jobs.map(({ facts, refused }, i) => ({ i, ...voice.brief(facts), refused }))),
+    // Devanagari takes about three times as many tokens as English.
+    maxTokens: (voice.language === "hi" ? 220 : 80) * jobs.length + 100,
+    timeoutMs,
+  });
+  const results = jobs.map((): Result => ({ refused: "there was no line for this ball" }));
+  for (const { i, text } of readLines(answer)) {
+    const job = jobs[i];
+    if (!job) continue;
+    const line = text.trim();
+    const problem = voice.findProblem(line, job.facts);
+    if (problem) onRejected?.(line, problem, job.facts);
+    results[i] = problem ? { refused: problem } : { line };
+  }
+  return results;
+}
+
+/** An answer that cannot be read counts as no lines at all. */
+function readLines(answer: string): z.output<typeof reply>["lines"] {
+  try {
+    return reply.parse(parseJsonReply(answer)).lines;
+  } catch {
+    return [];
+  }
+}
+
+/** Writes lines and tries the refused ones once more. Null where no line passed the check. */
 export async function writeCommentary(
   llm: Llm,
   voice: Voice,
@@ -32,48 +75,15 @@ export async function writeCommentary(
   timeoutMs: number,
   onRejected?: OnRejected,
 ): Promise<(string | null)[]> {
-  const results = await askForLines(llm, voice, balls, timeoutMs, onRejected);
-  const failed = balls.map((_, index) => index).filter((index) => results[index] === null);
-  if (failed.length === 0) return results;
-  try {
-    const again = failed.map((index) => balls[index]!);
-    const second = await askForLines(llm, voice, again, timeoutMs, onRejected);
-    failed.forEach((index, position) => (results[index] = second[position] ?? null));
-  } catch {
-    // Keep the good lines from the first call.
+  const jobs = balls.map((facts): Job => ({ facts }));
+  const results = await writeLines(llm, voice, jobs, timeoutMs, onRejected);
+  const again = results.flatMap((result, index) =>
+    "refused" in result ? [{ index, facts: balls[index]!, refused: result.refused }] : [],
+  );
+  if (again.length > 0) {
+    // When this call fails, the good lines from the first one are kept.
+    const second = await writeLines(llm, voice, again, timeoutMs, onRejected).catch(() => []);
+    second.forEach((result, position) => (results[again[position]!.index] = result));
   }
-  return results;
-}
-
-async function askForLines(
-  llm: Llm,
-  voice: Voice,
-  balls: BallFacts[],
-  timeoutMs: number,
-  onRejected?: OnRejected,
-): Promise<(string | null)[]> {
-  const answer = await llm.complete({
-    purpose: "commentary",
-    system: voice.prompt,
-    user: JSON.stringify(balls.map((facts, i) => ({ i, ...voice.brief(facts) }))),
-    // Devanagari takes about three times as many tokens as English.
-    maxTokens: (voice.language === "hi" ? 220 : 80) * balls.length + 100,
-    timeoutMs,
-  });
-  const results = balls.map((): string | null => null);
-  let lines: z.output<typeof reply>["lines"] = [];
-  try {
-    lines = reply.parse(parseJsonReply(answer)).lines;
-  } catch {
-    return results; // Unreadable, so every line counts as failed and is asked for again.
-  }
-  for (const { i, text } of lines) {
-    const facts = balls[i];
-    if (!facts) continue;
-    const line = text.trim();
-    const problem = voice.findProblem(line, facts);
-    if (problem === null) results[i] = line;
-    else onRejected?.(line, problem, facts);
-  }
-  return results;
+  return results.map((result) => ("line" in result ? result.line : null));
 }

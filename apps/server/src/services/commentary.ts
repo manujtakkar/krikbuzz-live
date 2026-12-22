@@ -12,7 +12,15 @@ import {
 } from "@krikbuzz/shared";
 import { ballFacts, factsKey, olderKey, surname, type BallFacts } from "../ai/ballFacts";
 import type { AiCache } from "../ai/cache";
-import { BATCH_SIZE, writeCommentary, type Voice } from "../ai/commentary";
+import {
+  BATCH_SIZE,
+  writeCommentary,
+  writeLines,
+  type Job,
+  type OnRejected,
+  type Result,
+  type Voice,
+} from "../ai/commentary";
 import { ENGLISH } from "../ai/english";
 import type { GuardLog } from "../ai/guardLog";
 import { HINDI } from "../ai/hindi";
@@ -27,6 +35,8 @@ import { inningsFacts, storedSummary, writeSummary } from "./inningsSummary";
 const MAX_QUEUE = 5;
 const LIVE_TIMEOUT_MS = 8_000;
 const WARM_TIMEOUT_MS = 45_000;
+/** After this many failures a ball keeps its template, so hopeless ones cannot use up the budget. */
+const MAX_FAILURES = 3;
 
 export interface CommentaryDeps {
   db: Db;
@@ -51,6 +61,10 @@ export class CommentaryService {
   private isWarming = false;
   private isStopped = false;
   private lastLiveCallAt = 0;
+  /** Balls of the four scripts, which `warm` looks after. */
+  private readonly scripted = new Set<string>();
+  /** How often the model wrote no acceptable line for a ball, by cache key. */
+  private readonly failures = new Map<string, number>();
 
   constructor(private readonly deps: CommentaryDeps) {}
 
@@ -62,11 +76,10 @@ export class CommentaryService {
       this.lineFor(HINDI, facts, ball.seq),
     ]);
     await this.save(ball, english, hindi);
-    // An English AI line replaces the template when one has passed the check. While warming, the next
-    // batch will cover this script, so a live call would be wasted.
-    const canAsk =
-      this.deps.llm.isAvailable("commentary") && !this.isWarming && this.queue.length < MAX_QUEUE;
-    if (english.source === "ai" || !canAsk) return;
+    if (english.source === "ai" || this.queue.length >= MAX_QUEUE) return;
+    if (!this.deps.llm.isAvailable("commentary") || !this.isWorthAsking(ENGLISH, facts)) return;
+    // The next batch covers scripted balls, so a call of their own would be wasted.
+    if (this.isWarming && this.scripted.has(factsKey("en", facts))) return;
     this.queue.push({ ball, facts, hindi });
     if (!this.isDraining) await this.drain();
   }
@@ -105,15 +118,14 @@ export class CommentaryService {
     }
   }
 
-  /** Writes and caches lines. Returns null for each ball that has to keep its template. */
+  /** Lines for balls that are being played now. Null for each ball that has to keep its template. */
   private async write(voice: Voice, facts: BallFacts[], timeoutMs: number): Promise<(string | null)[]> {
-    const { llm, cache, guard, log } = this.deps;
+    const { llm, log } = this.deps;
     try {
-      const lines = await writeCommentary(llm, voice, facts, timeoutMs, (line, problem, about) =>
-        guard.add({ purpose: "commentary", text: line, problem, about: describe(about) }),
-      );
+      const lines = await writeCommentary(llm, voice, facts, timeoutMs, this.onRejected);
       for (const [index, line] of lines.entries()) {
-        if (line) await cache.set(factsKey(voice.language, facts[index]!), line);
+        if (line) await this.store(voice, facts[index]!, line);
+        else this.countFailure(voice, facts[index]!);
       }
       return lines;
     } catch (error) {
@@ -121,6 +133,23 @@ export class CommentaryService {
       return facts.map(() => null);
     }
   }
+
+  private store(voice: Voice, facts: BallFacts, line: string): Promise<void> {
+    return this.deps.cache.set(factsKey(voice.language, facts), line);
+  }
+
+  private countFailure(voice: Voice, facts: BallFacts): void {
+    const key = factsKey(voice.language, facts);
+    this.failures.set(key, (this.failures.get(key) ?? 0) + 1);
+  }
+
+  private isWorthAsking(voice: Voice, facts: BallFacts): boolean {
+    return (this.failures.get(factsKey(voice.language, facts)) ?? 0) < MAX_FAILURES;
+  }
+
+  /** Keeps a refused line as evidence of what the check stopped. */
+  private readonly onRejected: OnRejected = (line, problem, facts) =>
+    this.deps.guard.add({ purpose: "commentary", text: line, problem, about: describe(facts) });
 
   private async save(ball: BallMessage, english: Line, hindi: Line): Promise<void> {
     const { db, publish } = this.deps;
@@ -145,23 +174,24 @@ export class CommentaryService {
   }
 
   /**
-   * Prepares the lines in both languages and the summaries for all four scripts, starting with the one
-   * being played. It skips what is stored and still passes the check, and stops early when the budget
-   * runs out. Returns how many lines are stored, out of how many.
+   * Prepares the lines and summaries for all four scripts, starting with the one being played. English
+   * comes first, because that is what most fans read. It skips what is stored and still passes the
+   * check, and stops early when the budget runs out. Returns how many lines are stored, out of how many.
    */
   async warm(options: WarmOptions = {}): Promise<{ total: number; stored: number }> {
-    this.isWarming = true;
+    const first = options.firstScript ?? 0;
+    const scripts = [...MATCH_SCRIPTS.slice(first), ...MATCH_SCRIPTS.slice(0, first)];
     const progress = { total: 0, stored: 0 };
+    this.isWarming = true;
     try {
-      for (let offset = 0; offset < MATCH_SCRIPTS.length; offset++) {
-        const script = MATCH_SCRIPTS[((options.firstScript ?? 0) + offset) % MATCH_SCRIPTS.length]!;
-        for (const voice of [ENGLISH, HINDI]) {
+      for (const voice of [ENGLISH, HINDI]) {
+        for (const script of scripts) {
           const { total, stored } = await this.warmLines(voice, script, options);
           progress.total += total;
           progress.stored += stored;
           options.onProgress?.(progress.stored, progress.total);
         }
-        await this.warmSummaries(script, options);
+        if (voice === ENGLISH) for (const script of scripts) await this.warmSummaries(script, options);
       }
       return progress;
     } finally {
@@ -169,21 +199,41 @@ export class CommentaryService {
     }
   }
 
-  /** Writes the missing lines of one script in one language, 20 per call. */
+  /**
+   * Writes the missing lines of one script in one language, 20 per call. A refused line goes back to
+   * the end of the queue with the reason, so every call is a full one and the model learns why.
+   */
   private async warmLines(voice: Voice, script: MatchScript, options: WarmOptions) {
-    const facts = scriptedFacts(voice.language, script);
-    const known = await this.deps.cache.getMany([...facts.keys()]);
-    const todo = [...facts]
-      .filter(([key, value]) => !isGoodLine(known.get(key), voice, value))
-      .map(([, value]) => value);
-    let stored = facts.size - todo.length;
-    for (let start = 0; start < todo.length; start += BATCH_SIZE) {
-      if (!(await this.mayContinue(options))) break;
-      const lines = await this.write(voice, todo.slice(start, start + BATCH_SIZE), WARM_TIMEOUT_MS);
-      stored += lines.filter(Boolean).length;
+    const all = scriptedFacts(voice.language, script);
+    for (const key of all.keys()) this.scripted.add(key);
+    const known = await this.deps.cache.getMany([...all.keys()]);
+    const missing = [...all].filter(([key, facts]) => !isGoodLine(known.get(key), voice, facts));
+    const queue = missing.flatMap(([, facts]): Job[] =>
+      this.isWorthAsking(voice, facts) ? [{ facts }] : [],
+    );
+    let stored = all.size - missing.length;
+    while (queue.length > 0 && (await this.mayContinue(options))) {
+      const batch = queue.splice(0, BATCH_SIZE);
+      let results: Result[];
+      try {
+        results = await writeLines(this.deps.llm, voice, batch, WARM_TIMEOUT_MS, this.onRejected);
+      } catch (error) {
+        this.deps.log.warn({ err: error }, "Could not prepare commentary; trying again later");
+        break;
+      }
+      for (const [index, result] of results.entries()) {
+        const { facts } = batch[index]!;
+        if ("line" in result) {
+          await this.store(voice, facts, result.line);
+          stored += 1;
+          continue;
+        }
+        this.countFailure(voice, facts);
+        if (this.isWorthAsking(voice, facts)) queue.push({ facts, refused: result.refused });
+      }
       await rest(options);
     }
-    return { total: facts.size, stored };
+    return { total: all.size, stored };
   }
 
   private async warmSummaries(script: MatchScript, options: WarmOptions): Promise<void> {
