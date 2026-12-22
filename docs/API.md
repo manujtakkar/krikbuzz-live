@@ -28,6 +28,7 @@ The base address is wherever the server runs, such as `http://localhost:3000`. R
 | 401    | `invalid_credentials`          | Wrong email or password. The message is the same for both  |
 | 403    | `forbidden`                    | The account is not an admin                                |
 | 404    | `match_not_found`, `not_found` | Unknown match or address                                   |
+| 404    | `ball_not_found`               | That ball has not been bowled                              |
 | 409    | `email_taken`                  | The email already has an account                           |
 | 409    | `already_predicted`            | A second prediction for the same over                      |
 | 409    | `over_locked`                  | The over has started or passed                             |
@@ -44,6 +45,35 @@ A body over 32 KB gets 413, and a body that is not JSON gets 415, both with the 
 ```json
 { "status": "ok" }
 ```
+
+### `GET /api/status`
+
+Live numbers about the server that answers, so that nobody has to believe our claims. The page `/proof` uses it.
+
+```json
+{
+  "instance": "a4911f21",
+  "now": 1797975265389,
+  "uptimeSeconds": 301,
+  "memoryMb": 127,
+  "lastBall": { "seq": 2616, "agoMs": 1006 },
+  "sockets": 1,
+  "watching": 1,
+  "delivery": { "balls": 114, "medianMs": 13, "p95Ms": 87, "maxMs": 164 },
+  "ai": {
+    "requestsToday": 207,
+    "dailyLimit": 450,
+    "reservedForFans": 250,
+    "accepted": 788,
+    "refused": 0,
+    "latest": []
+  }
+}
+```
+
+- `sockets` counts connections on this server, and `watching` counts fans over all servers.
+- `delivery` covers the last 200 balls with at least one fan connected: the time from the start of the database write until the ball was handed to every socket on this server.
+- `ai.latest` holds the newest AI lines that the check refused, each with the reason: `{ "id", "purpose", "text", "problem", "about" }`.
 
 ### `GET /api/matches`
 
@@ -118,9 +148,12 @@ The history is sent with gzip when the client accepts it.
       "wicket": null,
       "playerOut": null,
       "fielder": null,
+      "shot": { "stroke": "drive", "zone": "cover" },
       "score": { "runs": 4, "wickets": 0, "legalBalls": 1, "overs": "0.1" },
-      "commentary": "Four more. Talekar finds the rope against Bhotkar.",
-      "commentarySource": "template"
+      "commentary": "FOUR! Talekar drives Bhotkar through cover.",
+      "commentarySource": "template",
+      "commentaryHi": "चौका! तालेकर का कवर की ओर शानदार ड्राइव।",
+      "commentaryHiSource": "template"
     }
   ]
 }
@@ -128,9 +161,32 @@ The history is sent with gzip when the client accepts it.
 
 - `extraType` is `"wide"`, `"noball"`, `"bye"`, `"legbye"` or `null`.
 - `wicket` is `null` or `{ "kind", "playerOutId", "fielderId" }`. `kind` is `"bowled"`, `"caught"`, `"lbw"`, `"stumped"` or `"runout"`.
+- `shot` is what the batter did and where the ball went. `stroke` is `"drive"`, `"cut"`, `"pull"`, `"flick"`, `"sweep"`, `"glance"`, `"loft"`, `"edge"`, `"block"` or `"miss"`. `zone` is `"fine leg"`, `"square leg"`, `"midwicket"`, `"long on"`, `"long off"`, `"cover"`, `"point"`, `"third man"`, or `null` when the ball did not go anywhere. `shot` is `null` for a wide, and for balls that were stored before strokes were recorded.
 - `score` is the innings score after the ball.
 - `commentary` is `null` for the moment before the first line is written. A template line may later be replaced by an AI line.
 - `commentarySource` is `"ai"` or `"template"`.
+- `commentaryHi` and `commentaryHiSource` are the same in Hindi.
+
+### `POST /api/matches/:id/balls/:seq/check`
+
+Play the AI: send a line about a real ball, and get the verdict of the check that every AI line must pass. Nothing is stored. Lines in Devanagari are checked as Hindi. The limit is 60 a minute.
+
+```json
+{ "text": "Talekar moves to 54 with that boundary." }
+```
+
+Returns **200**:
+
+```json
+{
+  "ok": false,
+  "problem": "\"moves to 54\" is not true of this ball",
+  "language": "en",
+  "facts": { "batter": "Ishvar Talekar", "bowler": "Eshan Bhotkar", "runs": 4 }
+}
+```
+
+`problem` is `null` when the line is fine. `facts` is everything that the model is told about the ball, shortened here.
 
 ### `GET /api/matches/:id/leaderboard`
 
@@ -247,7 +303,7 @@ Admin token required. Bowls immediately. The body is optional.
 
 ## WebSocket
 
-Connect to `/ws?matchId=demo&since=<seq>`. No token is needed. Clients only listen.
+Connect to `/ws?matchId=demo&since=<seq>`. No token is needed.
 
 | `since`                    | What you get                               |
 | -------------------------- | ------------------------------------------ |
@@ -290,10 +346,22 @@ Arrives after its ball. A second one for the same ball replaces the first: a tem
   "type": "commentary",
   "matchId": "demo",
   "ballSeq": 27,
-  "text": "Achari takes 1 off Rindani.",
-  "source": "template"
+  "text": "Achari cuts Rindani to third man for 1.",
+  "source": "template",
+  "textHi": "आचारी ने थर्ड मैन की ओर खेलकर 1 रन लिया।",
+  "sourceHi": "template"
 }
 ```
+
+### `crowd`
+
+How many fans are watching over all servers, and the cards they held up since the last such message. It is sent at most once a second, and only when there is news.
+
+```json
+{ "type": "crowd", "matchId": "demo", "watching": 12, "waves": { "4": 3, "👏": 1 } }
+```
+
+A client can hold up a card by sending `{ "type": "wave", "placard": "6" }`. The cards are `4`, `6`, `OUT`, `👏` and `🥁`. One client can wave about six times a second, and anything else it sends is ignored.
 
 ### `chat`
 
@@ -353,10 +421,10 @@ Sent after each settlement: `{ "type": "leaderboard", "matchId": "demo", "leader
 
 Sent just before the server closes a socket that it cannot serve.
 
-| `code`            | Close code | Meaning                                  |
-| ----------------- | ---------- | ---------------------------------------- |
-| `invalid_since`   | 4400       | `since` is not a whole number            |
-| `match_not_found` | 4404       | No such match                            |
-| `unavailable`     | 1013       | The match could not be loaded. Try again |
+| `code`            | Close code | Meaning                                                          |
+| ----------------- | ---------- | ---------------------------------------------------------------- |
+| `invalid_since`   | 4400       | `since` is not a whole number                                    |
+| `match_not_found` | 4404       | No such match                                                    |
+| `unavailable`     | 1013       | The match could not be loaded, or this server is full. Try again |
 
 The server closes with 1012 when it restarts. It pings every 25 seconds and drops sockets that do not answer, or that fall more than 1 MB behind. In each case, reconnect with `since`.

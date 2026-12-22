@@ -4,19 +4,20 @@ Study notes for explaining Krikbuzz Live. Each part gives the idea first and the
 
 ## The app in one minute
 
-A timer bowls a ball every 2.5 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it.
+A timer bowls a ball every 2.5 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
 
 Follow one ball through the code:
 
 | Step                                                                | Where                                                                                                                                             |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The timer decides that a ball is due                                | `tick()` in [runner.ts](../apps/server/src/services/runner.ts)                                                                                    |
-| The match row is locked and the next ball is computed               | `bowlNextBall()` in [bowling.ts](../apps/server/src/services/bowling.ts), `nextDelivery()` in [simulator.ts](../packages/shared/src/simulator.ts) |
+| The match is locked and the next ball is computed                   | `bowlNextBall()` in [bowling.ts](../apps/server/src/services/bowling.ts), `nextDelivery()` in [simulator.ts](../packages/shared/src/simulator.ts) |
 | The scorecard is updated                                            | `applyBall()` in [engine.ts](../packages/shared/src/engine.ts)                                                                                    |
 | Predictions for a finished over are settled in the same transaction | `settlePredictions()` in [predictions.ts](../apps/server/src/services/predictions.ts)                                                             |
 | After the commit, the ball is published                             | `bowl()` in [app.ts](../apps/server/src/app.ts)                                                                                                   |
 | Every socket gets it                                                | `Room.receive()` in [hub.ts](../apps/server/src/realtime/hub.ts)                                                                                  |
 | Commentary follows in its own message                               | `CommentaryService.onBall()` in [commentary.ts](../apps/server/src/services/commentary.ts)                                                        |
+| The phone turns the ball into a picture                             | `planPlay()` in [ground.ts](../apps/web/src/lib/ground.ts), drawn by [Ground.tsx](../apps/web/src/components/Ground.tsx)                          |
 
 ## How a reconnecting fan gets missed balls
 
@@ -28,12 +29,13 @@ Every ball has a number, `seq`, that goes up by one and never resets. So "what d
 4. The server sends every ball after 1234, in order, 200 at a time (`Room.replay()`). They come from memory if they are among the last 1000, and from Postgres otherwise (`ballsAfter()`).
 5. It sends the buffered balls, skipping any that were already sent (`flushBuffer()`).
 6. The socket switches to live.
+7. The app adds up what was missed and says it: "You missed 4 balls. 7 runs, 1 wicket." (`sumUpMissed()` in [feed.ts](../apps/web/src/lib/feed.ts)).
 
 **Why this order matters.** If we read the old balls first and registered afterwards, a ball bowled between the two steps would be lost. Registering first means it lands in the buffer.
 
 **A second safety net.** Redis can lose a message. The server remembers the last number it sent to each socket. If the next ball is not exactly one higher, it reads the missing ones from the database first. If the bus goes quiet altogether, `sweep()` looks in the database four times a second.
 
-**Proof.** [realtime.test.ts](../apps/server/test/realtime.test.ts) disconnects, bowls, reconnects and checks for each ball once and in order, also while balls are bowled during the replay and with messages dropped on purpose.
+**Proof.** [realtime.test.ts](../apps/server/test/realtime.test.ts) disconnects, bowls, reconnects and checks for each ball once and in order, also while balls are bowled during the replay and with messages dropped on purpose. Anyone can repeat it on the live server: open `/proof` and press the first button.
 
 ## How the AI is stopped from inventing stats
 
@@ -42,64 +44,79 @@ The main idea: **the model never supplies a number.** Three designs do this.
 **Ask the match.** The model works like a telephone operator. It gets the question and a list of 13 functions, and replies with the name of one, such as `top_scorer`. The server checks the arguments, reads the match state from the database, and writes the sentence itself. Common questions do not reach the model at all, because `routeByKeyword()` recognises them. If nothing fits, the fan gets a polite refusal.
 See `answerQuestion()` in [ask.ts](../apps/server/src/services/ask.ts) and `ASK_FUNCTIONS` in [askFunctions.ts](../apps/server/src/services/askFunctions.ts).
 
-**Commentary.** The model writes these words, so they are checked. It gets a small facts object for one ball (`ballFacts()`). Then `findCommentaryProblem()` in [ai/commentary.ts](../apps/server/src/ai/commentary.ts) and `findUngroundedClaim()` in [validate.ts](../apps/server/src/ai/validate.ts) reject the line if it has:
+**Commentary.** The model writes these words, so every line is checked before a fan sees it (`checkLine()` in [check.ts](../apps/server/src/ai/check.ts)). The check works the other way round from a normal filter:
 
-- a number that is not in the facts, also when written as a word, such as "fifty" or "hat-trick"
-- a player who was not part of the ball, or any unknown name
-- a detail that we do not know, such as "through the covers"
-- something that did not happen, such as a boundary or a catch
+- **It does not look for bad words. It knows which words are allowed, and refuses the rest.** A line may use words that claim nothing ("lovely", "timing"), words for things that did happen on this ball ("caught" only after a catch, "covers" only if the ball went there), and the names and numbers of this ball. Everything else is refused, also what nobody thought of.
+- **Why:** we attacked our own first version, which did look for bad claims, with 69 invented lines. It let 46 of them through, such as invented streaks and records. The new one lets none through. Lines of every kind that got past are now tests, in [voices.test.ts](../apps/server/test/voices.test.ts).
+- **Hindi has the same check with its own lists** ([hindiWords.ts](../apps/server/src/ai/hindiWords.ts)).
+- **A refused line goes back to the model with the reason.** After three failures the ball keeps a template, and templates are never labelled as AI.
+- **Stored lines are checked again each time they are used,** so a stricter rule works at once on everything we have.
 
-A rejected line is asked for once more, and then a template is used.
+Anyone can try to fool it: on `/proof`, "Be the AI" takes a line about the latest ball and shows the verdict. The same page lists real lines that were refused.
 
-**Innings summary.** The facts are computed in code. The same checks apply, and there must be exactly 3 highlights (`isGroundedSummary()` in [inningsSummary.ts](../apps/server/src/services/inningsSummary.ts)).
+**Innings summary.** The facts are computed in code. Every word and number is checked in the same way, and there must be exactly 3 highlights (`findSummaryProblem()` in [inningsSummary.ts](../apps/server/src/services/inningsSummary.ts)).
 
-**Be open about this:** demo commentary is written by AI in batches from the ball data and then cached. The four scripts have 945 different balls, so 48 calls cover them. One call per ball would be over 34,000 a day. The app labels only AI lines as AI.
+**Be open about this:** demo commentary is written by AI in batches from the ball data and then stored. The four scripts have 945 different balls, so about 50 calls cover them in one language. One call per ball would be over 34,000 a day. The app labels only AI lines as AI.
+
+**The win chance is not AI either.** It is worked out backwards from the last ball, with the same odds the simulator uses (`winChance()` in [winChance.ts](../packages/shared/src/winChance.ts)). Over 4,000 simulated matches, sides that it gave 75% won 76% of the time. Ask still refuses to say who will win, because that answer is not in the match data.
 
 ## How predictions are locked
 
 **The risk.** A fan sees the first ball of the over go for six, and a slow request with "11+" arrives at the same moment. It must not count.
 
-**The lock.** The ball transaction takes an exclusive lock on the match row (`FOR UPDATE`). A prediction takes a shared lock on the same row (`FOR SHARE`) and then checks whether the over has started. The two locks cannot be held together. So a prediction is either completely finished before the ball, or it waits, sees that the over has started, and gets a 409. Shared locks do not block each other, so fans do not slow each other down.
-See `createPrediction()` in [predictions.ts](../apps/server/src/services/predictions.ts) and `hasOverStarted()` in [engine.ts](../packages/shared/src/engine.ts).
+**The lock.** The next ball takes the match alone (`takeMatch()`). A prediction shares it (`shareMatch()`) and then checks whether the over has started. The two cannot be held together. So a prediction is either completely finished before the ball, or it waits, sees that the over has started, and gets a 409. Predictions do not block each other, so fans do not slow each other down.
+See [locks.ts](../apps/server/src/db/locks.ts), `createPrediction()` in [predictions.ts](../apps/server/src/services/predictions.ts) and `hasOverStarted()` in [engine.ts](../packages/shared/src/engine.ts).
+
+**A good story to tell: the ball was starving.** The first version used row locks, and all tests passed. Then we let 40 fans predict without a pause on a real Postgres, and the ball waited up to 2.3 seconds: new predictions kept joining the shared lock in front of it. Postgres advisory locks queue fairly, so now whoever comes after a waiting ball waits behind it. The ball waited at most 5 ms in the same test. With a slow database it also queued for a connection, so it now has two of its own.
 
 **No double predictions.** The database has a unique constraint on user, match, round, innings and over ([schema.ts](../apps/server/src/db/schema.ts)). If two requests arrive together, the database accepts one and rejects the other. Checking in code first would leave a gap between the check and the insert. `round` is included because the match loops, and without it a fan could predict each over only once ever.
 
 **Settled once.** Scoring runs inside the ball transaction and changes only rows that are still `pending`. If the transaction fails, the ball and the points are both undone.
 
-**Proof.** [predictions.test.ts](../apps/server/test/predictions.test.ts) sends identical requests together and expects exactly one to succeed. It also races predictions against the first ball.
+**Proof.** [predictions.test.ts](../apps/server/test/predictions.test.ts) sends identical requests together and expects exactly one to succeed. It also races predictions against the first ball. On `/proof`, one button sends ten predictions for the same over at once, and exactly one is accepted.
 
 ## What breaks first at 100,000 fans
 
-This is reasoning, not a measurement. We have tested 50 clients per instance.
+We measured it instead of guessing. One server was limited to 1 CPU and 512 MB, like the live one, with the fans in other containers on the same computer. Every fan had every ball, once and in order:
 
-**First: sending.** A ball message is about 0.8 KB. For 100,000 fans that is about 80 MB for every ball, or 32 MB each second, all from one Node process that runs on one core. Balls would be late long before the database had any trouble. Chat makes it worse, since every message also goes to everyone.
+| Fans on one small server                  | Ball at the last fan after | CPU | Memory      |
+| ----------------------------------------- | -------------------------- | --- | ----------- |
+| 1,000                                     | 26 ms                      | 2%  | 103 MB      |
+| 5,000                                     | 63 ms                      | 5%  | 118 MB      |
+| 10,000                                    | 101 ms                     | 10% | 159 MB      |
+| 20,000                                    | 190 ms                     | 16% | 245 MB      |
+| 25,000, while 5,000 more were turned away | 223 ms                     | 24% | 299 MB      |
+| 40,000, before we added the limit         | The server died            |     | Over 512 MB |
+
+**First: memory for open connections.** Sending a ball is cheap, because each ball is turned into text once and shared. But every open socket costs about 7 KB before anything is sent. At 40,000 the system killed the server, which dropped everyone. So a server now accepts at most 25,000 (`MAX_SOCKETS`) and politely turns the rest away. A full server is better than a dead one.
 
 **The plan, in order:**
 
-1. **Run more instances.** This already works: Redis carries each ball to all of them, and we tested two. The number of fans per instance has to be measured. If one instance can hold 5,000, then 20 are needed.
-2. **Send less.** Send short ball messages, since most fields can be derived. Collect chat messages and send them a few times a second, and show each fan only a sample when chat is busy.
-3. **Protect the first load.** Put a CDN in front of the web files, and cache the snapshot and the recent balls for one second. Then a rush of fans becomes one database read per second.
-4. **Protect the ball.** Before each over, thousands of predictions arrive within seconds, and each briefly holds a shared lock that the ball must wait for. Put them in a queue that writes many at once, and close it when the over starts.
+1. **Run more servers.** 100,000 fans need at least 4 of these small ones; 6 leave room for one to fail. This already works: Redis carries each ball to all of them, and we tested two, also when one was killed.
+2. **Watch the bandwidth.** A fan gets about 1 KB per ball, so 100,000 fans need 40 MB a second, or 144 GB an hour. Shorter messages come next, since most fields can be derived. Chat goes to everyone too, so a busy chat has to be sampled.
+3. **Protect the first load.** Put a CDN in front of the web files, and cache the snapshot and recent balls for one second. A rush of fans then becomes one database read a second.
+4. **Batch the predictions.** One small server took about 1,100 predictions a second from 3,000 fans at once, and the longest gap between two balls was 2.6 seconds. If 20,000 fans predict in the last ten seconds before an over, that has to be spread over servers, and Postgres should get them in groups.
 5. **Use a dedicated service.** Beyond that, a managed WebSocket or edge service can do the sending, with Postgres still as the source of truth.
 
 **What does not need to change:** the ball timer writes one ball every 2.5 seconds however many fans there are, and AI calls depend on the number of balls, not fans, apart from chat checks and unusual questions.
 
 ## 3-minute demo
 
-Before you start: open the site on a phone and a laptop, log in as a fan on the phone and as the admin on the laptop. Have a terminal ready with the load test command.
+Before you start: open the site on a phone and a laptop. Log in as a fan on the phone and as the admin on the laptop. Turn the sound of the laptop up. Run through it once, so you know what to expect.
 
-| Time | Do                                                         | Say                                                                                                                    |
-| ---- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 0:00 | Show the Live tab on the phone                             | "This match never stops. There is a ball every 2.5 seconds, and you can watch without an account."                     |
-| 0:20 | Predict the next over. Point to the lock                   | "I have one guess, and it locks with the first ball. The database guarantees both."                                    |
-| 0:45 | Bowl a wicket from the admin panel                         | "Both screens change together. Only admins can do this, and the server checks."                                        |
-| 1:05 | Put the phone in flight mode, wait 10 seconds, turn it off | "Watch the balls I missed. Each comes once, in order, before the live ones."                                           |
-| 1:35 | Ask "Who is the top scorer?", then "Who will win?"         | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so." |
-| 2:05 | Send a friendly chat message, then a rude one              | "There are two layers, a local filter and an AI check. If the AI is down, chat still works."                           |
-| 2:25 | Start the load test, or show a finished run                | "Fifty clients. No ball lost, none twice, and the slowest well under a second."                                        |
-| 2:45 | Open the Scorecard tab in flight mode                      | "It installs like an app, and the last scorecard works offline."                                                       |
+| Time | Do                                                            | Say                                                                                                                                             |
+| ---- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00 | Show the match on the laptop. Bowl a six from the admin panel | "Every ball you see is a stored ball. The stroke, the direction and the runs come from the database, not from a video. This match never stops." |
+| 0:25 | Turn on "Listen", then switch to हिन्दी                        | "Radio commentary in two languages. Where the AI wrote the line, a program has checked every word of it against the ball."                      |
+| 0:45 | On the phone, predict the next over. Hold up a card           | "One guess, and it locks with the first ball. And my card is in the stands on your screen too."                                                 |
+| 1:05 | Put the phone in flight mode for 10 seconds, then turn it off | "It tells me what I missed, and every ball is there, once and in order."                                                                        |
+| 1:30 | Ask "Who is the top scorer?", then "Who will win?"            | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so."                          |
+| 1:50 | Send a friendly chat message, then a rude one                 | "Two layers, a local filter and an AI check. If the AI is down, chat still works."                                                              |
+| 2:05 | Open "Test it yourself". Press the 50 fans button             | "Please do not believe us. This opens 50 connections from this laptop to the live server and checks every ball."                                |
+| 2:25 | Under "Be the AI", type "Kohli hits his third six in a row!"  | "This is the check that stands between the model and the fans. Try to get an invented fact past it."                                            |
+| 2:45 | Give a judge the phone                                        | "The page works on yours too."                                                                                                                  |
 
-Run the load test once before the demo so that you know the result. If the internet fails, the same demo works on a laptop with `npm run dev`.
+If the internet fails, the same demo works on a laptop with `npm run dev`. The Scorecard tab also opens in flight mode.
 
 ## Ten likely questions
 
@@ -110,7 +127,7 @@ With 50 fans polling each second, that is 50 requests a second to learn mostly n
 The ball, the score and the prediction points are in one transaction, so either all are saved or none. Fans are told only after it is saved. After a restart, the match continues from the database.
 
 **3. What if two servers bowl at the same time?**
-The match row is locked, so the second one waits. Then it sees that a ball was just bowled and does nothing. A Redis lease normally makes sure that only one tries.
+The match is locked, so the second one waits. Then it sees that a ball was just bowled and does nothing. A Redis lease normally makes sure that only one tries.
 
 **4. What happens if Redis goes down?**
 The match goes on. We froze Redis for 9 seconds with two servers running. The longest gap between balls was 2.8 seconds, and no ball was lost.
@@ -125,10 +142,21 @@ The local filter runs first, and the AI cannot overrule it. The message is given
 It is computed by one pure function, `applyBall`. The tests cover each extra and wicket type, and play 200 full matches to check that adding up all balls gives the stored score.
 
 **8. Is the commentary really AI?**
-When a key is set, yes, but most of it is written ahead in batches and stored, because the match repeats four scripts. Lines from templates are not labelled as AI.
+Lines with the AI label are. Most are written ahead in batches and stored, because the match repeats four scripts and the free AI plan allows 500 requests a day. A line that fails the check three times, or comes when the budget is used up, is a template without the label.
 
 **9. Why Postgres and not a document database?**
-We rely on transactions, row locks and a unique constraint. Together they give us numbering without gaps, fair locking and no double predictions.
+We rely on transactions, locks and a unique constraint. Together they give us numbering without gaps, fair locking and no double predictions.
 
 **10. What would you do next?**
-Connect a real scoring feed in place of the simulator. The engine, the hub and the app would stay the same. Then archive old balls, measure how many fans one instance can hold, and add tools for chat moderators.
+Connect a real scoring feed in place of the simulator. The engine, the hub and the app would stay the same. Then archive old balls, make the messages shorter, and add tools for chat moderators.
+
+## Three more that a careful judge may ask
+
+**Is the picture real, or just decoration?**
+Real. The server stores a stroke and a direction with each ball. The path of the ball, the fielder who gets it, the rope and the stands all follow from that. Press any older ball in the list to see it again. The wagon wheel on the scorecard uses the same data.
+
+**How do you know the win chance is honest?**
+We checked it like a weather forecast: over 4,000 simulated matches, it has to rain on 30% of the days that it says 30%. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).
+
+**What did you find when you tested your own claims?**
+Three things that all tests had missed: the starving ball, the server that died at 40,000 fans, and a daily AI budget that came back hours too late. Each one is fixed, and each one has a test now.
