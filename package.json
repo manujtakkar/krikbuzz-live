@@ -1,0 +1,45 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c yellow,green \"npm run dev -w @krikbuzz/server\" \"npm run dev -w @krikbuzz/web\"",
+    "build": "npm run build -w @krikbuzz/web && npm run build -w @krikbuzz/server",
+    "start": "node apps/server/dist/index.js",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p apps/server && tsc --noEmit -p apps/web",
+    "test": "vitest run",
+    "test:shared": "vitest run --project shared",
+    "test:server": "vitest run --project server",
+    "test:web": "vitest run --project web",
+    "test:e2e": "playwright test",
+    "loadtest": "tsx scripts/loadtest.ts",
+    "db:generate": "npm run db:generate -w @krikbuzz/server",
+    "commentary:warm": "tsx apps/server/src/cli/warmCommentary.ts",
+    "ai:check": "tsx apps/server/src/cli/aiCheck.ts",
+    "vapid:generate": "web-push generate-vapid-keys"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/ws": "8.18.2",
+    "concurrently": "10.1.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2",
+    "ws": "8.23.4"
+  }
+}
