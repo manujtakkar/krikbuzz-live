@@ -95,6 +95,8 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] Layouts from 320 px to a big screen, and for phones held sideways
 - [x] Picture and text for shared links
 - [x] Chat with the wickets and sixes in it, a count of new messages, and a draft that survives a change of tab. It also opens at the newest message now: with a long history it used to open at the oldest
+- [x] Ask answers far more, and only the question that was asked. We put 264 questions to it and read every answer. The tests check 156, and compare the numbers with the raw balls
+- [x] Suggested questions that fit the moment of the match. Each has an answer without AI at every stage
 - [x] CI workflow. Its steps were run in a Linux container
 - [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 
@@ -103,6 +105,7 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 These need the owner, a device or a login:
 
 - The admin login and the admin panel on the live link. Both are tested locally.
+- The new list of functions for Ask with the real model. The 20 requests for development checks were used up before it was written. Questions that the rules recognise do not need the model.
 - The first run of the CI workflow, on the Actions tab of GitHub.
 - Voice questions with a real microphone, the radio by ear, installing on iOS or Android, and a wicket alert from the live app.
 - `.railway/railway.ts` on a real project.

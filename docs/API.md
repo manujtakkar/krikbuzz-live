@@ -281,7 +281,14 @@ Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit
 }
 ```
 
-`source` names the function that gave the answer: `current_score`, `run_rate`, `required_rate`, `top_scorer`, `top_wicket_taker`, `batter_stats`, `bowler_stats`, `extras`, `boundaries`, `last_balls`, `over_summary`, `last_wicket` or `innings_comparison`. A question that the match data cannot answer also gets 200, with `"grounded": false` and `"source": "refusal"`.
+`source` names the function that gave the answer:
+
+- **The score:** `current_score`, `score_in_overs`, `what_is_left`, `run_rate`, `required_rate`, `innings_comparison`, `partnership`
+- **Players:** `top_scorer`, `top_wicket_taker`, `best_rates`, `batter_stats`, `bowler_stats`, `milestones`, `teams`
+- **Balls and wickets:** `last_balls`, `one_ball`, `over_summary`, `wicket`, `dismissals`, `boundary`, `boundaries`, `extras`
+- **Anything that can be counted:** `count`, for questions like "Which over had the most runs?", "Where has Zaveri scored?" or "How many dot balls in the powerplay?"
+
+A question that the match data cannot answer also gets 200, with `"grounded": false` and `"source": "refusal"`.
 
 ## Admin endpoint
 

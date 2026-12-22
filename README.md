@@ -12,7 +12,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 2. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
 3. **Press हिन्दी, then Listen.** The commentary comes in two languages, and as radio with the sound of the crowd.
 4. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
-5. **Log in** to predict the next over, chat and ask questions. Ask "Who is the top scorer?", then "Who will win?". The second one is refused, because the answer is not in the data.
+5. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
 
 ![Four phone screens: the live ground, the same in Hindi, an answer and a refusal from Ask, and the run chart](docs/images/phones.jpg)
 
@@ -21,6 +21,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 - **The ground shows the data.** The server stores a stroke and a direction with each ball. The flight of the ball, the fielder who gets it, the wagon wheel and the commentary all follow from that.
 - **You do not have to believe us.** The page [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof) runs our four hardest promises from your own device and shows the server's live numbers.
 - **The AI may only use words that we know to be true or harmless.** Most filters look for bad words. We attacked ours with 69 invented lines and 46 got through, so we turned it around. Now none do.
+- **Ask counts, it does not guess.** "Which over had the most runs?", "Where has Zaveri scored?" and "How many dot balls in the powerplay?" are counted on the stored balls while you wait. A model may choose what to count, but it never sees or writes a number.
 - **The crowd is real.** When a fan holds up a card, it goes up in the stands on everyone's screen. Wickets and sixes appear between the chat messages, and a tap shows them again on the ground.
 - **The win chance is calculated, not guessed.** Over 4,000 simulated matches, sides that it gave 75% won 76% of the time.
 - **It keeps going when things break.** Without Redis, without AI or with a server gone, the next ball still comes.
@@ -48,7 +49,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 | Predictions: locked at the start of the over, one per fan, live leaderboard | Predict, and "Tap ten times"                                                                         | [predictions](apps/server/test/predictions.test.ts)                                                       |
 | Chat: realtime, 5 messages in 10 seconds, moderated                         | Chat. A sixth message gets 429, a rude one 422                                                       | [chat](apps/server/test/chat.test.ts), [moderation](apps/server/test/moderation.test.ts)                  |
 | A line of commentary for every ball, from its data only                     | Live, and "Be the AI"                                                                                | [the check](apps/server/test/voices.test.ts), [the service](apps/server/test/commentary.test.ts)          |
-| Answers from stored data, or a refusal                                      | Ask                                                                                                  | [ask](apps/server/test/ask.test.ts)                                                                       |
+| Answers from stored data, or a refusal                                      | Ask                                                                                                  | [answers](apps/server/test/ask.test.ts), [156 questions](apps/server/test/askRouter.test.ts)              |
 | Mobile layout, loading, empty and error states, keyboard and screen reader  | A phone, upright and sideways                                                                        | [browser tests](e2e/smoke.spec.ts), with an accessibility check of every tab at four sizes                |
 | Two servers connected by Redis                                              | One server is enough for the live link. The tests run two                                            | [redis](apps/server/test/redis.test.ts)                                                                   |
 | Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/warming.test.ts)                                                               |

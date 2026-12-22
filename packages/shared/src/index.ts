@@ -6,3 +6,4 @@ export * from "./simulator";
 export * from "./winChance";
 export * from "./predictions";
 export * from "./messages";
+export * from "./questions";

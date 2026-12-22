@@ -41,8 +41,10 @@ Every ball has a number, `seq`, that goes up by one and never resets. So "what d
 
 The main idea: **the model never supplies a number.** Three designs do this.
 
-**Ask the match.** The model works like a telephone operator. It gets the question and a list of 13 functions, and replies with the name of one, such as `top_scorer`. The server checks the arguments, reads the match state from the database, and writes the sentence itself. Common questions do not reach the model at all, because `routeByKeyword()` recognises them. If nothing fits, the fan gets a polite refusal.
-See `answerQuestion()` in [ask.ts](../apps/server/src/services/ask.ts) and `ASK_FUNCTIONS` in [askFunctions.ts](../apps/server/src/services/askFunctions.ts).
+**Ask the match.** The model works like a telephone operator. It gets the question and a list of 23 functions, and replies with the name of one, such as `top_scorer`. The server checks the arguments, reads the match state from the database, and writes the sentence itself. Common questions do not reach the model at all, because `routeByKeyword()` recognises them. If nothing fits, the fan gets a polite refusal.
+See `answerQuestion()` in [ask.ts](../apps/server/src/services/ask.ts), `ROUTES` in [askRouter.ts](../apps/server/src/services/askRouter.ts) and `ASK_FUNCTIONS` in [askFunctions.ts](../apps/server/src/services/askFunctions.ts).
+
+**One function is a form.** `count` can count nine things, by batter, bowler, pair, over or part of the ground, for any player, side or range of overs (`countForm` in [askCount.ts](../apps/server/src/services/askCount.ts)). So "Which over had the most runs?" and "Where has Zaveri scored?" need no code of their own. The model may fill in the form, but it never sees the result. The tests add up the raw balls in a second way and compare.
 
 **Commentary.** The model writes these words, so every line is checked before a fan sees it (`checkLine()` in [check.ts](../apps/server/src/ai/check.ts)). The check works the other way round from a normal filter:
 
@@ -110,7 +112,7 @@ Before you start: open the site on a phone and a laptop. Log in as a fan on the 
 | 0:25 | Turn on "Listen", then switch to हिन्दी                        | "Radio commentary in two languages. Where the AI wrote the line, a program has checked every word of it against the ball."                      |
 | 0:45 | On the phone, predict the next over. Hold up a card           | "One guess, and it locks with the first ball. And my card is in the stands on your screen too."                                                 |
 | 1:05 | Put the phone in flight mode for 10 seconds, then turn it off | "It tells me what I missed, and every ball is there, once and in order."                                                                        |
-| 1:30 | Ask "Who is the top scorer?", then "Who will win?"            | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so."                          |
+| 1:30 | Ask "Which over had the most runs?", then "Who will win?"     | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so."                          |
 | 1:50 | Send a friendly chat message, then a rude one                 | "Two layers, a local filter and an AI check. If the AI is down, chat still works."                                                              |
 | 2:05 | Open "Test it yourself". Press the 50 fans button and go on   | "Please do not believe us. This opens 50 connections from this laptop to the live server and checks every ball."                                |
 | 2:25 | Under "Be the AI", type "Kohli hits his third six in a row!"  | "This is the check that stands between the model and the fans. Try to get an invented fact past it."                                            |
@@ -161,10 +163,11 @@ Real. The server stores a stroke and a direction with each ball. The path of the
 We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).
 
 **What did you find when you tested your own claims?**
-Five things that all tests had missed. Each one is fixed and has a test now:
+Six things that all tests had missed. Each one is fixed and has a test now:
 
 - The next ball was starving when many fans predicted at once.
 - One server died at 40,000 fans.
 - The daily AI budget came back hours too late.
 - Our own 50-fan test failed on slow networks. A browser opens only one connection to a server at a time, so the last fan got in after our time limit.
 - The match loops for ever, but the disk is small. It would have been full in less than a month.
+- Ask gave true facts to the wrong question. Asked for the over with the most runs, it named the best batter.
