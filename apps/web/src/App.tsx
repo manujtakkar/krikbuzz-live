@@ -79,7 +79,7 @@ export function App() {
             {tab === "Predict" && <PredictTab view={view} />}
             {tab === "Chat" && <ChatTab view={view} onReplay={replayFromChat} />}
             {tab === "Scorecard" && <ScorecardTab view={view} />}
-            {tab === "Ask" && <AskTab isOffline={view.status === "offline"} />}
+            {tab === "Ask" && <AskTab view={view} />}
           </div>
         </main>
       </div>

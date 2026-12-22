@@ -67,7 +67,15 @@ test("a fan signs up, predicts, chats and asks", async ({ page }) => {
 
   await openTab(page, "Ask");
   await page.getByRole("button", { name: "What's the score?" }).click();
-  await expect(page.getByRole("region", { name: "Answers" })).toContainText(/\d+\/\d+ in \d+\.\d overs/);
+  const answers = page.getByRole("region", { name: "Answers" });
+  await expect(answers).toContainText(/\d+\/\d+ in \d+\.\d overs/);
+  await page.getByRole("button", { name: /^Where has \w+ scored\?$/ }).click();
+  await expect(answers).toContainText(/came towards [a-z- ,]+: \d+/);
+  await expect(answers.getByRole("article").first()).toBeInViewport({ ratio: 0.95 });
+  // The answers are still there after a look at another tab.
+  await openTab(page, "Live");
+  await openTab(page, "Ask");
+  await expect(answers).toContainText(/\d+\/\d+ in \d+\.\d overs/);
 });
 
 test("the chat opens at the newest message, however long it is", async ({ page, request }) => {

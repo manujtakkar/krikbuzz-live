@@ -1,17 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { suggestQuestions } from "@krikbuzz/shared";
 import { FormError, useRequestError } from "../components/Notice";
 import { api } from "../lib/api";
+import type { FeedView } from "../lib/matchFeed";
 import { requireLogin } from "../lib/session";
+import { Store, useStore } from "../lib/store";
 import { canListen, canSpeak, listen, speak, stopSpeaking } from "../lib/voice";
-
-const SUGGESTIONS = [
-  "What's the score?",
-  "Who is the top scorer?",
-  "How many runs are needed?",
-  "What happened in the last 6 balls?",
-  "Tell me about the last wicket",
-  "How do the innings compare?",
-];
 
 interface Answer {
   id: number;
@@ -20,13 +14,19 @@ interface Answer {
   grounded: boolean;
 }
 
-export function AskTab({ isOffline }: { isOffline: boolean }) {
+/** Newest first. Kept outside the tab, so the answers are still there after a look at another one. */
+const answers = new Store<Answer[]>([]);
+
+export function AskTab({ view }: { view: FeedView }) {
+  const isOffline = view.status === "offline";
+  const state = view.feed.snapshot?.state;
+  const given = useStore(answers);
   const [question, setQuestion] = useState("");
-  const [answers, setAnswers] = useState<Answer[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
   const stopListening = useRef<(() => void) | null>(null);
+  const newest = useRef<HTMLElement>(null);
   const error = useRequestError();
 
   useEffect(
@@ -43,8 +43,10 @@ export function AskTab({ isOffline }: { isOffline: boolean }) {
     error.clear();
     try {
       const { answer, grounded } = await api.ask(text);
-      setAnswers((list) => [{ id: Date.now(), question: text, answer, grounded }, ...list].slice(0, 20));
+      answers.update((list) => [{ id: Date.now(), question: text, answer, grounded }, ...list].slice(0, 20));
       setQuestion("");
+      // On a phone held sideways, the answer can be below the edge of the screen.
+      requestAnimationFrame(() => newest.current?.scrollIntoView({ block: "nearest" }));
       if (readAloud) speak(answer);
     } catch (problem) {
       error.show(problem);
@@ -130,21 +132,15 @@ export function AskTab({ isOffline }: { isOffline: boolean }) {
         <FormError message={error.text} />
       </form>
 
-      <section aria-label="Answers" aria-live="polite" aria-busy={isBusy}>
-        {isBusy && <p className="py-2 text-dust">Checking the scorecard…</p>}
-        {answers.map((each) => (
-          <article key={each.id} className="border-t border-line/60 py-3">
-            <h3 className="font-sans text-sm font-medium text-dust">{each.question}</h3>
-            <p className={each.grounded ? "text-lg leading-snug" : "leading-snug"}>{each.answer}</p>
-          </article>
-        ))}
-      </section>
-
-      <ul aria-label="Suggested questions" className="flex flex-wrap gap-2">
-        {SUGGESTIONS.map((suggestion) => (
-          <li key={suggestion}>
+      {/* One row that slides sideways on phones, so that a tap here and its answer below fit on one screen. */}
+      <ul
+        aria-label="Suggested questions"
+        className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0"
+      >
+        {(state ? suggestQuestions(state) : []).map((suggestion) => (
+          <li key={suggestion} className="shrink-0">
             <button
-              className="min-h-11 rounded-md bg-pitch px-3 text-left text-sm ring-1 ring-line hover:bg-board disabled:text-dust"
+              className="min-h-11 rounded-md bg-pitch px-3 text-left text-sm ring-1 ring-line ring-inset hover:bg-board disabled:text-dust"
               disabled={isBlocked}
               onClick={() => void ask(suggestion)}
             >
@@ -153,6 +149,16 @@ export function AskTab({ isOffline }: { isOffline: boolean }) {
           </li>
         ))}
       </ul>
+
+      <section aria-label="Answers" aria-live="polite" aria-busy={isBusy}>
+        {isBusy && <p className="py-2 text-dust">Checking the scorecard…</p>}
+        {given.map((each, i) => (
+          <article key={each.id} ref={i === 0 ? newest : null} className="border-t border-line/60 py-3">
+            <h3 className="font-sans text-sm font-medium text-dust">{each.question}</h3>
+            <p className={each.grounded ? "text-lg leading-snug" : "leading-snug"}>{each.answer}</p>
+          </article>
+        ))}
+      </section>
     </div>
   );
 }
