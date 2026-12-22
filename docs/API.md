@@ -1,0 +1,348 @@
+# API
+
+The base address is wherever the server runs, such as `http://localhost:3000`. Requests and responses are JSON. Fields may be added, but the ones here will not be renamed or removed.
+
+## Conventions
+
+- **Login.** Send `Authorization: Bearer <token>`. Tokens last 7 days.
+- **Match id.** The demo match is `demo`.
+- **`seq`** is the number of a ball within its match. It has no gaps and never resets, not even between innings, rounds or restarts.
+- **`round`** counts playthroughs of the match. The demo loops, so a new match is a new round.
+- **`over` is 1-based everywhere.** The first over is `1` and the last is `20`.
+- **`ballInOver`** is the legal ball being attempted, 1 to 6. A wide or no-ball does not use it up, so the next ball has the same value.
+- **`ballNumber`** and **`overs`** use the usual cricket form, where `"12.3"` means 12 complete overs and 3 balls.
+- **`ts`** is in epoch milliseconds, on the server's clock.
+
+### Errors
+
+```json
+{ "error": { "code": "already_predicted", "message": "You have already predicted this over." } }
+```
+
+| Status | `code`                         | When                                                       |
+| ------ | ------------------------------ | ---------------------------------------------------------- |
+| 400    | `invalid_input`                | A field is missing or wrong. The message names it          |
+| 400    | `invalid_request`              | The request could not be read, such as malformed JSON      |
+| 401    | `unauthorized`                 | No token, or a bad or expired one                          |
+| 401    | `invalid_credentials`          | Wrong email or password. The message is the same for both  |
+| 403    | `forbidden`                    | The account is not an admin                                |
+| 404    | `match_not_found`, `not_found` | Unknown match or address                                   |
+| 409    | `email_taken`                  | The email already has an account                           |
+| 409    | `already_predicted`            | A second prediction for the same over                      |
+| 409    | `over_locked`                  | The over has started or passed                             |
+| 422    | `message_blocked`              | Chat moderation blocked the message                        |
+| 429    | `rate_limited`                 | Too many requests. `Retry-After` gives the seconds to wait |
+| 500    | `internal_error`               | A fault on the server                                      |
+
+A body over 32 KB gets 413, and a body that is not JSON gets 415, both with the code `invalid_request`.
+
+## Public endpoints
+
+### `GET /api/health`
+
+```json
+{ "status": "ok" }
+```
+
+### `GET /api/matches`
+
+```json
+{
+  "matches": [
+    {
+      "id": "demo",
+      "title": "Floodlit T20: Lynx v Herons",
+      "status": "live",
+      "round": 1,
+      "lastSeq": 26,
+      "teams": [
+        { "id": "lcl", "name": "Lantern City Lynx", "code": "LCL" },
+        { "id": "hbh", "name": "Harbour Herons", "code": "HBH" }
+      ],
+      "battingFirst": "lcl",
+      "bowlingFirst": "hbh",
+      "currentInnings": 1,
+      "target": null,
+      "result": null,
+      "score": [{ "innings": 1, "teamId": "lcl", "runs": 29, "wickets": 2, "overs": "4.1" }]
+    }
+  ]
+}
+```
+
+### `GET /api/matches/:id`
+
+Returns `{ "match": {...}, "snapshot": {...} }`. `match` has the shape above. `snapshot` is the same as the WebSocket [`state`](#state) message.
+
+### `GET /api/matches/:id/balls?since=<seq>`
+
+Returns every ball after `since`, oldest first. The default is `0`, which is every ball. `last=<1-200>` keeps only the newest ones. A `since` that is not a whole number gets 400.
+
+```json
+{
+  "balls": [
+    {
+      "type": "ball",
+      "seq": 1,
+      "matchId": "demo",
+      "round": 1,
+      "innings": 1,
+      "over": 1,
+      "ballInOver": 1,
+      "ballNumber": "0.1",
+      "ts": 1797964230416,
+      "battingTeamId": "lcl",
+      "strikerId": "lcl-1",
+      "nonStrikerId": "lcl-2",
+      "bowlerId": "hbh-10",
+      "batter": "Ishvar Talekar",
+      "nonStriker": "Devan Morwal",
+      "bowler": "Eshan Bhotkar",
+      "batRuns": 4,
+      "boundary": 4,
+      "extraType": null,
+      "extraRuns": 0,
+      "runs": 4,
+      "freeHit": false,
+      "label": "4",
+      "wicket": null,
+      "playerOut": null,
+      "fielder": null,
+      "score": { "runs": 4, "wickets": 0, "legalBalls": 1, "overs": "0.1" },
+      "commentary": "Four more. Talekar finds the rope against Bhotkar.",
+      "commentarySource": "template"
+    }
+  ]
+}
+```
+
+- `extraType` is `"wide"`, `"noball"`, `"bye"`, `"legbye"` or `null`.
+- `wicket` is `null` or `{ "kind", "playerOutId", "fielderId" }`. `kind` is `"bowled"`, `"caught"`, `"lbw"`, `"stumped"` or `"runout"`.
+- `score` is the innings score after the ball.
+- `commentary` is `null` until it has been written, usually a moment later.
+- `commentarySource` is `"ai"` or `"template"`.
+
+### `GET /api/matches/:id/leaderboard`
+
+Returns the top 50. `correct` counts exact predictions. Ties go to more correct predictions, then to whoever reached the score first.
+
+```json
+{ "leaderboard": [{ "rank": 1, "userId": "a787ce79-…", "name": "Asha", "points": 13, "correct": 1 }] }
+```
+
+### `GET /api/matches/:id/chat?limit=<1-100>`
+
+Returns `{ "messages": [...] }` with the newest messages, 50 by default. Each has the shape of the WebSocket [`chat`](#chat) message.
+
+### `GET /api/matches/:id/summaries`
+
+Returns `{ "summaries": [...] }`. Each has the shape of the WebSocket [`innings_summary`](#innings_summary) message.
+
+## Accounts
+
+### `POST /api/auth/signup`
+
+```json
+{ "email": "asha@example.com", "password": "at-least-8-characters", "name": "Asha" }
+```
+
+Returns **201**:
+
+```json
+{
+  "token": "eyJ…",
+  "user": { "id": "074dae9c-…", "email": "asha@example.com", "name": "Asha", "role": "fan" }
+}
+```
+
+New accounts are always fans. A `role` in the body is ignored.
+
+### `POST /api/auth/login`
+
+Takes `{ "email", "password" }` and returns **200** with the same body as signup. After 10 failures in 10 minutes for one email from one address, it returns 429.
+
+### `GET /api/me`
+
+Token required. Returns `{ "user": {...} }`.
+
+## Fan endpoints (token required)
+
+### `POST /api/matches/:id/predictions`
+
+```json
+{ "innings": 1, "over": 6, "bucket": "6-10" }
+```
+
+`bucket` is `"0-5"`, `"6-10"` or `"11+"`, and counts all runs in the over, extras included. The over must not have started, and must be in the current or next innings of this round. Returns **201**:
+
+```json
+{
+  "prediction": {
+    "id": "caed7743-…",
+    "round": 1,
+    "innings": 1,
+    "over": 6,
+    "bucket": "6-10",
+    "status": "pending",
+    "points": null,
+    "actualRuns": null,
+    "createdAt": "2026-12-22T18:41:40.600Z"
+  }
+}
+```
+
+An exact bucket scores 10, a neighbouring bucket 3, anything else 0. `status` becomes `"settled"` when the over ends, or `"void"` if the over is never bowled.
+
+### `GET /api/matches/:id/predictions/me`
+
+Returns `{ "predictions": [...] }` with your newest 50.
+
+### `POST /api/matches/:id/chat`
+
+Takes `{ "text": "What a shot!" }`, 1 to 300 characters after trimming. Returns **201** with `{ "message": {...} }`. The limit is 5 messages in 10 seconds. A blocked message gets 422 and is not stored or sent to anyone.
+
+### `POST /api/matches/:id/ask`
+
+Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit is 10 a minute. Returns **200**:
+
+```json
+{
+  "answer": "Lantern City Lynx are scoring at 6.96 runs an over (Lantern City Lynx 29/2 in 4.1 overs).",
+  "source": "run_rate",
+  "grounded": true
+}
+```
+
+`source` names the function that gave the answer: `current_score`, `run_rate`, `required_rate`, `top_scorer`, `top_wicket_taker`, `batter_stats`, `bowler_stats`, `extras`, `boundaries`, `last_balls`, `over_summary`, `last_wicket` or `innings_comparison`. A question that the match data cannot answer also gets 200, with `"grounded": false` and `"source": "refusal"`.
+
+## Admin endpoint
+
+### `POST /api/matches/:id/simulate`
+
+Admin token required. Bowls immediately. The body is optional.
+
+```json
+{ "count": 2, "outcome": "6" }
+```
+
+`count` is 1 to 6, and 1 by default. `outcome` is one of `0`, `1`, `2`, `3`, `4`, `6`, `wide`, `noball`, `bye`, `legbye`, `wicket`, `bowled`, `caught`, `lbw`, `stumped`, `runout`, sent as a string. Without it, the script decides. Returns **200** with `{ "balls": [...] }`. On a free hit, a forced dismissal becomes a run out, because that is the only one the laws allow here.
+
+## Push alerts (no token)
+
+| Endpoint                       | Purpose                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `GET /api/push/config`         | `{ "publicKey": "…" }`, or `null` when alerts are not set up                                  |
+| `POST /api/matches/:id/push`   | Takes the browser's subscription, `{ "endpoint", "keys": { "p256dh", "auth" } }`. Returns 201 |
+| `DELETE /api/matches/:id/push` | Takes `{ "endpoint" }` and removes it                                                         |
+
+## WebSocket
+
+Connect to `/ws?matchId=demo&since=<seq>`. No token is needed. Clients only listen.
+
+| `since`                    | What you get                    |
+| -------------------------- | ------------------------------- |
+| not given                  | Live balls only                 |
+| `0`                        | Every stored ball, then live    |
+| `N`                        | Every ball after `N`, then live |
+| later than the newest ball | Live balls only                 |
+
+To reconnect, use the `seq` of the last ball you received. Each missed ball arrives once, in order, before any live one.
+
+The first message is always `state`. Only `ball` messages have a `seq`. New message types may be added, so ignore the ones you do not know.
+
+### `state`
+
+The full scorecard up to and including `lastSeq`.
+
+```json
+{
+  "type": "state",
+  "matchId": "demo",
+  "title": "Floodlit T20: Lynx v Herons",
+  "round": 1,
+  "lastSeq": 26,
+  "state": { "status": "live", "currentInnings": 1, "target": null, "result": null, "innings": [] }
+}
+```
+
+`innings` holds the batters, bowlers, extras, overs and fall of wickets. The full type is `MatchState` in `packages/shared/src/types.ts`.
+
+### `ball`
+
+The same object as in `GET /balls`.
+
+### `commentary`
+
+Arrives after its ball.
+
+```json
+{
+  "type": "commentary",
+  "matchId": "demo",
+  "ballSeq": 27,
+  "text": "Achari takes 1 off Rindani.",
+  "source": "template"
+}
+```
+
+### `chat`
+
+```json
+{
+  "type": "chat",
+  "id": 5,
+  "matchId": "demo",
+  "userId": "074dae9c-…",
+  "name": "Asha",
+  "text": "What a shot!",
+  "createdAt": "2026-12-22T18:41:40.613Z"
+}
+```
+
+`name` and `text` are written by users. Show them as text, never as HTML.
+
+### `prediction_result`
+
+Sent once when an over is settled. Each client works out its own points.
+
+```json
+{
+  "type": "prediction_result",
+  "matchId": "demo",
+  "round": 1,
+  "innings": 1,
+  "over": 4,
+  "runs": 9,
+  "bucket": "6-10"
+}
+```
+
+### `leaderboard`
+
+Sent after each settlement: `{ "type": "leaderboard", "matchId": "demo", "leaderboard": [...] }`.
+
+### `innings_summary`
+
+```json
+{
+  "type": "innings_summary",
+  "matchId": "demo",
+  "round": 1,
+  "innings": 1,
+  "summary": "…",
+  "highlights": ["…", "…", "…"],
+  "source": "template"
+}
+```
+
+### `error`
+
+Sent just before the server closes a socket that it cannot serve.
+
+| `code`            | Close code | Meaning                                  |
+| ----------------- | ---------- | ---------------------------------------- |
+| `invalid_since`   | 4400       | `since` is not a whole number            |
+| `match_not_found` | 4404       | No such match                            |
+| `unavailable`     | 1013       | The match could not be loaded. Try again |
+
+The server closes with 1012 when it restarts. It pings every 25 seconds and drops sockets that do not answer, or that fall more than 1 MB behind. In each case, reconnect with `since`.
