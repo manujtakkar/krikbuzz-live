@@ -10,8 +10,8 @@ export default defineConfig({
   timeout: 40_000,
   use: {
     baseURL: `http://localhost:${port}`,
-    // Uses the installed Chrome, so there is no browser to download.
-    channel: "chrome",
+    // Uses the installed Chrome, so there is no browser to download. CI installs its own Chromium.
+    channel: process.env.CI ? "chromium" : "chrome",
     viewport: { width: 360, height: 740 },
   },
   webServer: {

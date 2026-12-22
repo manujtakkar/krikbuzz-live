@@ -6,3 +6,4 @@ apps/server/drizzle
 PROMPT.md
 playwright-report
 test-results
+.github/modernize
