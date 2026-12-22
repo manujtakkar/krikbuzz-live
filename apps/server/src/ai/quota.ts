@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { aiUsage } from "../db/schema";
 import type { RateLimiter } from "../infra/rateLimiter";
@@ -91,6 +91,12 @@ export class AiQuota {
       .returning();
     return rows.length > 0;
   }
+}
+
+/** AI requests since the daily limit was last reset, over all instances. */
+export async function requestsToday(db: Db): Promise<number> {
+  const [row] = await db.select().from(aiUsage).where(eq(aiUsage.day, quotaDay()));
+  return row?.requests ?? 0;
 }
 
 /** Google resets the Gemini daily limit at midnight Pacific time. This locale prints YYYY-MM-DD. */

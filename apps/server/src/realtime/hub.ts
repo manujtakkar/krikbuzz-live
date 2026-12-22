@@ -1,10 +1,18 @@
+import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
-import type { BallMessage, BroadcastMessage, ErrorMessage } from "@krikbuzz/shared";
+import {
+  withCommentary,
+  type BallMessage,
+  type CommentaryMessage,
+  type ErrorMessage,
+} from "@krikbuzz/shared";
 import type { Db } from "../db/client";
 import { HttpError } from "../errors";
-import type { EventBus } from "../infra/bus";
+import type { BusMessage, EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
 import { getBallsAfter, getMatch, startForNewViewer, toStateMessage } from "../services/matches";
+import { Crowd, readWave } from "./crowd";
+import { DeliveryTimes } from "./deliveryTimes";
 
 /** Balls kept in memory per match, so a mass reconnect does not reach the database. */
 const RING_SIZE = 1_000;
@@ -12,6 +20,8 @@ const REPLAY_CHUNK = 200;
 /** A socket this far behind is dropped. It reconnects with `since` and misses nothing. */
 const MAX_BUFFERED_BYTES = 1_000_000;
 const MAX_BUFFERED_FRAMES = 5_000;
+/** One fan can wave about six placards a second. Faster ones are ignored without being read. */
+const MIN_WAVE_GAP_MS = 150;
 
 export interface HubOptions {
   pingMs?: number;
@@ -19,6 +29,8 @@ export interface HubOptions {
   sweepMs?: number;
   /** Quiet time after which that check runs. */
   quietMs?: number;
+  /** How often the size of the crowd and its placards are sent. */
+  crowdMs?: number;
 }
 
 /** A message that has already been turned into JSON. Only balls have a seq. */
@@ -34,11 +46,14 @@ interface Client {
   buffer: Frame[];
   lastSentSeq: number;
   isAlive: boolean;
+  lastWaveAt: number;
 }
 
 /** All sockets on this instance that watch one match. */
 class Room {
   readonly clients = new Set<Client>();
+  readonly crowd: Crowd;
+  readonly deliveryTimes = new DeliveryTimes();
   /** The newest balls, contiguous and oldest first. */
   private ring: Frame[] = [];
   private lastSeq = 0;
@@ -51,7 +66,10 @@ class Room {
     private readonly matchId: string,
     private readonly db: Db,
     private readonly log: Logger,
-  ) {}
+    instanceId: string,
+  ) {
+    this.crowd = new Crowd(matchId, instanceId);
+  }
 
   /** Loads the newest balls. Runs after subscribing, so nothing is missed in between. */
   async load(): Promise<void> {
@@ -60,9 +78,14 @@ class Room {
     await this.catchUp();
   }
 
-  receive(message: BroadcastMessage): void {
+  receive(message: BusMessage): void {
     if (message.type === "ball") this.lastBusBallAt = Date.now();
     this.enqueue(async () => {
+      if (message.type === "crowd_part") {
+        const news = this.crowd.merge(message);
+        if (news) this.broadcast({ seq: null, json: JSON.stringify(news) });
+        return;
+      }
       if (message.type !== "ball") {
         if (message.type === "commentary") this.addCommentaryToRing(message);
         this.broadcast({ seq: null, json: JSON.stringify(message) });
@@ -130,14 +153,15 @@ class Room {
     this.lastSeq = ball.seq;
     this.ring.push(frame);
     if (this.ring.length > RING_SIZE) this.ring.shift();
+    if (this.clients.size === 0) return;
     this.broadcast(frame);
+    this.deliveryTimes.add(Date.now() - ball.ts);
   }
 
-  private addCommentaryToRing(message: Extract<BroadcastMessage, { type: "commentary" }>): void {
+  private addCommentaryToRing(message: CommentaryMessage): void {
     const frame = this.ring[message.ballSeq - (this.ring[0]?.seq ?? 0)];
     if (frame?.seq !== message.ballSeq) return;
-    const ball = JSON.parse(frame.json) as BallMessage;
-    frame.json = JSON.stringify({ ...ball, commentary: message.text, commentarySource: message.source });
+    frame.json = JSON.stringify(withCommentary(JSON.parse(frame.json) as BallMessage, message));
   }
 
   private broadcast(frame: Frame): void {
@@ -221,6 +245,7 @@ const toFrame = (ball: BallMessage): Frame => ({ seq: ball.seq, json: JSON.strin
 
 /** Owns every WebSocket on this instance. */
 export class Hub {
+  readonly instanceId = randomUUID();
   private readonly rooms = new Map<string, Promise<Room>>();
   private readonly timers: NodeJS.Timeout[];
   private connections = 0;
@@ -231,10 +256,11 @@ export class Hub {
     private readonly log: Logger,
     options: HubOptions = {},
   ) {
-    const { pingMs = 25_000, sweepMs = 250, quietMs = 2_750 } = options;
+    const { pingMs = 25_000, sweepMs = 250, quietMs = 2_750, crowdMs = 1_000 } = options;
     this.timers = [
       setInterval(() => void this.forEachRoom(pingClients), pingMs),
       setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs)), sweepMs),
+      setInterval(() => void this.forEachRoom((room) => this.shareCrowd(room)), crowdMs),
     ];
   }
 
@@ -260,8 +286,22 @@ export class Hub {
       return refuse(socket, "unavailable", "The match could not be loaded. Try again.");
     }
 
-    const client: Client = { socket, mode: "replay", buffer: [], lastSentSeq: 0, isAlive: true };
+    const client: Client = {
+      socket,
+      mode: "replay",
+      buffer: [],
+      lastSentSeq: 0,
+      isAlive: true,
+      lastWaveAt: 0,
+    };
     socket.on("pong", () => (client.isAlive = true));
+    socket.on("message", (data) => {
+      const now = Date.now();
+      if (now - client.lastWaveAt < MIN_WAVE_GAP_MS) return;
+      client.lastWaveAt = now;
+      const placard = readWave(String(data));
+      if (placard) room.crowd.wave(placard);
+    });
     socket.on("close", () => room.clients.delete(client));
     // Registering before reading anything is what makes the replay safe.
     room.clients.add(client);
@@ -272,6 +312,7 @@ export class Hub {
     try {
       const state = await room.state();
       socket.send(state.json);
+      if (room.crowd.latest) socket.send(JSON.stringify(room.crowd.latest));
       // No `since` means live only. A `since` from the future is treated the same way.
       let start = since === null ? Infinity : Number(since);
       if (start === 0) start = await startForNewViewer(this.db, matchId);
@@ -281,6 +322,22 @@ export class Hub {
       this.log.warn({ err: error, matchId }, "Dropped a socket during replay");
       socket.terminate();
     }
+  }
+
+  /** Live numbers about one match on this instance, for anyone who wants to check them. */
+  async report(matchId: string) {
+    const room = await this.rooms.get(matchId)?.catch(() => null);
+    return {
+      sockets: room?.clients.size ?? 0,
+      watching: room?.crowd.latest?.watching ?? 0,
+      delivery: (room?.deliveryTimes ?? new DeliveryTimes()).report(),
+    };
+  }
+
+  private shareCrowd(room: Room): void {
+    const part = room.crowd.takePart(room.clients.size);
+    // The crowd is a detail. If Redis is down, fans here still see their own crowd.
+    if (part) this.bus.publish(part.matchId, part).catch(() => {});
   }
 
   close(): void {
@@ -306,8 +363,8 @@ export class Hub {
 
   private async createRoom(matchId: string): Promise<Room> {
     await getMatch(this.db, matchId); // Throws a 404 before anything is allocated.
-    const room = new Room(matchId, this.db, this.log);
-    const early: BroadcastMessage[] = [];
+    const room = new Room(matchId, this.db, this.log, this.instanceId);
+    const early: BusMessage[] = [];
     let isLoaded = false;
     await this.bus.subscribe(matchId, (message) => (isLoaded ? room.receive(message) : early.push(message)));
     await room.load();

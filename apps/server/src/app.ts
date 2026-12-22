@@ -3,6 +3,7 @@ import type { Redis } from "ioredis";
 import { MATCH_SCRIPTS, type BroadcastMessage } from "@krikbuzz/shared";
 import { createLlm } from "./ai";
 import { AiCache } from "./ai/cache";
+import { GuardLog } from "./ai/guardLog";
 import type { Llm } from "./ai/llm";
 import { Moderator } from "./ai/moderation";
 import { openDatabase, type Database } from "./db/client";
@@ -17,11 +18,13 @@ import { attachWebSocket } from "./realtime/websocket";
 import { askRoutes } from "./routes/ask";
 import { authRoutes, createGuards } from "./routes/auth";
 import { chatRoutes } from "./routes/chat";
+import { checkRoutes } from "./routes/check";
 import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
 import { predictionRoutes } from "./routes/predictions";
 import { pushRoutes } from "./routes/push";
 import { simulateRoutes } from "./routes/simulate";
+import { statusRoutes } from "./routes/status";
 import { webRoutes } from "./routes/web";
 import { AuthService } from "./services/auth";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
@@ -32,7 +35,8 @@ import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
 
-const WARM_INTERVAL_MS = 3 * 60 * 60_000;
+/** When everything is stored, a run is only a few reads from the database. */
+const WARM_INTERVAL_MS = 30 * 60_000;
 /** At most 6 calls a minute, retries included. */
 export const WARM_PAUSE_MS = 20_000;
 
@@ -105,10 +109,12 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   const llm = options.llm ?? createLlm(env, db, limiter, log);
   const cache = new AiCache(db);
+  const guard = new GuardLog(db, log);
   const commentary = new CommentaryService({
     db,
     llm,
     cache,
+    guard,
     log,
     publish,
     liveGapMs: options.commentaryGapMs,
@@ -133,7 +139,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     background(commentary.onBall(ball), "Commentary failed");
     background(push.notifyWicket(ball), "Wicket alerts failed");
     if (innings.complete) {
-      const deps = { db, llm, cache, log, publish };
+      const deps = { db, llm, cache, guard, log, publish };
       background(summariseInnings(deps, ball.matchId, ball.round, innings, state), "Innings summary failed");
     }
     if (settled) {
@@ -167,6 +173,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   chatRoutes(http, { db, limiter, moderator, log, publish }, guards);
   askRoutes(http, { db, llm, limiter }, guards);
   pushRoutes(http, db, push, limiter);
+  checkRoutes(http, db, limiter);
+  statusRoutes(http, { db, hub, guard, env });
   await webRoutes(http);
 
   // Start only when everything is ready, so the first ball finds every listener in place.

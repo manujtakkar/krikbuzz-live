@@ -8,7 +8,7 @@ export function attachWebSocket(server: Server, hub: Hub): void {
     noServer: true,
     // Compression costs memory and CPU per socket and saves little on messages this small.
     perMessageDeflate: false,
-    // Clients never need to send anything.
+    // Clients only ever send a wave, which is tiny.
     maxPayload: 1_024,
   });
 

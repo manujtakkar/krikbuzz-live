@@ -14,8 +14,10 @@ import {
   type MatchState,
 } from "@krikbuzz/shared";
 import type { AiCache } from "../ai/cache";
+import { findUnknown } from "../ai/check";
+import { ENGLISH_WORDS } from "../ai/englishWords";
+import type { GuardLog } from "../ai/guardLog";
 import { parseJsonReply, type Llm } from "../ai/llm";
-import { findUngroundedClaim } from "../ai/validate";
 import type { Db } from "../db/client";
 import { inningsSummaries } from "../db/schema";
 import type { Logger } from "../logger";
@@ -79,23 +81,51 @@ const summarySchema = z.object({
 });
 type Summary = z.output<typeof summarySchema>;
 
+/** Safe words that make sense for an innings, besides those that are safe for one ball. */
+const INNINGS_WORDS = `
+innings match chase target overs over wickets wicket fours sixes extras boundaries balls rate top scorer highest
+most expensive best bowlers batters figures finished finishes ended closed posted reached led leading headed
+topped included includes featured yielded leaving returned economical per an team side after thanks were`;
+const FIRST_INNINGS_WORDS = "first set sets setting need needs needing";
+const RESULT_WORDS =
+  "second won win wins winning victory lost beat defeat sealed secured defended chased short";
+const listOf = (words: string) => words.trim().split(/\s+/);
+
 const SYSTEM_PROMPT = `You summarise one innings of a T20 cricket match for a scores app.
 You get the facts as JSON. Use only those facts.
 - Use no number, name, record or event that is not in the facts. Do not calculate new numbers.
 - Write numbers as digits.
 - "summary": 1 or 2 sentences. "highlights": exactly 3 short sentences, each about a different fact.
+A program refuses every text with a word it does not know. Besides names and numbers, it knows only:
+${listOf(`${INNINGS_WORDS} ${FIRST_INNINGS_WORDS} ${RESULT_WORDS}`).join(" ")} ${[...ENGLISH_WORDS.safe].join(" ")}
 Reply with only this JSON: {"summary": "...", "highlights": ["...", "...", "..."]}`;
 
-/** The same number and name check as commentary, applied to every sentence. */
-export function isGroundedSummary({ summary, highlights }: Summary, facts: InningsFacts): boolean {
-  const numbers = [...JSON.stringify(facts).matchAll(/\d+(?:\.\d+)?/g)].map(([value]) => Number(value));
+/** The same rule as for commentary: known words, and the names and numbers from the facts. */
+export function findSummaryProblem({ summary, highlights }: Summary, facts: InningsFacts): string | null {
   const names = [facts.battingTeam, facts.bowlingTeam, facts.topBatter.name, facts.topBowler.name];
-  // "2 fours and 6 sixes" names the kind of boundary, not a count, so those two words are fine here.
-  const allowed = { names, numbers: [...numbers, 4, 6] };
-  return [summary, ...highlights].every((text) => {
-    const digitsOk = [...text.matchAll(/\d+(?:\.\d+)?/g)].every(([value]) => numbers.includes(Number(value)));
-    return digitsOk && findUngroundedClaim(text, allowed) === null;
-  });
+  const known = new Set([
+    ...ENGLISH_WORDS.safe,
+    ...listOf(INNINGS_WORDS),
+    ...listOf(facts.result === null ? FIRST_INNINGS_WORDS : RESULT_WORDS),
+    ...(facts.wickets === 10 ? ["all", "out", "bowled"] : []),
+    ...names.flatMap((name) => name.toLowerCase().split(" ")),
+  ]);
+  const numbers = new Set([...JSON.stringify(facts).matchAll(/\d+(?:\.\d+)?/g)].map(Number));
+  for (const text of [summary, ...highlights]) {
+    // "160/7" and "the 5th over" are numbers from the facts too. "To win" is an aim, not a result.
+    const spelled = ENGLISH_WORDS.normalise(text)
+      .replace(/\bto win\b/g, "")
+      .replace(/(\d)\/(?=\d)/g, "$1 ")
+      .replace(/(\d)(?:st|nd|rd|th)\b/g, "$1");
+    const allowed = {
+      isKnown: (word: string) => known.has(word),
+      numbers,
+      numberWords: ENGLISH_WORDS.numbers,
+    };
+    const problem = findUnknown(spelled, allowed);
+    if (problem) return problem;
+  }
+  return null;
 }
 
 export function templateSummary(facts: InningsFacts): Summary {
@@ -114,6 +144,7 @@ export function templateSummary(facts: InningsFacts): Summary {
 interface WriterDeps {
   llm: Llm;
   cache: AiCache;
+  guard: GuardLog;
   log: Logger;
 }
 
@@ -161,30 +192,40 @@ export async function summariseInnings(
   if (later) await save(later, "ai");
 }
 
+const summaryKey = (facts: InningsFacts) =>
+  `summary:${createHash("sha256").update(JSON.stringify(facts)).digest("hex").slice(0, 32)}`;
+
+/** A summary written earlier, if it still passes the check. */
+export async function storedSummary(cache: AiCache, facts: InningsFacts): Promise<Summary | null> {
+  const stored = summarySchema.safeParse(await cache.get(summaryKey(facts)));
+  return stored.success && findSummaryProblem(stored.data, facts) === null ? stored.data : null;
+}
+
 /** Cache, then the model with one retry. Returns null when only a template is left. */
 export async function writeSummary(
-  { llm, cache, log }: WriterDeps,
+  { llm, cache, guard, log }: WriterDeps,
   facts: InningsFacts,
 ): Promise<Summary | null> {
-  const json = JSON.stringify(facts);
-  const key = `summary:${createHash("sha256").update(json).digest("hex").slice(0, 32)}`;
-  const cached = summarySchema.safeParse(await cache.get(key));
-  if (cached.success) return cached.data;
+  const stored = await storedSummary(cache, facts);
+  if (stored) return stored;
   for (let attempt = 1; attempt <= 2 && llm.isAvailable("summary"); attempt++) {
     try {
       const answer = await llm.complete({
         purpose: "summary",
         system: SYSTEM_PROMPT,
-        user: json,
+        user: JSON.stringify(facts),
         maxTokens: 400,
         timeoutMs: 10_000,
       });
-      const parsed = summarySchema.safeParse(parseJsonReply(answer));
-      if (parsed.success && isGroundedSummary(parsed.data, facts)) {
-        await cache.set(key, parsed.data);
-        return parsed.data;
+      const summary = summarySchema.parse(parseJsonReply(answer));
+      const problem = findSummaryProblem(summary, facts);
+      if (!problem) {
+        await cache.set(summaryKey(facts), summary);
+        return summary;
       }
-      log.warn({ attempt }, "Rejected an AI innings summary that did not match the facts");
+      const text = [summary.summary, ...summary.highlights].join(" ");
+      const about = `${facts.battingTeam} innings, ${facts.runs}/${facts.wickets}`;
+      guard.add({ purpose: "summary", text, problem, about });
     } catch (error) {
       log.warn({ err: error, attempt }, "AI innings summary failed");
     }

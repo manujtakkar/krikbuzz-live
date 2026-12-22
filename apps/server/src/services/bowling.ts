@@ -91,6 +91,8 @@ export async function bowlNextBall(
         wicketKind: delivery.wicket?.kind,
         playerOutId: delivery.wicket?.playerOutId,
         fielderId: delivery.wicket?.fielderId,
+        stroke: delivery.shot?.stroke,
+        zone: delivery.shot?.zone,
         scoreRuns: innings.runs,
         scoreWickets: innings.wickets,
         scoreLegalBalls: innings.legalBalls,

@@ -14,6 +14,28 @@ export interface Wicket {
   fielderId?: string;
 }
 
+/** The eight directions around a right-handed batter, clockwise from behind the wicket. */
+export const ZONES = [
+  "fine leg",
+  "square leg",
+  "midwicket",
+  "long on",
+  "long off",
+  "cover",
+  "point",
+  "third man",
+] as const;
+export type Zone = (typeof ZONES)[number];
+export type Stroke =
+  "drive" | "cut" | "pull" | "flick" | "sweep" | "glance" | "loft" | "edge" | "block" | "miss";
+
+/** What the batter did with the ball. The engine ignores it, because it does not change the score. */
+export interface Shot {
+  stroke: Stroke;
+  /** Where the ball went. Null after a block, a miss or an edge behind. */
+  zone: Zone | null;
+}
+
 /** What happened on one ball. This is the only input to the engine. */
 export interface Delivery {
   innings: InningsNumber;
@@ -37,6 +59,8 @@ export interface Delivery {
   /** True when this delivery is itself a free hit. */
   freeHit: boolean;
   wicket: Wicket | null;
+  /** Null for a wide, and for balls stored before shots were recorded. */
+  shot: Shot | null;
 }
 
 export interface BatterCard {

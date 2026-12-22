@@ -45,6 +45,8 @@ function script(count: number): { balls: BallMessage[]; states: StateMessage[] }
       score: { runs: 0, wickets: 0, legalBalls: 0, overs: "" },
       commentary: null,
       commentarySource: null,
+      commentaryHi: null,
+      commentaryHiSource: null,
     });
     states.push({ type: "state", matchId: "demo", title: "", round, lastSeq: seq, state });
   }
@@ -87,8 +89,11 @@ describe("feed", () => {
       ballSeq: 2,
       text: "Lovely",
       source: "ai",
+      textHi: "शानदार",
+      sourceHi: "template",
     });
     expect(feed.balls.map((ball) => ball.commentary)).toEqual([null, "Lovely", null]);
+    expect(feed.balls[1]).toMatchObject({ commentaryHi: "शानदार", commentaryHiSource: "template" });
     const chat = (id: number): ChatMessage => ({
       type: "chat",
       id,

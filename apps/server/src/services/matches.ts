@@ -164,7 +164,10 @@ export function toBallMessage(row: BallRow): BallMessage {
       legalBalls: row.scoreLegalBalls,
       overs: formatOvers(row.scoreLegalBalls),
     },
+    shot: row.stroke && { stroke: row.stroke, zone: row.zone },
     commentary: row.commentary,
     commentarySource: row.commentarySource,
+    commentaryHi: row.commentaryHi,
+    commentaryHiSource: row.commentaryHiSource,
   };
 }

@@ -17,6 +17,7 @@ export function delivery(state: MatchState, changes: Partial<Delivery> = {}): De
     extraRuns: 0,
     freeHit: innings.freeHitNext,
     wicket: null,
+    shot: null,
     ...changes,
   };
 }

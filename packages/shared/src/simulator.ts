@@ -1,4 +1,6 @@
 import { currentInnings, nextBallPosition } from "./engine";
+import { createRng, pick, pickWeighted, type Rng } from "./random";
+import { chooseShot } from "./shots";
 import { getTeam } from "./teams";
 import {
   BALLS_PER_OVER,
@@ -11,19 +13,24 @@ import {
   type WicketKind,
 } from "./types";
 
+export interface MatchScript {
+  seed: number;
+  battingFirstTeamId: string;
+}
+
 /**
  * Four fixed matches, played in a loop. The same seed always gives the same balls.
  * These seeds were picked because every one of them goes down to the last few balls.
  */
-export const MATCH_SCRIPTS = [
+export const MATCH_SCRIPTS: readonly MatchScript[] = [
   { seed: 5, battingFirstTeamId: "lcl" }, // Herons chase 162 with 2 wickets left
   { seed: 50, battingFirstTeamId: "hbh" }, // Lynx chase 161 with 1 wicket left
   { seed: 21, battingFirstTeamId: "lcl" }, // Lynx defend 164 by 2 runs
   { seed: 24, battingFirstTeamId: "hbh" }, // Both sides all out, Herons win by 7
-] as const;
+];
 
 /** Round 1 plays script 1, round 5 plays it again. */
-export function scriptForRound(round: number): (typeof MATCH_SCRIPTS)[number] {
+export function scriptForRound(round: number): MatchScript {
   return MATCH_SCRIPTS[(round - 1) % MATCH_SCRIPTS.length]!;
 }
 
@@ -48,27 +55,14 @@ export const FORCED_OUTCOMES = [
 ] as const;
 export type ForcedOutcome = (typeof FORCED_OUTCOMES)[number];
 
-type Rng = () => number;
-
-/** Mulberry32: a tiny, fast generator that is good enough for a game. */
-function createRng(seed: number): Rng {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /**
  * Computes the next ball from the state and seed alone, so a script needs no stored ball list and
  * carries on correctly after an admin forces an outcome.
  */
 export function nextDelivery(state: MatchState, seed: number, forced?: ForcedOutcome): Delivery {
   const innings = currentInnings(state);
-  const rng = createRng(Math.imul(seed, 1_000_003) + innings.number * 100_003 + innings.deliveries * 7_919);
+  const ballSeed = Math.imul(seed, 1_000_003) + innings.number * 100_003 + innings.deliveries * 7_919;
+  const rng = createRng(ballSeed);
   const position = nextBallPosition(innings);
   const base: Delivery = {
     innings: innings.number,
@@ -82,9 +76,19 @@ export function nextDelivery(state: MatchState, seed: number, forced?: ForcedOut
     extraRuns: 0,
     freeHit: innings.freeHitNext,
     wicket: null,
+    shot: null,
   };
-  return playOutcome(base, forced ?? chooseOutcome(innings, position.over, rng), innings, rng);
+  const ball = playOutcome(base, forced ?? chooseOutcome(innings, position.over, rng), innings, rng);
+  return {
+    ...ball,
+    shot: chooseShot(ball, keeperOf(innings.bowlingTeamId), createRng(ballSeed ^ SHOT_SALT)),
+  };
 }
+
+/** Gives shots their own random numbers. */
+const SHOT_SALT = 0x5bd1e995;
+
+const keeperOf = (teamId: string) => getTeam(teamId).players.find((player) => player.role === "keeper")!.id;
 
 /**
  * Six bowlers have 24 overs between them for a 20-over innings, so at least two always have an over
@@ -153,12 +157,7 @@ function chooseOutcome(innings: InningsState, over: number, rng: Rng): ForcedOut
     if (outcome === "wicket") return [outcome, weight * 2];
     return [outcome, outcome === "4" || outcome === "6" ? weight * 0.5 : weight];
   });
-  let roll = rng() * weights.reduce((sum, [, weight]) => sum + weight, 0);
-  for (const [outcome, weight] of weights) {
-    roll -= weight;
-    if (roll < 0) return outcome;
-  }
-  return "0";
+  return pickWeighted(weights, rng);
 }
 
 function playOutcome(ball: Delivery, outcome: ForcedOutcome, innings: InningsState, rng: Rng): Delivery {
@@ -198,15 +197,15 @@ function dismiss(ball: Delivery, outcome: "wicket" | WicketKind, innings: Inning
   if (ball.freeHit) kind = "runout";
 
   const fielders = getTeam(innings.bowlingTeamId).players;
-  const keeper = fielders.find((player) => player.role === "keeper")!;
+  const keeperId = keeperOf(innings.bowlingTeamId);
   if (kind === "runout") {
     const batRuns = rng() < 0.5 ? 0 : 1;
     const playerOutId = rng() < 0.5 ? ball.strikerId : ball.nonStrikerId;
     return { ...ball, batRuns, wicket: { kind, playerOutId, fielderId: pick(fielders, rng).id } };
   }
   const wicket: Wicket = { kind, playerOutId: ball.strikerId };
-  if (kind === "caught") wicket.fielderId = rng() < 0.25 ? keeper.id : pick(fielders, rng).id;
-  if (kind === "stumped") wicket.fielderId = keeper.id;
+  if (kind === "caught") wicket.fielderId = rng() < 0.25 ? keeperId : pick(fielders, rng).id;
+  if (kind === "stumped") wicket.fielderId = keeperId;
   return { ...ball, wicket };
 }
 
@@ -216,8 +215,4 @@ function chooseWicketKind(rng: Rng): WicketKind {
   if (roll < 0.78) return "bowled";
   if (roll < 0.88) return "lbw";
   return roll < 0.93 ? "stumped" : "runout";
-}
-
-function pick<T>(items: readonly T[], rng: Rng): T {
-  return items[Math.floor(rng() * items.length)]!;
 }

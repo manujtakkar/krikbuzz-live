@@ -1,6 +1,6 @@
 import net from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { BroadcastMessage } from "@krikbuzz/shared";
+import type { BusMessage } from "../src/infra/bus";
 import { range, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
@@ -12,7 +12,7 @@ afterAll(() => app.close());
 
 /** Runs `action` while the bus hands messages to `filter`, which decides what gets through. */
 async function withBus(
-  filter: (message: BroadcastMessage, send: (message: BroadcastMessage) => Promise<void>) => Promise<void>,
+  filter: (message: BusMessage, send: (message: BusMessage) => Promise<void>) => Promise<void>,
   action: () => Promise<void>,
 ): Promise<void> {
   const original = app.bus.publish.bind(app.bus);
@@ -163,8 +163,8 @@ describe("an unreliable bus", () => {
   it("repairs reordered and duplicated balls", async () => {
     const matchId = await app.newMatch();
     const socket = await TestSocket.open(app, matchId);
-    const held: BroadcastMessage[] = [];
-    const balls: BroadcastMessage[] = [];
+    const held: BusMessage[] = [];
+    const balls: BusMessage[] = [];
     await withBus(
       async (message) => void held.push(message),
       async () => {
@@ -280,6 +280,8 @@ describe("unhealthy sockets", () => {
         ballSeq: 0,
         text,
         source: "template",
+        textHi: "",
+        sourceHi: "template",
       });
       // Pace the messages to the healthy reader; only the paused one falls behind.
       await waitFor(() => healthy.ofType("commentary").length === index + 1);

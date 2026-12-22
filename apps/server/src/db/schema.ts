@@ -13,7 +13,15 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { Bucket, CommentarySource, ExtraType, MatchState, WicketKind } from "@krikbuzz/shared";
+import type {
+  Bucket,
+  CommentarySource,
+  ExtraType,
+  MatchState,
+  Stroke,
+  WicketKind,
+  Zone,
+} from "@krikbuzz/shared";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -66,8 +74,13 @@ export const balls = pgTable(
     scoreLegalBalls: integer("score_legal_balls").notNull(),
     /** Epoch milliseconds, written just before commit. Clients use it to measure latency. */
     ts: bigint("ts", { mode: "number" }).notNull(),
+    /** What the batter did. Null for a wide, and for balls bowled before this was recorded. */
+    stroke: text("stroke").$type<Stroke>(),
+    zone: text("zone").$type<Zone>(),
     commentary: text("commentary"),
     commentarySource: text("commentary_source").$type<CommentarySource>(),
+    commentaryHi: text("commentary_hi"),
+    commentaryHiSource: text("commentary_hi_source").$type<CommentarySource>(),
   },
   (t) => [
     primaryKey({ columns: [t.matchId, t.seq] }),
@@ -137,6 +150,16 @@ export const inningsSummaries = pgTable(
 export const aiCache = pgTable("ai_cache", {
   key: text("key").primaryKey(),
   value: jsonb("value").$type<unknown>().notNull(),
+  createdAt: createdAt(),
+});
+
+/** AI text that failed the check against its facts. It was never shown to fans. */
+export const aiRejections = pgTable("ai_rejections", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  purpose: text("purpose").$type<"commentary" | "summary">().notNull(),
+  text: text("text").notNull(),
+  problem: text("problem").notNull(),
+  about: text("about").notNull(),
   createdAt: createdAt(),
 });
 

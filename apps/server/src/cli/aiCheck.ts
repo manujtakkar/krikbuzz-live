@@ -1,6 +1,9 @@
 /** A small live check of each configured AI provider. Not part of the tests, which never use real AI. */
 import { createProviders, createQuota } from "../ai";
-import { ballFacts, findCommentaryProblem, writeCommentary } from "../ai/commentary";
+import { ballFacts } from "../ai/ballFacts";
+import { writeCommentary } from "../ai/commentary";
+import { ENGLISH } from "../ai/english";
+import { HINDI } from "../ai/hindi";
 import type { Llm } from "../ai/llm";
 import { MemoryRateLimiter } from "../infra/rateLimiter";
 import { Moderator } from "../ai/moderation";
@@ -28,13 +31,15 @@ for (const provider of providers) {
     const facts = (["4", "caught", "0"] as const).map((outcome) =>
       ballFacts(nextDelivery(createMatchState("lcl"), 7, outcome)),
     );
-    const startedAt = Date.now();
-    const lines = await writeCommentary(llm, facts, 20_000);
-    console.log(`Commentary in ${Date.now() - startedAt} ms:`);
-    lines.forEach((line, index) => {
-      if (!line || findCommentaryProblem(line, facts[index]!)) failures += 1;
-      console.log(`  ${line ?? "(rejected by validation)"}`);
-    });
+    for (const voice of [ENGLISH, HINDI]) {
+      const startedAt = Date.now();
+      const lines = await writeCommentary(llm, voice, facts, 20_000, (line, problem) =>
+        console.log(`  refused: ${line} (${problem})`),
+      );
+      console.log(`Commentary (${voice.language}) in ${Date.now() - startedAt} ms:`);
+      for (const line of lines) console.log(`  ${line ?? "(no acceptable line)"}`);
+      failures += lines.filter((line) => line === null).length;
+    }
     const moderator = new Moderator(llm, consoleLog, 10_000);
     const { verdict: clean } = await moderator.check("What a shot, Zaveri is on fire tonight");
     const { verdict: rude } = await moderator.check("everyone who supports the Herons is subhuman filth");

@@ -6,6 +6,8 @@ import {
   MATCH_SCRIPTS,
   nextDelivery,
   scriptForRound,
+  TEAMS,
+  ZONES,
   type Delivery,
   type ForcedOutcome,
   type MatchState,
@@ -78,7 +80,71 @@ describe("200 seeded matches", () => {
   });
 });
 
+describe("shots", () => {
+  const seeds = Array.from({ length: 60 }, (_, index) => index + 1);
+  const balls = seeds.flatMap((seed) => simulate(seed, "lcl").balls);
+
+  it("fit what happened on the ball", () => {
+    const keepers = TEAMS.map((team) => team.players.find((player) => player.role === "keeper")!.id);
+    for (const { shot, extraType, batRuns, boundary, wicket } of balls) {
+      if (extraType === "wide") expect(shot).toBeNull();
+      if (batRuns > 0) expect(shot!.zone).not.toBeNull();
+      if (boundary === 6) expect(["loft", "pull", "flick", "sweep"]).toContain(shot!.stroke);
+      if (wicket?.kind === "bowled") expect(shot).toEqual({ stroke: "miss", zone: null });
+      if (wicket?.kind === "caught") {
+        const isBehind = keepers.includes(wicket.fielderId!);
+        expect(shot!.stroke === "edge").toBe(isBehind);
+        expect(shot!.zone === null).toBe(isBehind);
+      }
+    }
+  });
+
+  it("use every direction and stroke", () => {
+    expect(new Set(balls.map((ball) => ball.shot?.zone).filter(Boolean))).toEqual(new Set(ZONES));
+    expect(new Set(balls.map((ball) => ball.shot?.stroke).filter(Boolean)).size).toBe(10);
+  });
+});
+
 describe("scripts", () => {
+  it("still end the way they always have, because stored commentary depends on them", () => {
+    const results = MATCH_SCRIPTS.map(({ seed, battingFirstTeamId }) => {
+      const { balls, state } = simulate(seed, battingFirstTeamId);
+      return [
+        balls.length,
+        ...state.innings.map((each) => `${each.runs}/${each.wickets}`),
+        state.result!.text,
+      ];
+    });
+    expect(results).toMatchInlineSnapshot(`
+      [
+        [
+          236,
+          "161/5",
+          "164/8",
+          "Harbour Herons won by 2 wickets",
+        ],
+        [
+          234,
+          "160/7",
+          "161/9",
+          "Lantern City Lynx won by 1 wicket",
+        ],
+        [
+          249,
+          "164/4",
+          "162/9",
+          "Lantern City Lynx won by 2 runs",
+        ],
+        [
+          245,
+          "167/10",
+          "160/10",
+          "Harbour Herons won by 7 runs",
+        ],
+      ]
+    `);
+  });
+
   it("are deterministic", () => {
     for (const { seed, battingFirstTeamId } of MATCH_SCRIPTS) {
       expect(simulate(seed, battingFirstTeamId)).toEqual(simulate(seed, battingFirstTeamId));

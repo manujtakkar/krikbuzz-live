@@ -17,12 +17,14 @@ export class AiCache {
 
   async set(key: string, value: unknown): Promise<void> {
     this.memory.set(key, value);
-    await this.db.insert(aiCache).values({ key, value }).onConflictDoNothing();
+    await this.db
+      .insert(aiCache)
+      .values({ key, value })
+      .onConflictDoUpdate({ target: aiCache.key, set: { value } });
   }
 
-  async findMissing(keys: string[]): Promise<Set<string>> {
-    const rows = await this.db.select({ key: aiCache.key }).from(aiCache).where(inArray(aiCache.key, keys));
-    const known = new Set(rows.map((row) => row.key));
-    return new Set(keys.filter((key) => !known.has(key)));
+  async getMany(keys: string[]): Promise<Map<string, unknown>> {
+    const rows = await this.db.select().from(aiCache).where(inArray(aiCache.key, keys));
+    return new Map(rows.map((row) => [row.key, row.value]));
   }
 }

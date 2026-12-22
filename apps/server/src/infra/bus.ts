@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { BroadcastMessage } from "@krikbuzz/shared";
 import type { Redis } from "ioredis";
 import type { Logger } from "../logger";
+import type { CrowdPart } from "../realtime/crowd";
 
-export type BusHandler = (message: BroadcastMessage) => void;
+export type BusMessage = BroadcastMessage | CrowdPart;
+export type BusHandler = (message: BusMessage) => void;
 
 /** Carries messages from the instance that made them to every instance with sockets open. */
 export interface EventBus {
-  publish(matchId: string, message: BroadcastMessage): Promise<void>;
+  publish(matchId: string, message: BusMessage): Promise<void>;
   subscribe(matchId: string, handler: BusHandler): Promise<void>;
   close(): Promise<void>;
 }
@@ -16,7 +18,7 @@ export interface EventBus {
 export class MemoryBus implements EventBus {
   private readonly handlers = new Map<string, BusHandler[]>();
 
-  async publish(matchId: string, message: BroadcastMessage): Promise<void> {
+  async publish(matchId: string, message: BusMessage): Promise<void> {
     for (const handler of this.handlers.get(matchId) ?? []) handler(message);
   }
 
@@ -47,7 +49,7 @@ export class RedisBus implements EventBus {
   ) {
     subscriber.on("message", (channel: string, raw: string) => {
       try {
-        const { origin, message } = JSON.parse(raw) as { origin: string; message: BroadcastMessage };
+        const { origin, message } = JSON.parse(raw) as { origin: string; message: BusMessage };
         if (origin !== this.instanceId) this.deliver(channel, message);
       } catch (error) {
         this.log.error({ err: error, channel }, "Ignored an unreadable bus message");
@@ -55,13 +57,13 @@ export class RedisBus implements EventBus {
     });
   }
 
-  async publish(matchId: string, message: BroadcastMessage): Promise<void> {
+  async publish(matchId: string, message: BusMessage): Promise<void> {
     const channel = channelFor(matchId);
     this.deliver(channel, message);
     await this.publisher.publish(channel, JSON.stringify({ origin: this.instanceId, message }));
   }
 
-  private deliver(channel: string, message: BroadcastMessage): void {
+  private deliver(channel: string, message: BusMessage): void {
     for (const handler of this.handlers.get(channel) ?? []) handler(message);
   }
 

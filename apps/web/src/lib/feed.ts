@@ -1,8 +1,10 @@
 import {
   applyBall,
   createMatchState,
+  withCommentary,
   type BallMessage,
   type ChatMessage,
+  type CrowdMessage,
   type InningsSummaryMessage,
   type LeaderboardEntry,
   type PredictionResultMessage,
@@ -24,6 +26,7 @@ export interface Feed {
   /** Newest first. */
   summaries: InningsSummaryMessage[];
   lastResult: PredictionResultMessage | null;
+  crowd: CrowdMessage | null;
 }
 
 export const emptyFeed: Feed = {
@@ -33,6 +36,7 @@ export const emptyFeed: Feed = {
   leaderboard: null,
   summaries: [],
   lastResult: null,
+  crowd: null,
 };
 
 /** The last ball this client has. Sent as `since` when reconnecting. */
@@ -51,9 +55,7 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
       return {
         ...feed,
         balls: feed.balls.map((ball) =>
-          ball.seq === message.ballSeq
-            ? { ...ball, commentary: message.text, commentarySource: message.source }
-            : ball,
+          ball.seq === message.ballSeq ? withCommentary(ball, message) : ball,
         ),
       };
     case "chat":
@@ -66,6 +68,8 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
       return { ...feed, lastResult: message };
     case "innings_summary":
       return { ...feed, summaries: mergeSummaries(feed.summaries, [message]) };
+    case "crowd":
+      return { ...feed, crowd: message };
     case "error":
       return feed;
   }

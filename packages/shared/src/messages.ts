@@ -26,6 +26,9 @@ export interface BallMessage extends Delivery {
   score: { runs: number; wickets: number; legalBalls: number; overs: string };
   commentary: string | null;
   commentarySource: CommentarySource | null;
+  /** The same ball in Hindi. */
+  commentaryHi: string | null;
+  commentaryHiSource: CommentarySource | null;
 }
 
 export interface StateMessage {
@@ -44,6 +47,20 @@ export interface CommentaryMessage {
   ballSeq: number;
   text: string;
   source: CommentarySource;
+  /** The same ball in Hindi. */
+  textHi: string;
+  sourceHi: CommentarySource;
+}
+
+/** The ball with the lines from a commentary message filled in. */
+export function withCommentary(ball: BallMessage, message: CommentaryMessage): BallMessage {
+  return {
+    ...ball,
+    commentary: message.text,
+    commentarySource: message.source,
+    commentaryHi: message.textHi,
+    commentaryHiSource: message.sourceHi,
+  };
 }
 
 export interface ChatMessage {
@@ -98,6 +115,25 @@ export interface InningsSummaryMessage {
   source: CommentarySource;
 }
 
+/** What fans can wave from the stands, like the cards that a cricket crowd holds up. */
+export const PLACARDS = ["4", "6", "OUT", "👏", "🥁"] as const;
+export type Placard = (typeof PLACARDS)[number];
+export type Waves = Partial<Record<Placard, number>>;
+
+/** The only message a client may send over the WebSocket. */
+export interface WaveMessage {
+  type: "wave";
+  placard: Placard;
+}
+
+/** The size of the crowd, and the placards waved since the last such message. */
+export interface CrowdMessage {
+  type: "crowd";
+  matchId: string;
+  watching: number;
+  waves: Waves;
+}
+
 /** Sent just before the server closes a socket that it cannot serve. */
 export interface ErrorMessage {
   type: "error";
@@ -112,7 +148,8 @@ export type BroadcastMessage =
   | ChatRemovedMessage
   | LeaderboardMessage
   | PredictionResultMessage
-  | InningsSummaryMessage;
+  | InningsSummaryMessage
+  | CrowdMessage;
 export type ServerMessage = BroadcastMessage | StateMessage | ErrorMessage;
 
 export interface Prediction {
