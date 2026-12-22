@@ -143,7 +143,7 @@ async function writeSummary({ llm, cache, log }: SummaryDeps, facts: InningsFact
   const key = `summary:${createHash("sha256").update(json).digest("hex").slice(0, 32)}`;
   const cached = summarySchema.safeParse(await cache.get(key));
   if (cached.success) return cached.data;
-  for (let attempt = 1; attempt <= 2 && llm.isAvailable(); attempt++) {
+  for (let attempt = 1; attempt <= 2 && llm.isAvailable("summary"); attempt++) {
     try {
       const answer = await llm.complete({
         purpose: "summary",

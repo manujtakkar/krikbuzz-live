@@ -140,10 +140,12 @@ export const aiCache = pgTable("ai_cache", {
   createdAt: createdAt(),
 });
 
-/** Requests per UTC day, so the budget is shared by all instances and survives restarts. */
+/** AI requests per quota day, so the limit is shared by all instances and survives restarts. */
 export const aiUsage = pgTable("ai_usage", {
   day: date("day").primaryKey(),
   requests: integer("requests").notNull(),
+  /** The part of `requests` used by commentary and summaries. */
+  background: integer("background").notNull().default(0),
 });
 
 export const pushSubscriptions = pgTable("push_subscriptions", {

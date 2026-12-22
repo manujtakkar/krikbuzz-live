@@ -33,7 +33,7 @@ export async function moderate(text: string, llm: Llm, log: Logger): Promise<Ver
   const abuse = findAbuse(text);
   if (abuse) return { allowed: false, reason: abuse, source: "local" };
   const local: Verdict = { allowed: true, reason: "passed the local filter", source: "local" };
-  if (!llm.isAvailable()) return local;
+  if (!llm.isAvailable("moderation")) return local;
   try {
     const answer = await llm.complete({
       purpose: "moderation",

@@ -54,7 +54,8 @@ export class CommentaryService {
     const cached = await this.deps.cache.get(factsKey(facts));
     if (typeof cached === "string") return this.save(ball, cached, "ai");
     // While warming, the next batch will cover this script, so a live call would be wasted.
-    const canAsk = this.deps.llm.isAvailable() && !this.isWarming && this.queue.length < MAX_QUEUE;
+    const canAsk =
+      this.deps.llm.isAvailable("commentary") && !this.isWarming && this.queue.length < MAX_QUEUE;
     if (!canAsk) return this.save(ball, templateLine(facts, ball.seq), "template");
     this.queue.push({ ball, facts });
     if (!this.isDraining) await this.drain();
@@ -69,7 +70,7 @@ export class CommentaryService {
     this.isDraining = true;
     try {
       while (this.queue.length > 0 && !this.isStopped) {
-        const wait = this.lastLiveCallAt + (this.deps.liveGapMs ?? 4_000) - Date.now();
+        const wait = this.lastLiveCallAt + (this.deps.liveGapMs ?? 15_000) - Date.now();
         if (wait > 0) await sleep(wait);
         const batch = this.queue.splice(0);
         this.lastLiveCallAt = Date.now();
@@ -130,7 +131,7 @@ export class CommentaryService {
     this.isWarming = true;
     try {
       for (let start = 0; start < todo.length && !this.isStopped; start += BATCH_SIZE) {
-        if (!llm.isAvailable()) break;
+        if (!llm.isAvailable("commentary")) break;
         if (options.lease && !(await options.lease.hold())) break;
         const lines = await this.write(todo.slice(start, start + BATCH_SIZE), WARM_TIMEOUT_MS);
         cached += lines.filter(Boolean).length;

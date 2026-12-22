@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DailyBudget } from "../src/ai/budget";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ProviderChain } from "../src/ai/chain";
 import type { LlmRequest } from "../src/ai/llm";
 import { pickGeminiModel, pickGroqModel, ProviderError, type Provider } from "../src/ai/providers";
+import { AiQuota, quotaDay } from "../src/ai/quota";
 import { openDatabase, type Database } from "../src/db/client";
 import { aiUsage } from "../src/db/schema";
+import { MemoryRateLimiter } from "../src/infra/rateLimiter";
 import { range, sleep } from "./helpers";
 
 let database: Database;
@@ -29,9 +30,16 @@ function provider(name: string, answer: () => Promise<string>): Provider & { cal
 const fail = (status: number) => async () => {
   throw new ProviderError(status, null, "nope");
 };
+const quotaOf = (limits: { perMinute?: number; perDay?: number; reservedPerDay?: number }) =>
+  new AiQuota(database.db, new MemoryRateLimiter(), {
+    perMinute: 1_000,
+    perDay: 1_000,
+    reservedPerDay: 0,
+    ...limits,
+  });
 async function chain(...providers: Provider[]) {
   await database.db.delete(aiUsage);
-  return new ProviderChain(providers, new DailyBudget(database.db, 100), silent);
+  return new ProviderChain(providers, quotaOf({ perDay: 100 }), silent);
 }
 
 describe("provider chain", () => {
@@ -54,7 +62,7 @@ describe("provider chain", () => {
     const llm = await chain(first);
     await expect(llm.complete(ask)).rejects.toThrow();
     expect(first.calls).toBe(2);
-    expect(llm.isAvailable()).toBe(false);
+    expect(llm.isAvailable("ask")).toBe(false);
   });
 
   it("recovers when the retry works", async () => {
@@ -78,18 +86,60 @@ describe("provider chain", () => {
   });
 });
 
-describe("daily budget", () => {
-  it("never allows more than the limit, even in parallel or from two instances", async () => {
+describe("AI quota", () => {
+  beforeEach(async () => {
     await database.db.delete(aiUsage);
-    const budgets = [new DailyBudget(database.db, 7), new DailyBudget(database.db, 7)];
-    const taken = await Promise.all(range(1, 20).map((n) => budgets[n % 2]!.take()));
+  });
+  const takeMany = async (quota: AiQuota, purpose: LlmRequest["purpose"], count: number) =>
+    (await Promise.all(range(1, count).map(() => quota.take(purpose)))).filter(Boolean).length;
+
+  it("never allows more than the daily limit, even in parallel or from two instances", async () => {
+    // Separate memory limiters, so this proves that the database alone is enough.
+    const quotas = [quotaOf({ perDay: 7 }), quotaOf({ perDay: 7 })];
+    const taken = await Promise.all(range(1, 20).map((n) => quotas[n % 2]!.take("ask")));
     expect(taken.filter(Boolean)).toHaveLength(7);
-    await budgets[0]!.take();
-    expect(budgets[0]!.isSpent).toBe(true);
+    await quotas[0]!.take("ask");
+    expect(quotas[0]!.isOpen("ask")).toBe(false);
+  });
+
+  it("keeps the daily count when the limiter forgets, as after a restart", async () => {
+    expect(await takeMany(quotaOf({ perDay: 5 }), "ask", 5)).toBe(5);
+    expect(await takeMany(quotaOf({ perDay: 5 }), "ask", 5)).toBe(0);
+  });
+
+  it("keeps 250 of 450 daily requests for moderation and Ask", async () => {
+    const limits = { perDay: 450, reservedPerDay: 250 };
+    const quota = quotaOf(limits);
+    expect((await takeMany(quota, "commentary", 150)) + (await takeMany(quota, "summary", 150))).toBe(200);
+    expect(quota.isOpen("commentary")).toBe(false);
+    expect(quota.isOpen("moderation")).toBe(true);
+    // A new instance with an empty limiter still knows it, from the database.
+    expect(await quotaOf(limits).take("commentary")).toBe(false);
+    expect((await takeMany(quota, "moderation", 200)) + (await takeMany(quota, "ask", 200))).toBe(250);
+  });
+
+  it("allows 12 a minute, and gives background work at most half", async () => {
+    const quota = quotaOf({ perMinute: 12 });
+    expect(await takeMany(quota, "commentary", 20)).toBe(6);
+    expect(await takeMany(quota, "ask", 20)).toBe(6);
+    expect(quota.isOpen("ask")).toBe(false);
+  });
+
+  it("stops the request before it reaches the provider", async () => {
+    const model = provider("a", async () => "one");
+    const llm = new ProviderChain([model], quotaOf({ perDay: 1 }), silent);
+    expect(await llm.complete(ask)).toBe("one");
+    await expect(llm.complete(ask)).rejects.toThrow("limit");
+    expect(model.calls).toBe(1);
   });
 
   it("allows nothing when set to 0", async () => {
-    expect(await new DailyBudget(database.db, 0).take()).toBe(false);
+    expect(await quotaOf({ perDay: 0 }).take("ask")).toBe(false);
+  });
+
+  it("starts a new day at midnight Pacific time, when Gemini does", () => {
+    expect(quotaDay(new Date("2026-12-23T07:59:00Z"))).toBe("2026-12-22");
+    expect(quotaDay(new Date("2026-12-23T08:01:00Z"))).toBe("2026-12-23");
   });
 });
 

@@ -82,7 +82,10 @@ Everything is optional in development. An empty value counts as not set.
 | `BALL_INTERVAL_MS`                                       | `2500`         | Time between balls, 200 to 3000                                                                            |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`                         | none           | AI providers. Gemini is tried first                                                                        |
 | `GEMINI_MODEL`, `GROQ_MODEL`                             | automatic      | Leave empty to pick from the provider's current model list                                                 |
-| `AI_DAILY_BUDGET`                                        | `400`          | Most AI requests per UTC day, across all instances                                                         |
+| `AI_PER_MINUTE`                                          | `12`           | Most AI requests per minute, shared by all features and instances                                          |
+| `AI_DAILY_BUDGET`                                        | `450`          | Most AI requests per day, shared in the same way                                                           |
+| `AI_RESERVED_PER_DAY`                                    | `250`          | The part of the daily budget that only moderation and Ask may use                                          |
+| `COMMENTARY_WARMING`                                     | `false`        | Writes commentary for the scripted matches in the background. Set to `true` on the live app only           |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | none           | Wicket alerts. Make the keys with `npm run vapid:generate`. The subject is a `mailto:` or `https:` address |
 
 ## Tests
@@ -103,7 +106,7 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/postgres \
 TEST_REDIS_URL=redis://localhost:6379 npm run test:server
 ```
 
-`npm run commentary:warm` writes AI commentary for all four scripted matches in advance: 945 different balls in about 48 calls. A running server also does this in the background.
+`npm run commentary:warm` writes AI commentary for all four scripted matches in advance: 945 different balls in about 48 calls. A server with `COMMENTARY_WARMING=true` also does this in the background.
 
 ## Deployment
 

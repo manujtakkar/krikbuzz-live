@@ -55,7 +55,11 @@ Choices made where the brief left room, and what each one costs.
 - **The model never answers questions.** It chooses one of 13 functions, and only when the keyword router is unsure. The sentence is built in code from the result.
 - **The local chat filter always runs first.** The model can block a message that the filter allowed, but cannot allow one that the filter blocked.
 - **Models are chosen from the provider's own list** at run time, because model names go out of date. `GEMINI_MODEL` and `GROQ_MODEL` override the choice.
-- **The daily budget is a counter in the database,** shared by all instances.
+- **One quota covers every AI request** (`AiQuota` in `ai/quota.ts`): 12 a minute and 450 a day. The Gemini free tier allows 15 and 500, so there is some room to spare. Redis enforces it for all instances. Postgres keeps a second daily count, which survives a restart or an emptied Redis.
+- **250 of the 450 daily requests are reserved for moderation and Ask,** because a fan is waiting for those. Commentary and summaries can use at most 200 a day and 6 a minute.
+- **The daily limit covers any 24 hours,** not only a calendar day. The count in Postgres starts again at midnight Pacific time, when Gemini resets.
+- **Local and live share one Gemini quota but not one counter,** since they use different databases. So local development gets `AI_DAILY_BUDGET=20` and no warming, and the total stays under 500.
+- **The model is Gemini 3.5 Flash-Lite,** or 3.1 Flash-Lite if that is not available. The larger Flash models allow only 20 free requests a day.
 
 ## Web app
 
@@ -68,3 +72,4 @@ Choices made where the brief left room, and what each one costs.
 
 - **`.railway/railway.ts`, not `railway.json`.** Railway has deprecated `railway.json`, and new services cannot use it.
 - **`railway` is not a dependency.** The config is optional, and the app itself does not need the package. The file was type-checked against version 3.26.0 but has not been applied to a real project.
+- **Railway Trial only.** One project, `krikbuzz-live`, with a web service, Postgres and Redis, one replica each, in Singapore, with about 0.5 GB of memory per service. The web service never sleeps. The plan is never upgraded, and no payment method is added, without the owner doing it.

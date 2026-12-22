@@ -1,7 +1,7 @@
 import type { Logger } from "../logger";
-import type { DailyBudget } from "./budget";
 import { LlmUnavailableError, type Llm, type LlmRequest } from "./llm";
 import { ProviderError, type Provider } from "./providers";
+import type { AiQuota } from "./quota";
 
 const REST_MS = 60_000;
 /** A bad key or model name will not fix itself in a minute. */
@@ -22,14 +22,14 @@ export class ProviderChain implements Llm {
 
   constructor(
     providers: Provider[],
-    private readonly budget: DailyBudget,
+    private readonly quota: AiQuota,
     private readonly log: Logger,
   ) {
     this.slots = providers.map((provider) => ({ provider, failures: 0, restingUntil: 0 }));
   }
 
-  isAvailable(): boolean {
-    return !this.budget.isSpent && this.ready().length > 0;
+  isAvailable(purpose: LlmRequest["purpose"]): boolean {
+    return this.quota.isOpen(purpose) && this.ready().length > 0;
   }
 
   async complete(request: LlmRequest): Promise<string> {
@@ -54,7 +54,9 @@ export class ProviderChain implements Llm {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const timeLeft = deadline - Date.now();
       if (timeLeft <= 0) return null;
-      if (!(await this.budget.take())) throw new LlmUnavailableError("The daily AI budget is spent");
+      if (!(await this.quota.take(request.purpose))) {
+        throw new LlmUnavailableError(`The AI limit is reached (${request.purpose})`);
+      }
       try {
         const answer = await withTimeout(timeLeft, (signal) => slot.provider.complete(request, signal));
         slot.failures = 0;

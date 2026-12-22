@@ -175,7 +175,7 @@ Reply with only this JSON: {"function": "<name or none>", "args": {...}}`;
 const modelReply = z.object({ function: z.string(), args: z.record(z.string(), z.unknown()).nullish() });
 
 async function routeByModel({ llm, log }: { llm: Llm; log: Logger }, question: string): Promise<Route> {
-  if (!llm.isAvailable()) return null;
+  if (!llm.isAvailable("ask")) return null;
   try {
     const answer = await llm.complete({
       purpose: "ask",

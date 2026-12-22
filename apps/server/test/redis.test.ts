@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Redis } from "ioredis";
+import { AiQuota } from "../src/ai/quota";
+import { openDatabase } from "../src/db/client";
 import { RedisLease } from "../src/infra/lease";
+import { RedisRateLimiter } from "../src/infra/rateLimiter";
 import { range, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
@@ -50,6 +53,23 @@ describe.skipIf(!redisUrl)("Redis lease", () => {
     expect(await first.hold()).toBe(false);
     await second.release();
     expect(await first.hold()).toBe(true);
+    await redis.quit();
+  });
+});
+
+describe.skipIf(!redisUrl)("AI quota on Redis", () => {
+  it("is shared by two instances, even when their databases differ", async () => {
+    const redis = new Redis(redisUrl!);
+    await redis.del("krikbuzz:limit:ai:minute", "krikbuzz:limit:ai:day");
+    const databases = [await openDatabase({}), await openDatabase({})];
+    const limiter = new RedisRateLimiter(redis, { info() {}, warn() {}, error() {} });
+    const quotas = databases.map(
+      ({ db }) => new AiQuota(db, limiter, { perMinute: 12, perDay: 450, reservedPerDay: 250 }),
+    );
+    const taken = await Promise.all(range(1, 30).map((n) => quotas[n % 2]!.take("ask")));
+    expect(taken.filter(Boolean)).toHaveLength(12);
+    await redis.del("krikbuzz:limit:ai:minute", "krikbuzz:limit:ai:day");
+    for (const database of databases) await database.close();
     await redis.quit();
   });
 });

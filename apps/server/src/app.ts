@@ -31,8 +31,9 @@ import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
 
-const WARM_INTERVAL_MS = 15 * 60_000;
-const WARM_PAUSE_MS = 5_000;
+const WARM_INTERVAL_MS = 3 * 60 * 60_000;
+/** At most 6 calls a minute, retries included. */
+export const WARM_PAUSE_MS = 20_000;
 
 export interface AppOptions {
   /** Starts the timer that bowls the demo match. Tests turn it off and bowl by hand. */
@@ -99,7 +100,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
       .catch((error: unknown) => log.warn({ err: error, type: message.type }, "Could not publish"));
   }
 
-  const llm = options.llm ?? createLlm(env, db, log);
+  const llm = options.llm ?? createLlm(env, db, limiter, log);
   const cache = new AiCache(db);
   const commentary = new CommentaryService({
     db,
@@ -168,13 +169,13 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   let warmTimer: NodeJS.Timeout | undefined;
   if (options.autoBowl ?? true) {
     runner.start();
-    warmTimer = keepCommentaryWarm();
+    if (env.COMMENTARY_WARMING) warmTimer = keepCommentaryWarm();
   }
 
   /** Fills the commentary cache now, and looks again later in case the budget ran out part-way. */
   function keepCommentaryWarm(): NodeJS.Timeout {
     const run = async () => {
-      if (!llm.isAvailable()) return;
+      if (!llm.isAvailable("commentary")) return;
       const { round } = await getMatch(db, DEMO_MATCH_ID);
       const result = await commentary.warm({
         firstScript: (round - 1) % MATCH_SCRIPTS.length,

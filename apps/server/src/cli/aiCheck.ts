@@ -1,20 +1,27 @@
 /** A small live check of each configured AI provider. Not part of the tests, which never use real AI. */
-import { createProviders } from "../ai";
+import { createProviders, createQuota } from "../ai";
 import { ballFacts, findCommentaryProblem, writeCommentary } from "../ai/commentary";
 import type { Llm } from "../ai/llm";
+import { MemoryRateLimiter } from "../infra/rateLimiter";
 import { moderate } from "../ai/moderation";
 import { createMatchState, nextDelivery } from "@krikbuzz/shared";
 import { consoleLog, setUpCli } from "./setup";
 
 const { env, database } = await setUpCli();
-await database.close();
+// Counted like any other request, so checks cannot use up the free tier unnoticed.
+const quota = createQuota(env, database.db, new MemoryRateLimiter());
+let sent = 0;
 const providers = createProviders(env);
 if (providers.length === 0) console.log("No AI key is set, so there is nothing to check.");
 let failures = 0;
 for (const provider of providers) {
   const llm: Llm = {
     isAvailable: () => true,
-    complete: (request) => provider.complete(request, AbortSignal.timeout(20_000)),
+    async complete(request) {
+      if (!(await quota.take("ask"))) throw new Error("The AI limit is reached");
+      sent += 1;
+      return provider.complete(request, AbortSignal.timeout(20_000));
+    },
   };
   try {
     console.log(`\n${provider.name}: using ${await provider.resolveModel()}`);
@@ -39,4 +46,6 @@ for (const provider of providers) {
     console.error(`${provider.name} failed:`, error instanceof Error ? error.message : error);
   }
 }
+console.log(`\nAI requests sent: ${sent}`);
+await database.close();
 process.exit(failures > 0 ? 1 : 0);

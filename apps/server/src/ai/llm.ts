@@ -10,8 +10,8 @@ export interface LlmRequest {
 }
 
 export interface Llm {
-  /** False when no provider is configured, all are resting after errors, or the budget is spent. */
-  isAvailable(): boolean;
+  /** False when no provider is configured, all are resting after errors, or a limit is reached. */
+  isAvailable(purpose: LlmRequest["purpose"]): boolean;
   /** Returns text that should be JSON. Throws if no provider can answer in time. */
   complete(request: LlmRequest): Promise<string>;
 }
