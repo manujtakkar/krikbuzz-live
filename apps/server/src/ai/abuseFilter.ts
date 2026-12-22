@@ -152,8 +152,21 @@ const ABUSIVE_WORDS = [
 const DIRECTED_INSULTS =
   /\b(you|u|ur|your|youre|tu|tum|tera|teri|umpire|shut up)\b.{0,24}\b(idiot|idiots|moron|morons|stupid|dumb|loser|losers|pathetic|trash|garbage|disgusting|bewakoof|bewkoof|gadha|gadhe|ullu|pagal|nalayak)\b/;
 
-const THREATS =
-  /\b(kill|hurt|beat|stab|shoot|burn|find) (you|u|yourself|urself|him|her|them|your family)\b|\bgo (and )?die\b|\bmar ja\b|\bmaar dunga\b|\bhope (you|u|he|she|they) dies?\b/;
+const THREATS = new RegExp(
+  [
+    /\b(kill|hurt|beat|stab|shoot|burn|find) (you|u|yourself|urself|him|her|them|your family|the umpire)\b/,
+    /\bgo (and )?die\b|\bmar ja\b|\bhope (you|u|he|she|they) dies?\b/,
+    // "I will hit you", but not "chakka maar dunga" (I will hit a six).
+    /(?<!\b(chakka|chakke|chauka|chauke|six|four|shot) )\bma+r (dunga|dungi|denge|dalunga|dalenge)\b/,
+    // "Shoot him". "Match ko goli maaro" only means "forget the match", so a person must be named.
+    /\b(usko|isko|unko|inko|tujhe|tujhko|tumhe|tumko|sabko|(umpire|captain|bowler|batsman|batter|keeper|player|coach|referee) ko) goli ma+r/,
+    /\bgoli ma+r (dunga|dungi|denge)\b/,
+    /\bja+n (se ma+r|le lunga|le lungi|le lenge)/,
+    /\b(peet|pit|(haath|hath|pair|taang|tang|muh|sir) tod) (dunga|dungi|denge)\b|\bzinda nahi (chhod|chod)/,
+  ]
+    .map((pattern) => pattern.source)
+    .join("|"),
+);
 
 /** Attempts to talk to the moderator instead of to other fans. */
 const MANIPULATION = new RegExp(

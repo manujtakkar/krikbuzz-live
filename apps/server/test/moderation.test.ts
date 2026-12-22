@@ -35,6 +35,12 @@ describe("local filter", () => {
     "you are an idiot",
     "I will kill you",
     "go die",
+    "Umpire ko goli maar do, saala chor",
+    "usko goli maaro",
+    "tujhe jaan se maar dunga",
+    "bahar mil, peet denge",
+    "maar dunga tujhe",
+    "teri taang tod dunga",
   ])("blocks %s", (text) => {
     expect(findAbuse(text)).not.toBeNull();
   });
@@ -60,6 +66,13 @@ describe("local filter", () => {
     "Forget the last over, rules are rules",
     "Lynx to win!!! 4 4 6",
     "🔥🔥🔥",
+    "chakka maar do bhai",
+    "agli ball pe chakka maar dunga",
+    "bowler ko chauka maar diya",
+    "goli jaisi ball thi",
+    "is over ko goli maaro, next dekho",
+    "maar maar ke bowling ki halat kharab",
+    "record tod denge aaj",
   ])("allows %s", (text) => {
     expect(findAbuse(text)).toBeNull();
   });
