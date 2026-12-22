@@ -76,7 +76,7 @@ Real AI requests used for development checks: 0 of 20.
 - [x] `.env` is ignored by git and was never committed
 - [x] Shared AI limits: 12 a minute, 450 a day, 250 reserved for moderation and Ask
 - [x] Production image tested with 0.5 GB of memory, a `PORT` from the platform, Postgres and Redis
-- [ ] Push to GitHub
+- [x] Push to GitHub
 - [ ] `GEMINI_MODEL` set to a Flash-Lite model that the key can use, and `npm run ai:check` run
 - [ ] Railway project with web, Postgres and Redis in Singapore, and a public domain
 - [ ] Live link: health, and a ball at least every 3 s for 2 minutes
