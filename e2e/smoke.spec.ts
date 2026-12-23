@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"];
 const status = (page: Page) => page.getByTestId("connection");
@@ -25,6 +25,12 @@ async function fillSignUp(page: Page, name: string) {
   await page.getByLabel("Email").fill(`${name.toLowerCase()}-${Date.now()}@example.com`);
   await page.getByLabel(/Password/).fill("correct-horse");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
+}
+
+async function adminHeaders(request: APIRequestContext) {
+  const admin = { email: "admin@example.com", password: "admin-password-1" };
+  const { token } = await (await request.post("/api/auth/login", { data: admin })).json();
+  return { authorization: `Bearer ${token}` };
 }
 
 /** Decides what happens to the next WebSockets of a page: "hang" never opens, "fail" closes unopened. */
@@ -121,9 +127,7 @@ test("the chat counts new messages and shows the big moments, which play again o
   request,
 }) => {
   await openLive(page);
-  const admin = { email: "admin@example.com", password: "admin-password-1" };
-  const { token } = await (await request.post("/api/auth/login", { data: admin })).json();
-  const headers = { authorization: `Bearer ${token}` };
+  const headers = await adminHeaders(request);
   await request.post("/api/matches/demo/chat", { headers, data: { text: "Here comes a six" } });
   const chat = page.getByRole("tab", { name: "Chat" });
   await expect(chat).toHaveAccessibleName(/\d+ new/);
@@ -320,7 +324,8 @@ test("opens offline with the last scorecard and the time it was saved", async ({
   await expect(page.getByRole("heading", { name: /batting/ })).toBeVisible();
 });
 
-test("keeps the reader's place when new balls arrive", async ({ page }) => {
+test("keeps the reader's place when new balls arrive", async ({ page, request }) => {
+  const headers = await adminHeaders(request);
   await openLive(page);
   // Wait for enough balls to scroll through.
   await expect.poll(() => rows(page).count(), { timeout: 30_000 }).toBeGreaterThan(8);
@@ -332,7 +337,9 @@ test("keeps the reader's place when new balls arrive", async ({ page }) => {
   await expect(page.getByRole("button", { name: /new balls?, back to top/ })).toBeVisible();
   // Commentary can add a line to the newest ball, so allow no more than rounding here.
   expect(Math.abs((await target.boundingBox())!.y - before)).toBeLessThan(2);
+  // A ball that lands on the way back to the top must not stop it.
   await page.getByRole("button", { name: /back to top/ }).click();
+  await request.post("/api/matches/demo/simulate", { headers, data: { count: 1 } });
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
 });
 

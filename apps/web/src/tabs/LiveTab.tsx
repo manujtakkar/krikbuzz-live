@@ -25,7 +25,8 @@ export function LiveTab({ view }: { view: FeedView }) {
   // After a minute of live balls the news of a lost connection is old.
   const isRecent = view.missed !== null && balls.at(-1)!.seq - view.missed.to < 24;
   const missed = isRecent ? view.missed : null;
-  const goToTop = () => scrollParent(list.current)?.scrollTo({ top: 0, behavior: "smooth" });
+  // At once, because the next ball would stop a smooth scroll on its way.
+  const goToTop = () => scrollParent(list.current)?.scrollTo({ top: 0 });
 
   return (
     // This list keeps the reader's place by itself, so the browser must not move it as well.
