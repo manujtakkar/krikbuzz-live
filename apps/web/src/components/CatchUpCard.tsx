@@ -5,7 +5,10 @@ export function CatchUpCard(props: { missed: Missed; isComplete: boolean; onClos
   const { missed, isComplete, onClose } = props;
   const count = (number: number, word: string) => `${number} ${word}${number === 1 ? "" : "s"}`;
   return (
-    <section role="status" className="mb-2 flex items-center gap-3 rounded-lg bg-lamp px-3 py-2.5 text-night">
+    <section
+      role="status"
+      className="mb-2 flex items-center gap-3 rounded-2xl bg-lamp px-3 py-2.5 text-night"
+    >
       <p className="numeric flex-1 leading-snug">
         <b className="block font-board text-xl leading-tight font-extrabold">
           You missed {count(missed.balls, "ball")}
@@ -13,7 +16,7 @@ export function CatchUpCard(props: { missed: Missed; isComplete: boolean; onClos
         {count(missed.runs, "run")}, {count(missed.wickets, "wicket")}.{" "}
         {isComplete ? "Every ball is below, in order." : "The latest ones are below, in order."}
       </p>
-      <button className="min-h-11 rounded-md bg-night px-4 font-semibold text-chalk" onClick={onClose}>
+      <button className="min-h-11 rounded-2xl bg-night px-4 font-semibold text-chalk" onClick={onClose}>
         Got it
       </button>
     </section>

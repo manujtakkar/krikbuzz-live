@@ -1,3 +1,4 @@
+import { TWO_COLUMNS } from "../lib/media";
 import type { Box, Point, Scene } from "./draw";
 
 /** The place of a part of the page on the screen. Null when it is not there. */
@@ -11,7 +12,11 @@ const middleOf = ({ x, y, width, height }: Box): Point => ({ x: x + width / 2, y
 /** The ground, or null when the fan is on another tab or has scrolled it away. */
 function groundInView(score: Box): Box | null {
   const ground = boxOf("ground");
-  return ground && middleOf(ground).y > score.y + score.height ? ground : null;
+  if (!ground) return null;
+  // On wide screens it never scrolls, and the scoreboard is below it.
+  return window.matchMedia(TWO_COLUMNS).matches || middleOf(ground).y > score.y + score.height
+    ? ground
+    : null;
 }
 
 /** Emojis rise over the ground. Without the ground there are fewer and smaller ones, over the scoreboard. */

@@ -4,10 +4,8 @@ import { describeRecord, MATCHES, pathOf } from "@krikbuzz/shared";
 export function NoSuchMatch() {
   return (
     <main className="mx-auto max-w-xl px-4 py-10">
-      <p className="font-board text-xl font-extrabold">Krikbuzz Live</p>
-      <h1 className="mt-6 font-board text-4xl leading-none font-extrabold">
-        There is no match at this address
-      </h1>
+      <p className="loud text-xl">Krikbuzz Live</p>
+      <h1 className="loud mt-6 text-4xl leading-none">There is no match at this address</h1>
       <p className="mt-2 text-lg text-dust">You can watch one of these:</p>
       <ul className="mt-4 grid gap-2">
         {MATCHES.map(({ id, title, record }) => (

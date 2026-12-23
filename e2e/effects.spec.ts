@@ -289,11 +289,12 @@ async function openAs(browser: Browser, session: object, tab: string, { withEffe
       const seen = Object.assign(window, { drawn: [""], confetti: 0, climbed: 0, said: [""] });
       const { fillText, fillRect } = CanvasRenderingContext2D.prototype;
       CanvasRenderingContext2D.prototype.fillText = function (...text) {
-        if (!seen.drawn.includes(text[0])) seen.drawn.push(text[0]);
+        // The effects are drawn in the page. The big screen of the stadium is a canvas outside it.
+        if (this.canvas.isConnected && !seen.drawn.includes(text[0])) seen.drawn.push(text[0]);
         return fillText.apply(this, text);
       };
       CanvasRenderingContext2D.prototype.fillRect = function (...area) {
-        seen.confetti++;
+        if (this.canvas.isConnected) seen.confetti++;
         return fillRect.apply(this, area);
       };
       const animate = Element.prototype.animate;

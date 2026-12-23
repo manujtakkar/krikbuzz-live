@@ -1,6 +1,9 @@
 import {
   bucketForRuns,
+  chaseEquation,
   currentInnings,
+  formatOvers,
+  getTeam,
   hasOverStarted,
   matchOfTeam,
   OVERS_PER_INNINGS,
@@ -64,9 +67,27 @@ export function ranksOf(
   return { now: rankIn(leaderboard), before: rankIn(oldLeaderboard) };
 }
 
+/** How far this match has come, from 0 to 1. The sky over the stadium follows it from sunset to night. */
+export function nightShare(state: MatchState): number {
+  const { number, legalBalls } = currentInnings(state);
+  return ((number - 1) * OVERS_PER_INNINGS * 6 + legalBalls) / (OVERS_PER_INNINGS * 12);
+}
+
+/** What the big screen in the stadium says. */
+export function screenLines(state: MatchState) {
+  const innings = currentInnings(state);
+  const chase = chaseEquation(state);
+  return {
+    team: getTeam(innings.battingTeamId).code,
+    score: `${innings.runs}/${innings.wickets}`,
+    note: chase ? `Need ${chase.runs} from ${chase.balls}` : `Overs ${formatOvers(innings.legalBalls)}`,
+    color: teamColor(innings.battingTeamId),
+  };
+}
+
 export const timeOf = (value: number | string) =>
   new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-/** The first team of a match is gold and the second blue. Checked for contrast and colour blindness on our dark background. */
+/** The first team of a match is orange and the second blue. Checked for contrast and colour blindness on our dark background. */
 export const teamColor = (teamId: string) =>
-  matchOfTeam(teamId).teams[0].id === teamId ? "#c88a1a" : "#5aa3e8";
+  matchOfTeam(teamId).teams[0].id === teamId ? "#ff8a3d" : "#4cc3ff";

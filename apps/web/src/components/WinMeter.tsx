@@ -14,7 +14,7 @@ export function WinMeter({ state }: { state: MatchState }) {
       role="img"
       aria-label={`Win chance, an estimate: ${first.name} ${percent} percent, ${second.name} ${100 - percent} percent`}
       title="An estimate from the score, the wickets and the balls left"
-      className="numeric mt-1 flex items-center gap-2 text-xs whitespace-nowrap text-dust lg:mt-2 lg:text-sm"
+      className="numeric flex items-center gap-2 text-xs whitespace-nowrap text-dust lg:text-sm"
     >
       <span>Win chance</span>
       <span>

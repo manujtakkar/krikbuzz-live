@@ -8,14 +8,14 @@ export function BallChip({ label, size = "md" }: { label: string; size?: "sm" | 
     : label === "6"
       ? "bg-lamp text-night"
       : isBoundary
-        ? "bg-plate text-lamp ring-2 ring-inset ring-lamp"
+        ? "bg-chalk text-night"
         : runs > 0
-          ? "bg-plate text-chalk"
-          : "bg-plate text-dust";
-  const box = size === "sm" ? "h-7 min-w-7 px-1 text-base" : "h-10 min-w-10 px-1.5 text-xl";
+          ? "bg-board text-chalk"
+          : "bg-pitch text-dust ring-1 ring-inset ring-line";
+  const box = size === "sm" ? "h-7 min-w-7 px-1.5 text-sm" : "h-10 min-w-10 px-2 text-lg";
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-plate font-board leading-none font-bold ${box} ${look}`}
+      className={`inline-grid shrink-0 place-items-center rounded-full font-board leading-none font-extrabold italic ${box} ${look}`}
     >
       <span aria-hidden="true">{label === "." ? "•" : label}</span>
       <span className="sr-only">{spokenLabel(label)}</span>

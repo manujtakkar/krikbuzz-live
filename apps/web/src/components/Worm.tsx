@@ -68,8 +68,8 @@ export function Worm({ all }: { all: InningsState[] }) {
       >
         {grid.map((runs) => (
           <g key={runs}>
-            <path d={`M${PLOT.left} ${y(runs)}H${PLOT.right}`} stroke="#2c5c4a" strokeOpacity="0.6" />
-            <text x={PLOT.left - 5} y={y(runs) + 3.5} textAnchor="end" fontSize="10" fill="#a9c2b5">
+            <path d={`M${PLOT.left} ${y(runs)}H${PLOT.right}`} stroke="#5f3b68" strokeOpacity="0.6" />
+            <text x={PLOT.left - 5} y={y(runs) + 3.5} textAnchor="end" fontSize="10" fill="#d3bcd2">
               {runs}
             </text>
           </g>
@@ -81,13 +81,13 @@ export function Worm({ all }: { all: InningsState[] }) {
             y={PLOT.bottom + 14}
             textAnchor={over === 20 ? "end" : "middle"}
             fontSize="10"
-            fill="#a9c2b5"
+            fill="#d3bcd2"
           >
             {over === 5 ? "Over 5" : over}
           </text>
         ))}
         {chosenOver && (
-          <path d={`M${x(chosenOver)} ${PLOT.top}V${PLOT.bottom}`} stroke="#a9c2b5" strokeWidth="1" />
+          <path d={`M${x(chosenOver)} ${PLOT.top}V${PLOT.bottom}`} stroke="#d3bcd2" strokeWidth="1" />
         )}
         {all.map((innings) => (
           <Line key={innings.number} innings={innings} y={y} />

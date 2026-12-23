@@ -34,7 +34,7 @@ export function ScorecardTab({ view }: { view: FeedView }) {
             key={each.number}
             aria-pressed={each === innings}
             onClick={() => setChosen(each.number)}
-            className="numeric min-h-11 flex-1 rounded-md bg-pitch px-2 text-left text-sm ring-1 ring-line aria-pressed:bg-board aria-pressed:ring-lamp"
+            className="numeric min-h-11 flex-1 rounded-2xl bg-pitch px-2 text-left text-sm ring-1 ring-line aria-pressed:bg-board aria-pressed:ring-lamp"
           >
             <span className="block font-semibold">{getTeam(each.battingTeamId).code}</span>
             {each.runs}/{each.wickets} ({formatOvers(each.legalBalls)})

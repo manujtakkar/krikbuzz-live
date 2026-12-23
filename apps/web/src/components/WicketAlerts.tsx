@@ -35,7 +35,7 @@ export function WicketAlerts() {
 }
 
 const BUTTON =
-  "min-h-9 rounded px-2 text-sm font-medium underline-offset-4 hover:underline disabled:text-dust";
+  "min-h-9 rounded px-2 text-sm max-[359px]:px-1.5 max-[359px]:text-xs font-medium underline-offset-4 hover:underline disabled:text-dust";
 
 /** Short on phones, so the header still fits next to "Reconnecting". */
 function Name() {

@@ -31,12 +31,12 @@ export function sidesOf(
         : `Rank ${ranks.before} → ${ranks.now}`;
   const [background, ink] =
     points === EXACT_POINTS
-      ? ["#ffcf5c", "#0b1713"]
+      ? ["#ffc53d", "#160b1f"]
       : points
-        ? ["#f5eedc", "#0b1713"]
-        : ["#0c2a20", "#a9c2b5"];
+        ? ["#fff6ea", "#160b1f"]
+        : ["#1b0d26", "#d3bcd2"];
   return [
-    { texts: [`Over ${over}`, bandText(bucket), "Your call"], background: "#0c2a20", ink: "#f5eedc" },
+    { texts: [`Over ${over}`, bandText(bucket), "Your call"], background: "#1b0d26", ink: "#fff6ea" },
     {
       texts: [
         `${actualRuns} ${actualRuns === 1 ? "run" : "runs"} (${bandOf(actualRuns!)})`,
@@ -101,7 +101,7 @@ function drawSide(context: CanvasRenderingContext2D, width: number, height: numb
   context.fillStyle = side.background;
   context.fill();
   context.lineWidth = 2;
-  context.strokeStyle = "#ffcf5c";
+  context.strokeStyle = "#ffc53d";
   context.stroke();
 
   context.textBaseline = "middle";
@@ -118,7 +118,7 @@ function drawSide(context: CanvasRenderingContext2D, width: number, height: numb
   }
 
   const setSize = (size: number) =>
-    (context.font = `800 ${size}px "Big Shoulders Variable", "Hind", sans-serif`);
+    (context.font = `italic 900 ${size}px "Archivo Variable", "Hind", sans-serif`);
   const room = 2 * edge - (isFlat ? 2 * beside + small * 1.4 : 0);
   const most = height * (isFlat ? 0.72 : 0.46);
   setSize(most);

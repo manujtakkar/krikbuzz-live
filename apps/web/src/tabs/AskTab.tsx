@@ -138,7 +138,7 @@ export function AskTab({ view }: { view: FeedView }) {
         {(state && !isOffline ? suggestQuestions(state) : []).map((suggestion) => (
           <li key={suggestion} className="shrink-0">
             <button
-              className="min-h-11 rounded-md bg-pitch px-3 text-left text-sm ring-1 ring-line ring-inset hover:bg-board disabled:text-dust"
+              className="min-h-11 rounded-2xl bg-pitch px-3 text-left text-sm ring-1 ring-line ring-inset hover:bg-board disabled:text-dust"
               disabled={isBlocked}
               onClick={() => void ask(suggestion)}
             >

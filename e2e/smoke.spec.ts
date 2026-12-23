@@ -12,7 +12,7 @@ import {
   status,
 } from "./helpers";
 
-const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"];
+const TABS = ["Live", "Predict", "Chat", "Scorecard", "Players", "Ask"];
 /** Decides what happens to the next WebSockets of a page: "hang" never opens, "fail" closes unopened. */
 type Fate = "hang" | "fail";
 const nextSockets = (page: Page, fates: Fate[]) =>

@@ -113,8 +113,8 @@ export class EffectsManager {
       if (!scene) return;
       const shouts = SHOUTS[languageStore.get()];
       const word = ball.wicket
-        ? { text: shouts.out, color: "#ff9a8d" }
-        : { text: shouts.six, color: "#ffcf5c" };
+        ? { text: shouts.out, color: "#ff7a9f" }
+        : { text: shouts.six, color: "#ffc53d" };
       const effect = isStill
         ? highlight(scene, word)
         : ball.wicket

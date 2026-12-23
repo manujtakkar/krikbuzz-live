@@ -10,8 +10,8 @@ export function SummaryCard(props: {
   const { summary, round, isOpen = true } = props;
   const about = summary.innings === 1 ? "First innings" : summary.round === round ? "Match" : "Last match";
   return (
-    <details open={isOpen} className="group rounded-lg bg-pitch ring-1 ring-line">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 font-board text-lg font-bold text-lamp [&::-webkit-details-marker]:hidden">
+    <details open={isOpen} className="group rounded-2xl bg-pitch ring-1 ring-line">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 font-board text-lg font-bold text-lamp [&::-webkit-details-marker]:hidden">
         {about} in brief
         {summary.source === "ai" && (
           <span className="rounded-sm border border-line px-1 font-sans text-xs font-normal text-dust">

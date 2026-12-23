@@ -4,24 +4,26 @@
 @import "@fontsource/hind/latin-600.css";
 @import "@fontsource/hind/devanagari-400.css";
 @import "@fontsource/hind/devanagari-500.css";
-@import "@fontsource-variable/big-shoulders/index.css";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/archivo/wdth-italic.css";
 
-/* A painted tin scoreboard at a night match: green boards, chalk numbers, lamp-yellow boundaries. */
+/* A day-night match with a pink ball: sunset plum, floodlight amber, and the colour of the batting side. */
 @theme {
-  --color-night: #0b1713;
-  --color-pitch: #10221b;
-  --color-board: #17503d;
-  --color-board-dark: #113c2e;
-  --color-plate: #0c2a20;
-  --color-line: #2c5c4a;
-  --color-chalk: #f5eedc;
-  --color-dust: #a9c2b5;
-  --color-lamp: #ffcf5c;
-  --color-cherry: #c5342b;
-  --color-cherry-light: #ff9a8d;
-  --font-sans: "Hind", system-ui, sans-serif;
-  --font-board: "Big Shoulders Variable", "Hind", sans-serif;
-  --radius-plate: 4px;
+  --color-night: #160b1f;
+  --color-pitch: #241230;
+  --color-board: #3b1c49;
+  --color-board-dark: #2a1436;
+  --color-plate: #1b0d26;
+  --color-line: #5f3b68;
+  --color-chalk: #fff6ea;
+  --color-dust: #d3bcd2;
+  --color-lamp: #ffc53d;
+  --color-ball: #ff4d7e;
+  --color-cherry: #c4154e;
+  --color-cherry-light: #ff7a9f;
+  --font-sans: "Archivo Variable", "Hind", system-ui, sans-serif;
+  --font-board: "Archivo Variable", "Hind", sans-serif;
+  --radius-plate: 6px;
 }
 
 /* A phone held sideways: room for two columns, but not for a scoreboard above the ground. */
@@ -38,10 +40,7 @@
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
   body {
-    background:
-      radial-gradient(60rem 26rem at 8% -14rem, #3c6b5a88, transparent) no-repeat,
-      radial-gradient(60rem 26rem at 92% -14rem, #3c6b5a88, transparent) no-repeat,
-      var(--color-night);
+    background: linear-gradient(#3d1a56, #7a2a62 40%, var(--color-night)) no-repeat var(--color-night);
     color: var(--color-chalk);
     -webkit-tap-highlight-color: transparent;
   }
@@ -58,39 +57,54 @@
   h2,
   h3 {
     font-family: var(--font-board);
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-style: italic;
+    font-weight: 850;
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
   }
 }
 
-/* Each digit hangs on its own plate, so numbers never change width. */
-.plate {
-  position: relative;
+/* Numbers as on the back of a shirt. Every digit has the same width, so nothing jumps. */
+.digit {
   display: inline-grid;
   place-items: center;
-  width: 0.72em;
-  height: 1.12em;
-  background: var(--color-plate);
-  border-radius: var(--radius-plate);
+  width: 0.68em;
   font-family: var(--font-board);
-  font-weight: 800;
-  line-height: 1;
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 108%;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
 }
-.plate::after {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  height: 1px;
-  background: var(--color-night);
+@keyframes roll-in {
+  from {
+    transform: translateY(-55%) skewY(-6deg);
+    opacity: 0;
+  }
+}
+.roll-in {
+  animation: roll-in 0.34s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+/* Display text: wide, heavy and leaning forward. */
+.loud {
+  font-family: var(--font-board);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 118%;
+  letter-spacing: -0.03em;
 }
 
 .btn {
-  border-radius: 6px;
-  padding: 0.6rem 1rem;
-  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.6rem 1.15rem;
+  font-weight: 750;
   min-height: 44px;
-  background: var(--color-lamp);
+  background: var(--color-ball);
   color: var(--color-night);
+  transition: transform 0.12s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.95);
 }
 .btn:disabled {
   background: var(--color-board-dark);
@@ -104,18 +118,18 @@
 .dialog {
   margin: auto;
   width: min(24rem, calc(100vw - 1.5rem));
-  border-radius: 8px;
+  border-radius: 20px;
   background: var(--color-board-dark);
   padding: 1.25rem;
   color: var(--color-chalk);
 }
 .dialog::backdrop {
-  background: #0b1713cc;
+  background: #160b1fcc;
 }
 .field {
   width: 100%;
   min-height: 44px;
-  border-radius: 6px;
+  border-radius: 14px;
   border: 1px solid var(--color-line);
   background: var(--color-plate);
   padding: 0.55rem 0.75rem;
@@ -217,6 +231,52 @@
 }
 .raise {
   animation: raise 2.8s ease-in-out forwards;
+}
+
+/* A player's card turns over. The other side is not in the page until then. */
+@keyframes turn-over {
+  from {
+    transform: perspective(700px) rotateY(88deg);
+  }
+}
+.turn-over {
+  animation: turn-over 0.28s ease-out;
+}
+
+/* The cursor is a bat, and its tip is the point that clicks. Text fields keep their own cursor. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-bat] body,
+  html[data-bat] :is(button, a, label, select, summary):not(:disabled) {
+    cursor:
+      image-set(url("/bat.png") 1x, url("/bat@2x.png") 2x) 5 5,
+      auto;
+  }
+  html[data-bat] :is(button, a, label, summary):not(:disabled):hover {
+    cursor:
+      image-set(url("/bat-ball.png") 1x, url("/bat-ball@2x.png") 2x) 9 9,
+      pointer;
+  }
+}
+@keyframes bat-swing {
+  from {
+    transform: rotate(38deg);
+  }
+  45% {
+    transform: rotate(-64deg);
+  }
+  to {
+    transform: rotate(-20deg);
+    opacity: 0;
+  }
+}
+.bat-swing {
+  position: fixed;
+  z-index: 60;
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+  transform-origin: 85% 85%;
+  animation: bat-swing 0.34s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

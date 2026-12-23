@@ -1,7 +1,7 @@
 import { createRng } from "@krikbuzz/shared";
 import { progress, type Box, type Point } from "./draw";
 
-const COLORS = ["#ffcf5c", "#f5eedc", "#ff9a8d", "#5aa3e8", "#8fd9b6"];
+const COLORS = ["#ffc53d", "#fff6ea", "#ff7a9f", "#4cc3ff", "#ff4d7e"];
 /** The air slows the paper down in about this time. After that it only falls. In milliseconds. */
 const SLOWS_IN = 260;
 

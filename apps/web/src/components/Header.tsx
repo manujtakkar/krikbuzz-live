@@ -7,7 +7,7 @@ import { WicketAlerts } from "./WicketAlerts";
 
 const STATUS: Record<ConnectionStatus, { text: string; dot: string }> = {
   loading: { text: "Connecting", dot: "bg-dust" },
-  live: { text: MATCH.record ? "Replay" : "Live", dot: "bg-cherry-light" },
+  live: { text: MATCH.record ? "Replay" : "Live", dot: "bg-ball" },
   "catching-up": { text: "Catching up", dot: "bg-lamp" },
   delayed: { text: "Delayed", dot: "bg-lamp" },
   reconnecting: { text: "Reconnecting", dot: "bg-lamp" },
@@ -18,14 +18,14 @@ export function Header({ view }: { view: FeedView }) {
   const session = useStore(sessionStore);
   const { text, dot } = STATUS[view.status];
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-1.5 sideways:flex-nowrap sideways:gap-x-4 sideways:py-1 lg:flex-nowrap lg:gap-x-6 lg:px-0 lg:py-3">
+    <header className="flex bg-pitch pb-1.5 lg:mt-3 lg:mb-3 lg:rounded-2xl lg:bg-night flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-1.5 sideways:flex-nowrap sideways:gap-x-4 sideways:py-1 lg:flex-nowrap lg:gap-x-6 lg:px-4 lg:py-2">
       {/* On phones the status goes below the name, because "Reconnecting" does not fit beside it. */}
       <div className="sm:flex sm:items-center sm:gap-2.5">
-        <h1 className="font-board text-xl leading-none font-extrabold whitespace-nowrap lg:text-3xl">
+        <h1 className="loud text-[1.05rem] max-[359px]:text-[0.9rem] [font-stretch:104%] lg:[font-stretch:118%] leading-none whitespace-nowrap lg:text-2xl">
           Krikbuzz Live
         </h1>
         <p
-          className="flex items-center gap-1.5 text-xs whitespace-nowrap sm:text-sm"
+          className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap sm:text-sm"
           data-testid="connection"
         >
           <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
@@ -41,7 +41,7 @@ export function Header({ view }: { view: FeedView }) {
       <div className="flex shrink-0 items-center gap-1">
         <a
           href="/proof"
-          className="grid min-h-9 items-center rounded px-2 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline"
+          className="grid min-h-9 items-center rounded px-2 text-sm max-[359px]:px-1.5 max-[359px]:text-xs font-medium whitespace-nowrap underline-offset-4 hover:underline"
         >
           <span>
             Test it<span className="max-sm:sr-only"> yourself</span>
@@ -50,14 +50,14 @@ export function Header({ view }: { view: FeedView }) {
         <WicketAlerts />
         {session ? (
           <button
-            className="min-h-9 rounded px-2 text-sm font-medium underline-offset-4 hover:underline"
+            className="min-h-9 rounded px-2 text-sm max-[359px]:px-1.5 max-[359px]:text-xs font-medium underline-offset-4 hover:underline"
             onClick={() => saveSession(null)}
           >
             Log out<span className="sr-only"> {session.user.name}</span>
           </button>
         ) : (
           <button
-            className="min-h-9 rounded px-2 text-sm font-medium text-lamp underline-offset-4 hover:underline"
+            className="min-h-9 rounded px-2 text-sm max-[359px]:px-1.5 max-[359px]:text-xs font-medium underline-offset-4 hover:underline"
             onClick={() => loginPrompt.set("Predict overs, chat and ask questions.")}
           >
             Log in

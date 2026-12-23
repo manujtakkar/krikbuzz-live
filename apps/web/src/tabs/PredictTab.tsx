@@ -112,7 +112,7 @@ function NextOver({ snapshot, list, isOffline }: OverProps & { isOffline: boolea
             aria-pressed={mine?.bucket === bucket}
             disabled={isBusy || isOffline || mine !== undefined}
             onClick={() => void choose(bucket)}
-            className="grid min-h-20 place-items-center rounded-lg bg-board font-board text-4xl font-extrabold not-disabled:hover:bg-line disabled:bg-pitch disabled:text-dust aria-pressed:bg-lamp aria-pressed:text-night"
+            className="grid min-h-20 place-items-center rounded-2xl bg-board font-board text-4xl font-extrabold not-disabled:hover:bg-line disabled:bg-pitch disabled:text-dust aria-pressed:bg-lamp aria-pressed:text-night"
           >
             {bandText(bucket)}
           </button>
@@ -139,7 +139,7 @@ function LatestOver({ snapshot, list }: OverProps) {
   const hasEnded = over.complete || innings.complete;
   const mine = findPrediction(list, { round: snapshot.round, innings: innings.number, over: over.over });
   return (
-    <section className="rounded-lg bg-pitch p-4 ring-1 ring-line" aria-labelledby="latest-over-title">
+    <section className="rounded-2xl bg-pitch p-4 ring-1 ring-line" aria-labelledby="latest-over-title">
       <h2 id="latest-over-title" className="text-xl">
         Over {over.over} {hasEnded ? "has ended" : "is locked"}
       </h2>

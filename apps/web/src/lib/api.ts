@@ -9,8 +9,10 @@ import type {
   LineVerdict,
   MatchScore,
   Prediction,
+  Season,
   StateMessage,
   StatusReport,
+  WorldScores,
 } from "@krikbuzz/shared";
 import { MATCH } from "./currentMatch";
 import { loginPrompt, saveSession, sessionStore, type Session } from "./session";
@@ -79,6 +81,8 @@ export const api = {
   inningsBalls: (round: number, innings: number) =>
     call<{ balls: BallMessage[] }>("GET", `${match}/balls?round=${round}&innings=${innings}`),
   summaries: () => call<{ summaries: InningsSummaryMessage[] }>("GET", `${match}/summaries`),
+  season: () => call<Season>("GET", `${match}/season`),
+  world: () => call<WorldScores>("GET", "/world"),
   leaderboard: () => call<{ leaderboard: LeaderboardEntry[] }>("GET", `${match}/leaderboard`),
   myPredictions: () => call<{ predictions: Prediction[] }>("GET", `${match}/predictions/me`),
   predict: (body: { innings: InningsNumber; over: number; bucket: Bucket }) =>

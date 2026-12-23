@@ -91,7 +91,7 @@ export function planStumps(rng: Rng): Bit[] {
   return [...stumps, ...bails, ...splinters];
 }
 
-const COLORS = { stump: "#e2b366", bail: "#ff9a8d", splinter: "#f6dca6" };
+const COLORS = { stump: "#e2b366", bail: "#ff7a9f", splinter: "#f6dca6" };
 
 /** The ball knocks the stumps to pieces where the word appears next. */
 export function stumpsShatter(scene: Scene, word: Word, seed: number): Effect {

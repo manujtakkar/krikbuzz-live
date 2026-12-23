@@ -2,9 +2,13 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { otherTeam, type BallMessage } from "@krikbuzz/shared";
 import {
   BAT,
+  BATTER,
+  BOWLER,
   FIELDERS,
   HIT_AT,
   KEEPER,
+  movesOf,
+  PARTNER,
   pathThrough,
   PITCH_END,
   planPlay,
@@ -60,7 +64,7 @@ export function Ground({
   );
 }
 
-function describe(ball: BallMessage): string {
+export function describe(ball: BallMessage): string {
   if (ball.wicket) return `${ball.playerOut} is out`;
   const where = ball.shot?.zone ? `, ${ball.shot.zone}` : "";
   return `${ball.batter}, ${ball.runs} ${ball.runs === 1 ? "run" : "runs"}${where}`;
@@ -71,14 +75,14 @@ function Boards({ moment }: { moment: Play["moment"] }) {
   const text = moment ? `${SHOUTS.en[moment]}     `.repeat(16) : "KRIKBUZZ LIVE        ".repeat(7);
   return (
     <g aria-hidden="true">
-      <path d={BOARDS} fill="#0c2a20" />
-      {moment && <path d={BOARDS} fill={moment === "out" ? "#c5342b" : "#ffcf5c"} className="at-moment" />}
+      <path d={BOARDS} fill="#1b0d26" />
+      {moment && <path d={BOARDS} fill={moment === "out" ? "#c4154e" : "#ffc53d"} className="at-moment" />}
       <text
         fontSize="5"
         letterSpacing="0.6"
         textAnchor="middle"
         className={`font-board font-extrabold ${moment ? "at-moment" : ""}`}
-        fill={moment === "out" ? "#f5eedc" : moment ? "#0b1713" : "#6f9484"}
+        fill={moment === "out" ? "#fff6ea" : moment ? "#160b1f" : "#ff9a5c"}
       >
         <textPath href="#board-line" startOffset="50%">
           {text}
@@ -111,7 +115,7 @@ function Action(props: { ball: BallMessage; play: Play; isMoving: boolean; leave
           data-part="ring"
           d={ROPE}
           fill="none"
-          stroke="#ffcf5c"
+          stroke="#ffc53d"
           strokeWidth="3"
           style={{ transform: `scale(${RING[play.moment]})`, transformOrigin: RING_ORIGIN }}
         />
@@ -125,7 +129,7 @@ function Action(props: { ball: BallMessage; play: Play; isMoving: boolean; leave
           fill="none"
           strokeLinecap="round"
           strokeWidth={play.moment ? 2.4 : 1.6}
-          stroke={isOut ? "#ff9a8d" : play.moment ? "#ffcf5c" : "#f5eedc"}
+          stroke={isOut ? "#ff7a9f" : play.moment ? "#ffc53d" : "#fff6ea"}
           strokeOpacity={play.moment ? 0.95 : 0.6}
         />
       )}
@@ -168,12 +172,7 @@ const RING = { four: 1, six: 1.14 };
 const RING_ORIGIN = `${project(BAT).x}px ${project(BAT).y}px`;
 
 /** When the bowler runs in again, so that they arrive as the next ball is due. Real matches go slower. */
-const RUN_IN_AT = MATCH.record ? 4_600 : 1_500;
-
-const BATTER: Place = { x: -0.03, z: PITCH_END - 0.04, h: 0 };
-const PARTNER: Place = { x: 0.045, z: -PITCH_END + 0.04, h: 0 };
-const BOWLER: Place = { x: -0.045, z: -PITCH_END - 0.02, h: 0 };
-const BOWLER_MARK: Place = { x: -0.07, z: -PITCH_END - 0.4, h: 0 };
+export const RUN_IN_AT = MATCH.record ? 4_600 : 1_500;
 
 const toTransform = (place: Place) => {
   const { x, y, scale } = project(place);
@@ -195,7 +194,7 @@ function Stumps({ z, isHit = false }: { z: number; isHit?: boolean }) {
   return (
     <path
       d="M-2 0V-7M0 0V-7M2 0V-7"
-      stroke={isHit ? "#ff9a8d" : "#fdf6d8"}
+      stroke={isHit ? "#ff7a9f" : "#fff0d0"}
       strokeWidth="1"
       style={{ transform: toTransform({ x: 0, z, h: 0 }) }}
     />
@@ -206,10 +205,10 @@ function Stumps({ z, isHit = false }: { z: number; isHit?: boolean }) {
 function animate(root: SVGGElement, play: Play, leavesGround: boolean): Animation[] {
   const { line, endsAt } = play;
   const steps = leavesGround ? play.steps.filter(({ at }) => at <= HIT_AT) : play.steps;
-  const move = (part: string, duration: number, places: { at: number; place: Place }[], delay = 0) =>
+  const move = (part: string, duration: number, places: { at: number; place: Place }[]) =>
     root.querySelector(`[data-part="${part}"]`)?.animate(
       places.map(({ at, place }) => ({ offset: at / duration, transform: toTransform(place), opacity: 1 })),
-      { duration, delay, fill: "backwards" },
+      { duration, fill: "backwards" },
     );
 
   const animations = [
@@ -219,13 +218,6 @@ function animate(root: SVGGElement, play: Play, leavesGround: boolean): Animatio
       steps.at(-1)!.at,
       steps.map(({ at, place }) => ({ at, place: { ...place, h: 0 } })),
     ),
-    move("bowler", RUN_IN_AT + 700, [
-      { at: 0, place: BOWLER },
-      { at: 500, place: BOWLER },
-      { at: 1_300, place: BOWLER_MARK },
-      { at: RUN_IN_AT, place: BOWLER_MARK },
-      { at: RUN_IN_AT + 700, place: BOWLER },
-    ]),
     root
       .querySelector('[data-part="ring"]')
       ?.animate(
@@ -233,29 +225,8 @@ function animate(root: SVGGElement, play: Play, leavesGround: boolean): Animatio
         { delay: HIT_AT, duration: endsAt - HIT_AT, easing: "ease-out", fill: "backwards" },
       ),
   ];
-  const fielder = FIELDERS.find(({ zone }) => zone === play.fielder);
-  if (fielder) {
-    animations.push(
-      move("fielder", endsAt, [
-        { at: 0, place: fielder.home },
-        { at: HIT_AT, place: fielder.home },
-        { at: endsAt, place: { ...play.steps.at(-1)!.place, h: 0 } },
-      ]),
-    );
-  }
-  if (play.runs > 0) {
-    const cross = (from: Place, to: Place) =>
-      Array.from({ length: play.runs + 1 }, (_, index) => ({
-        at: HIT_AT + index * 480,
-        place: index % 2 === 0 ? from : to,
-      }));
-    const duration = HIT_AT + play.runs * 480;
-    const [far, near] = [
-      { ...PARTNER, z: BATTER.z },
-      { ...BATTER, z: PARTNER.z },
-    ];
-    animations.push(move("batter", duration, [{ at: 0, place: BATTER }, ...cross(BATTER, near)]));
-    animations.push(move("partner", duration, [{ at: 0, place: PARTNER }, ...cross(PARTNER, far)]));
+  for (const [part, places] of Object.entries(movesOf(play, RUN_IN_AT))) {
+    if (places.length > 0) animations.push(move(part, places.at(-1)!.at, places));
   }
   if (line.length > 0) {
     const shares = shareDrawn(line);
@@ -281,8 +252,8 @@ function Shout({ moment, isMoving }: { moment: NonNullable<Play["moment"]>; isMo
       textAnchor="middle"
       className={`font-board font-extrabold ${isMoving ? "shout" : ""}`}
       fontSize="46"
-      fill={moment === "out" ? "#ff9a8d" : "#ffcf5c"}
-      stroke="#0b1713"
+      fill={moment === "out" ? "#ff7a9f" : "#ffc53d"}
+      stroke="#160b1f"
       strokeWidth="5"
       paintOrder="stroke"
       aria-hidden="true"

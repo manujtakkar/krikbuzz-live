@@ -156,6 +156,43 @@ export function planPlay(ball: BallMessage): Play {
   };
 }
 
+export const BATTER: Place = { x: -0.03, z: PITCH_END - 0.04, h: 0 };
+export const PARTNER: Place = { x: 0.045, z: -PITCH_END + 0.04, h: 0 };
+export const BOWLER: Place = { x: -0.045, z: -PITCH_END - 0.02, h: 0 };
+const BOWLER_MARK: Place = { x: -0.07, z: -PITCH_END - 0.4, h: 0 };
+
+/** Where the players run for one ball. `runInAt` is when the bowler starts again for the next one. */
+export function movesOf(
+  play: Play,
+  runInAt: number,
+): Record<"bowler" | "batter" | "partner" | "fielder", Step[]> {
+  const cross = (from: Place, to: Place) =>
+    Array.from({ length: play.runs + 1 }, (_, index) => ({
+      at: HIT_AT + index * 480,
+      place: index % 2 === 0 ? from : to,
+    }));
+  const fielder = FIELDERS.find(({ zone }) => zone === play.fielder);
+  const run = (from: Place, to: Place) => (play.runs > 0 ? [{ at: 0, place: from }, ...cross(from, to)] : []);
+  return {
+    bowler: [
+      { at: 0, place: BOWLER },
+      { at: 500, place: BOWLER },
+      { at: 1_300, place: BOWLER_MARK },
+      { at: runInAt, place: BOWLER_MARK },
+      { at: runInAt + 700, place: BOWLER },
+    ],
+    batter: run(BATTER, { ...BATTER, z: PARTNER.z }),
+    partner: run(PARTNER, { ...PARTNER, z: BATTER.z }),
+    fielder: fielder
+      ? [
+          { at: 0, place: fielder.home },
+          { at: HIT_AT, place: fielder.home },
+          { at: play.endsAt, place: { ...play.steps.at(-1)!.place, h: 0 } },
+        ]
+      : [],
+  };
+}
+
 /** From the hand, off the pitch, to the bat. */
 function bowl(x: number): Step[] {
   return [

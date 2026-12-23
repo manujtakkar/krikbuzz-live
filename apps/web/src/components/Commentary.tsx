@@ -4,7 +4,7 @@ import { lineOf, type Language } from "../lib/language";
 /** A ball in words. Until the commentary arrives this is just the result. */
 export function Commentary({ ball, language }: { ball: BallMessage; language: Language }) {
   const line = lineOf(ball, language);
-  if (!line) return <span className="text-dust">{plainResult(ball)}</span>;
+  if (!line) return <span>{plainResult(ball)}</span>;
   return (
     <>
       <span lang={line.language}>{line.text}</span>

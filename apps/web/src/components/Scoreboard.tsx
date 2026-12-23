@@ -9,7 +9,7 @@ import {
   type OverSummary,
 } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
-import { timeOf } from "../lib/match";
+import { teamColor, timeOf } from "../lib/match";
 import type { ConnectionStatus, FeedView } from "../lib/matchFeed";
 import { BallChip } from "./BallChip";
 import { WinMeter } from "./WinMeter";
@@ -24,44 +24,54 @@ export function Scoreboard({ view }: { view: FeedView }) {
   const first = state.innings[0]!;
   const chase = chaseEquation(state);
 
+  const batting = getTeam(innings.battingTeamId);
+  const color = teamColor(batting.id);
   return (
     <section
       aria-label="Scoreboard"
       data-part="score"
-      className="bg-board px-3 pt-2 pb-2.5 sideways:col-span-2 sideways:grid sideways:grid-cols-2 sideways:items-center sideways:gap-x-4 sideways:py-1.5 lg:rounded-lg lg:px-5 lg:py-4 xl:grid xl:grid-cols-2 xl:items-center xl:gap-x-6"
+      className="relative isolate overflow-hidden bg-night sideways:col-span-2 sideways:grid sideways:grid-cols-2 lg:order-2 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:rounded-2xl"
     >
       {view.savedAt && (
-        <p className="mb-2 rounded-plate bg-lamp px-2 py-1 text-sm font-medium text-night sideways:col-span-2 xl:col-span-2">
+        <p className="bg-lamp px-3 py-1 text-sm font-semibold text-night sideways:col-span-2 lg:col-span-2 lg:px-5">
           Saved scorecard from {timeOf(view.savedAt)}. It will update when you are back online.
         </p>
       )}
-      <div>
-        <div className="flex items-end justify-between gap-2">
+      {/* The board wears the colour of the side that bats, and changes with it. */}
+      <div
+        className="relative overflow-hidden px-3 pt-1.5 pb-2 text-night transition-colors duration-700 sideways:py-1 lg:px-5 lg:py-3 lg:[clip-path:polygon(0_0,100%_0,calc(100%-2.5rem)_100%,0_100%)]"
+        style={{ background: color }}
+      >
+        <span
+          aria-hidden="true"
+          className="loud absolute -right-1 -bottom-[0.26em] text-[8.5rem] leading-none text-night opacity-[0.09] select-none lg:right-8 lg:text-[12rem]"
+        >
+          {batting.code}
+        </span>
+        <div className="relative flex items-end justify-between gap-2 lg:pr-6 xl:pr-10">
           <div className="min-w-0">
-            <h2 className="truncate text-lg leading-tight lg:text-2xl">
-              {getTeam(innings.battingTeamId).name}
-            </h2>
+            <h2 className="truncate text-base leading-tight lg:text-xl">{batting.name}</h2>
             <Score runs={innings.runs} wickets={innings.wickets} />
           </div>
           <dl
             data-part="stats"
-            className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 text-sm leading-snug lg:text-base"
+            className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 pb-1 text-sm leading-snug font-medium xl:text-base"
           >
             <Stat name="Overs" value={formatOvers(innings.legalBalls)} />
             <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
             {state.target !== null && <Stat name="Target" value={String(state.target)} />}
           </dl>
         </div>
-        <p className="numeric mt-1.5 text-sm font-medium text-lamp lg:text-base">
+        <p className="numeric relative mt-0.5 text-sm font-bold sideways:text-xs lg:pr-8 xl:text-base">
           {state.result
             ? `${state.result.text}. ${MATCH.record ? "The replay starts again soon." : "Next match starting."}`
             : chase
               ? `Need ${chase.runs} from ${chase.balls} ${chase.balls === 1 ? "ball" : "balls"} at ${chase.rate.toFixed(2)} an over`
               : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
         </p>
-        <WinMeter state={state} />
       </div>
-      <div>
+      <div className="px-3 pt-1.5 pb-2 sideways:py-1 lg:self-center lg:py-3 lg:pr-5 lg:pl-0">
+        <WinMeter state={state} />
         <Players innings={innings} />
         <ThisOver over={innings.overs.at(-1)} />
       </div>
@@ -71,7 +81,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
 
 function ThisOver({ over }: { over: OverSummary | undefined }) {
   return (
-    <div data-part="over" className="mt-2 flex items-center gap-1.5 lg:mt-3">
+    <div data-part="over" className="mt-1.5 flex items-center gap-1.5 sideways:mt-0.5 lg:mt-2.5">
       <span className="shrink-0 text-xs text-dust lg:text-sm">Over {over?.over ?? 1}</span>
       {/* The newest ball always shows. Older ones without room wrap onto a second line, which is cut off. */}
       <ol
@@ -97,20 +107,20 @@ function ThisOver({ over }: { over: OverSummary | undefined }) {
 
 function Score({ runs, wickets }: { runs: number; wickets: number }) {
   return (
-    <p className="mt-1 text-[2.9rem] leading-none sideways:text-[2rem] lg:text-[4rem]">
+    <p className="text-[3.5rem] leading-none sideways:text-[2.1rem] lg:text-[3.6rem] xl:text-[clamp(4rem,6.4vw,6.4rem)]">
       <span className="sr-only">
         {runs} for {wickets}
       </span>
-      <span aria-hidden="true" data-part="digits" className="flex w-fit items-center gap-[0.05em]">
+      <span aria-hidden="true" data-part="digits" className="flex w-fit items-baseline">
         {[...String(runs)].map((digit, index) => (
           // The key includes the digit, so a changed plate is replaced and drops into place.
-          <span key={`${index}-${digit}`} className="plate drop-in">
+          <span key={`${index}-${digit}`} className="digit roll-in">
             {digit}
           </span>
         ))}
-        <span className="font-board text-[0.7em] font-bold text-dust">/</span>
+        <span className="loud px-[0.04em] text-[0.62em] opacity-70">/</span>
         {[...String(wickets)].map((digit, index) => (
-          <span key={`${index}-${digit}`} className="plate drop-in text-cherry-light">
+          <span key={`${index}-${digit}`} className="digit roll-in">
             {digit}
           </span>
         ))}
@@ -122,8 +132,8 @@ function Score({ runs, wickets }: { runs: number; wickets: number }) {
 function Stat({ name, value }: { name: string; value: string }) {
   return (
     <>
-      <dt className="text-dust">{name}</dt>
-      <dd className="text-right font-semibold">{value}</dd>
+      <dt>{name}</dt>
+      <dd className="text-right font-extrabold">{value}</dd>
     </>
   );
 }
@@ -136,7 +146,7 @@ function Players({ innings }: { innings: InningsState }) {
     (card) => card.playerId === innings.strikerId || card.playerId === innings.nonStrikerId,
   );
   return (
-    <div className="numeric mt-2 grid grid-cols-2 gap-x-3 rounded-plate bg-board-dark px-2.5 py-1.5 text-sm lg:gap-x-6 lg:px-4 lg:py-2.5 lg:text-base xl:mt-0">
+    <div className="numeric mt-1.5 grid grid-cols-2 gap-x-4 text-sm sideways:mt-0.5 lg:mt-2 lg:gap-x-6 lg:text-base">
       <ul aria-label="Batters">
         {batters.map((card) => (
           <li key={card.playerId} className="flex justify-between gap-2">
@@ -144,7 +154,7 @@ function Players({ innings }: { innings: InningsState }) {
               {getPlayer(card.playerId).shortName}
               {card.playerId === innings.strikerId && (
                 <>
-                  <span aria-hidden="true" className="text-lamp">
+                  <span aria-hidden="true" className="text-ball">
                     {" "}
                     ●
                   </span>
@@ -183,7 +193,7 @@ function ScoreboardSkeleton({ status }: { status: ConnectionStatus }) {
     <section
       aria-label="Scoreboard"
       aria-busy={status !== "offline"}
-      className="grid min-h-48 place-items-center bg-board p-4 text-center text-dust lg:rounded-lg"
+      className="grid min-h-48 place-items-center bg-night p-4 text-center text-dust sideways:col-span-2 lg:order-2 lg:min-h-36 lg:rounded-2xl"
     >
       {status === "offline"
         ? "You are offline, and no scorecard has been saved on this device yet."

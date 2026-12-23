@@ -13,13 +13,17 @@ export default defineConfig({
       srcDir: "src",
       filename: "sw.ts",
       registerType: "autoUpdate",
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      injectManifest: {
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // Large, and offline there is no new ball to show in it.
+        globIgnores: ["**/scene-*.js"],
+      },
       manifest: {
         name: "Krikbuzz Live",
         short_name: "Krikbuzz",
         description: "Live ball-by-ball T20 scores, predictions and chat",
-        theme_color: "#0b1713",
-        background_color: "#0b1713",
+        theme_color: "#160b1f",
+        background_color: "#160b1f",
         display: "standalone",
         start_url: "/",
         icons: [

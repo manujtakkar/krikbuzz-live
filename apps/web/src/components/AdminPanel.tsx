@@ -35,7 +35,7 @@ export function AdminPanel() {
   }
 
   return (
-    <section aria-labelledby="admin-title" className="mb-3 rounded-lg border border-dashed border-lamp p-3">
+    <section aria-labelledby="admin-title" className="mb-3 rounded-2xl border border-dashed border-lamp p-3">
       <h3 id="admin-title" className="text-lg">
         Bowl a ball now (admin)
       </h3>

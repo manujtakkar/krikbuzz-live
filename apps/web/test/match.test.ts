@@ -20,9 +20,9 @@ describe("the match of a page", () => {
 });
 
 describe("the colours of the teams", () => {
-  it("are gold and blue in every match, and blue for India", () => {
+  it("are orange and blue in every match, and blue for India", () => {
     for (const { teams, record } of MATCHES) {
-      expect(teams.map((team) => teamColor(team.id))).toEqual(["#c88a1a", "#5aa3e8"]);
+      expect(teams.map((team) => teamColor(team.id))).toEqual(["#ff8a3d", "#4cc3ff"]);
       if (record) expect(teams[1].name).toBe("India");
     }
   });

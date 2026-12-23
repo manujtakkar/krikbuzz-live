@@ -93,6 +93,16 @@ export function LiveTab({ view }: { view: FeedView }) {
 const isNewOver = (ball: BallMessage, newer: BallMessage | undefined) =>
   !newer || newer.over !== ball.over || newer.innings !== ball.innings || newer.round !== ball.round;
 
+/** The big moments stand out in a long list. */
+const rowLook = ({ wicket, boundary }: BallMessage) =>
+  wicket
+    ? "bg-cherry text-chalk"
+    : boundary === 6
+      ? "bg-lamp text-night"
+      : boundary === 4
+        ? "bg-board"
+        : "bg-pitch";
+
 function BallRow(props: {
   ball: BallMessage;
   language: Language;
@@ -105,7 +115,7 @@ function BallRow(props: {
   return (
     <li>
       {isOverStart && (
-        <h3 className="numeric mt-3 flex justify-between border-b border-line px-1 pb-1 text-lg text-dust first:mt-0">
+        <h3 className="numeric mt-4 mb-1.5 flex justify-between px-1 text-lg text-chalk first:mt-0">
           <span>Over {ball.over}</span>
           <span>
             {getTeam(ball.battingTeamId).code} {ball.score.runs}/{ball.score.wickets}
@@ -114,25 +124,25 @@ function BallRow(props: {
       )}
       <article
         data-seq={ball.seq}
-        className={`flex gap-3 border-b border-line/50 px-1 py-2.5 ${wasMissed ? "bg-board-dark shadow-[inset_3px_0_0_var(--color-lamp)]" : ""}`}
+        className={`mb-1.5 flex gap-3 rounded-2xl px-3 py-2.5 ${rowLook(ball)} ${wasMissed ? "ring-2 ring-lamp" : ""}`}
       >
         <div className="grid w-11 shrink-0 justify-items-center gap-0.5">
           <button
-            className="rounded-plate"
+            className="rounded-full"
             title="Show this ball again"
             aria-label={`Ball ${ball.ballNumber}, ${spokenLabel(ball.label)}. Show it again`}
             onClick={onReplay}
           >
             <BallChip label={ball.label} />
           </button>
-          <span className="numeric text-xs text-dust">{ball.ballNumber}</span>
+          <span className="numeric text-xs font-medium">{ball.ballNumber}</span>
         </div>
         <div className="min-w-0">
-          <p className="text-sm text-dust">
+          <p className="text-sm">
             {ball.bowler} to {ball.batter}
-            {ball.freeHit && <span className="font-semibold text-lamp"> (free hit)</span>}
+            {ball.freeHit && <span className="font-bold"> (free hit)</span>}
           </p>
-          <p className="leading-snug">
+          <p className={`leading-snug ${ball.wicket || ball.boundary ? "text-lg font-bold" : ""}`}>
             <Commentary ball={ball} language={language} />
           </p>
         </div>

@@ -47,13 +47,13 @@ export function WagonWheel(props: { round: number; innings: InningsState; liveBa
       </div>
       <div className="mt-2 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-3">
         <svg viewBox="0 0 200 200" role="img" aria-label={describe(byZone, total)} className="w-full">
-          <circle cx="100" cy="100" r={RADIUS} fill="#1a5237" stroke="#f5eedc" strokeWidth="1.2" />
+          <circle cx="100" cy="100" r={RADIUS} fill="#1a5237" stroke="#fff6ea" strokeWidth="1.2" />
           <circle
             cx="100"
             cy="100"
             r={RADIUS * 0.5}
             fill="none"
-            stroke="#f5eedc"
+            stroke="#fff6ea"
             strokeOpacity="0.35"
             strokeDasharray="0.1 5"
             strokeLinecap="round"
@@ -81,9 +81,9 @@ export function WagonWheel(props: { round: number; innings: InningsState; liveBa
         </table>
       </div>
       <ul className="mt-1 flex gap-4 text-xs text-dust" aria-hidden="true">
-        <Key name="1, 2 or 3" stroke="#f5eedc" width={1.2} opacity={0.55} />
-        <Key name="Four" stroke="#ffcf5c" width={1.8} opacity={1} />
-        <Key name="Six, over the rope" stroke="#ffcf5c" width={1.8} opacity={1} hasDot />
+        <Key name="1, 2 or 3" stroke="#fff6ea" width={1.2} opacity={0.55} />
+        <Key name="Four" stroke="#ffc53d" width={1.8} opacity={1} />
+        <Key name="Six, over the rope" stroke="#ffc53d" width={1.8} opacity={1} hasDot />
       </ul>
     </section>
   );
@@ -97,12 +97,12 @@ function Shot({ ball }: { ball: BallMessage }) {
     <>
       <path
         d={`M${from}L${to}`}
-        stroke={ball.boundary ? "#ffcf5c" : "#f5eedc"}
+        stroke={ball.boundary ? "#ffc53d" : "#fff6ea"}
         strokeOpacity={ball.boundary ? 1 : 0.55}
         strokeWidth={ball.boundary ? 1.6 : 1}
         strokeLinecap="round"
       />
-      {ball.boundary === 6 && <circle cx={cx} cy={cy} r="2.8" fill="#ffcf5c" />}
+      {ball.boundary === 6 && <circle cx={cx} cy={cy} r="2.8" fill="#ffc53d" />}
     </>
   );
 }

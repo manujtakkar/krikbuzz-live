@@ -22,13 +22,13 @@ export default function ProofPage() {
   return (
     <div className="mx-auto max-w-6xl px-3 pb-12 lg:px-6">
       <header className="flex items-center justify-between gap-3 py-3 lg:py-5">
-        <p className="font-board text-xl leading-none font-extrabold lg:text-3xl">Krikbuzz Live</p>
+        <p className="loud text-xl leading-none lg:text-3xl">Krikbuzz Live</p>
         <a href="/" className="btn btn-quiet">
           Back to the match
         </a>
       </header>
       <main>
-        <h1 className="font-board text-4xl leading-none font-extrabold lg:text-6xl">Test it yourself</h1>
+        <h1 className="loud text-4xl leading-none lg:text-6xl">Test it yourself</h1>
         <p className="mt-2 max-w-2xl text-lg text-dust">
           Do not take our word for it. Each button runs against the live server, from your own device.
         </p>

@@ -1,7 +1,11 @@
 import { useEffect, useRef } from "react";
 import { MATCHES, pathOf, scoreOf, type MatchInfo, type MatchScore } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
+import { WorldScores } from "./WorldScores";
 import type { Feed } from "../lib/feed";
+
+const CHIP =
+  "grid h-11 min-w-44 content-center rounded-xl bg-night px-3 lg:bg-pitch text-dust hover:bg-board focus-visible:-outline-offset-3 sideways:h-10";
 
 /** Every match with its score, always in sight. A link opens the page of that match. */
 export function MatchList(props: { feed: Feed; isOffline: boolean; className?: string }) {
@@ -23,7 +27,7 @@ export function MatchList(props: { feed: Feed; isOffline: boolean; className?: s
                 ref={isCurrent ? current : null}
                 href={pathOf(match.id)}
                 aria-current={isCurrent ? "page" : undefined}
-                className="grid h-11 min-w-44 content-center rounded-t-md bg-pitch px-2.5 text-dust hover:bg-board-dark focus-visible:-outline-offset-3 aria-[current=page]:bg-board aria-[current=page]:text-chalk sideways:h-10 sideways:rounded-md lg:rounded-md lg:ring-1 lg:ring-line lg:ring-inset"
+                className={`${CHIP} aria-[current=page]:bg-chalk aria-[current=page]:text-night`}
               >
                 <Occasion match={match} result={scores.get(match.id)?.result} isOffline={isOffline} />
                 <Score match={match} score={scores.get(match.id)} />
@@ -31,6 +35,9 @@ export function MatchList(props: { feed: Feed; isOffline: boolean; className?: s
             </li>
           );
         })}
+        <li className="shrink-0 empty:hidden">
+          <WorldScores className={CHIP} />
+        </li>
       </ul>
     </nav>
   );
@@ -70,7 +77,7 @@ function Occasion(props: { match: MatchInfo; result?: string | null; isOffline: 
         <>
           <span
             aria-hidden="true"
-            className={`mx-0.5 size-2 rounded-full ${isOffline ? "bg-dust" : "bg-cherry-light"}`}
+            className={`mx-0.5 size-2 rounded-full ${isOffline ? "bg-dust" : "bg-ball"}`}
           />
           {result ?? (isOffline ? "Demo match" : "Demo match, live")}
         </>
@@ -89,9 +96,9 @@ function Score({ match, score }: { match: MatchInfo; score: MatchScore | undefin
       {innings.map(({ teamId, runs, wickets, overs }, index) => {
         const isBatting = index === innings.length - 1;
         return (
-          <span key={teamId} className={isBatting ? "font-semibold text-chalk" : ""}>
+          <span key={teamId} className={isBatting ? "font-bold in-[a:not([aria-current])]:text-chalk" : ""}>
             {codeOf(teamId)} {runs}/{wickets}
-            {isBatting && <span className="font-normal text-dust"> ({overs})</span>}
+            {isBatting && <span className="font-normal"> ({overs})</span>}
           </span>
         );
       })}
