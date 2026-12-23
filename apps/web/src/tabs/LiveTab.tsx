@@ -18,7 +18,7 @@ import { useStore } from "../lib/store";
 /** Newest ball first. */
 export function LiveTab({ view }: { view: FeedView }) {
   const session = useStore(sessionStore);
-  const { balls, summaries } = view.feed;
+  const { snapshot, balls, summaries } = view.feed;
   const list = useRef<HTMLDivElement>(null);
   const newBalls = useSteadyScroll(list, balls);
   const round = balls.at(-1)?.round;
@@ -54,12 +54,12 @@ export function LiveTab({ view }: { view: FeedView }) {
         />
       )}
       {latestSummary && (
-        // Open while the innings break is fresh. The key makes a new summary start open again.
+        // Open while the end of the innings is fresh. The key makes a new summary start open again.
         <div key={`${latestSummary.round}-${latestSummary.innings}`} className="mb-3">
           <SummaryCard
             summary={latestSummary}
             round={round ?? latestSummary.round}
-            isOpen={balls.length > 0 && balls.at(-1)!.over <= 2}
+            isOpen={snapshot?.state.status === "complete" || (balls.length > 0 && balls.at(-1)!.over <= 2)}
           />
         </div>
       )}

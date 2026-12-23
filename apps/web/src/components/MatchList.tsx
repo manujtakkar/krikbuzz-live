@@ -24,7 +24,7 @@ export function MatchList({ feed, className = "" }: { feed: Feed; className?: st
                 aria-current={isCurrent ? "page" : undefined}
                 className="grid h-11 min-w-44 content-center rounded-t-md bg-pitch px-2.5 text-dust hover:bg-board-dark focus-visible:-outline-offset-3 aria-[current=page]:bg-board aria-[current=page]:text-chalk sideways:h-10 sideways:rounded-md lg:rounded-md lg:ring-1 lg:ring-line lg:ring-inset"
               >
-                <Occasion match={match} />
+                <Occasion match={match} result={scores.get(match.id)?.result} />
                 <Score match={match} score={scores.get(match.id)} />
               </a>
             </li>
@@ -35,8 +35,11 @@ export function MatchList({ feed, className = "" }: { feed: Feed; className?: st
   );
 }
 
-/** What is played here, and whether it happens now or is an old match that is played again. */
-function Occasion({ match: { record } }: { match: MatchInfo }) {
+/**
+ * What is played here, and whether it happens now or is an old match that is played again. When it is
+ * over, the result takes this place.
+ */
+function Occasion({ match: { record }, result }: { match: MatchInfo; result?: string | null }) {
   return (
     <span className="flex items-center gap-1.5 text-xs leading-4 whitespace-nowrap">
       {record ? (
@@ -54,13 +57,13 @@ function Occasion({ match: { record } }: { match: MatchInfo }) {
           </svg>
           <span>
             <span className="sr-only">Replay, </span>
-            {record.event} {record.date.slice(0, 4)}
+            {result ?? `${record.event} ${record.date.slice(0, 4)}`}
           </span>
         </>
       ) : (
         <>
           <span aria-hidden="true" className="mx-0.5 size-2 rounded-full bg-cherry-light" />
-          Demo match, live
+          {result ?? "Demo match, live"}
         </>
       )}
     </span>

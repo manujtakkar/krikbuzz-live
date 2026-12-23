@@ -445,6 +445,27 @@ test("lists every match with its score, and each match has a page of its own", a
   await expect(status(page)).toHaveText("Live");
 });
 
+test("the result and the final scorecard of a replay stay for a while", async ({ page, request }) => {
+  const match = "/api/matches/ind-pak-2022";
+  const headers = await adminHeaders(request);
+  for (;;) {
+    const { state } = (await (await request.get(match)).json()).snapshot;
+    if (state.status === "complete") break;
+    // The last overs one ball at a time, because one ball too many would start the next round.
+    const isNearEnd = state.innings.length === 2 && state.innings[1].legalBalls >= 110;
+    const data = { count: isNearEnd ? 1 : 6 };
+    expect((await request.post(`${match}/simulate`, { headers, data })).ok()).toBe(true);
+  }
+  await openLive(page, "/m/ind-pak-2022");
+  const result = "India won by 4 wickets";
+  await expect(page.getByRole("navigation", { name: "Matches" })).toContainText(result);
+  await expect(page.getByRole("region", { name: "Scoreboard" })).toContainText(
+    `${result}. The replay starts again soon.`,
+  );
+  await openTab(page, "Scorecard");
+  await expect(page.getByRole("row", { name: /Virat Kohli not out 82 53 6 4/ })).toBeVisible();
+});
+
 test("an address without a match leads to the matches", async ({ page }) => {
   await page.goto("/m/unknown");
   await expect(page.getByRole("heading", { name: "There is no match at this address" })).toBeVisible();

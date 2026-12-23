@@ -53,16 +53,15 @@ export async function bowlNextBall(
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!match) throw matchNotFound();
 
-    const now = Date.now();
-    const sinceLastBall = now - match.lastBallAt;
-    if (options.minGapMs && sinceLastBall >= 0 && sinceLastBall < options.minGapMs) {
-      return { waitMs: options.minGapMs - sinceLastBall };
-    }
-
-    // A finished match rolls straight into the next round, so the feed never pauses.
+    const source = sourceOf(matchId);
+    // A finished match rolls into the next round.
     const isNewRound = match.state.status === "complete";
     const round = isNewRound ? match.round + 1 : match.round;
-    const source = sourceOf(matchId);
+
+    const now = Date.now();
+    const sinceLastBall = now - match.lastBallAt;
+    const gapMs = options.minGapMs && Math.max(options.minGapMs, isNewRound ? source.restMs : 0);
+    if (gapMs && sinceLastBall >= 0 && sinceLastBall < gapMs) return { waitMs: gapMs - sinceLastBall };
     const before = isNewRound ? source.firstState(round) : match.state;
 
     const delivery = source.nextBall(before, round, options.outcome);

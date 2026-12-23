@@ -221,6 +221,10 @@ describe("on the server", () => {
     await app.bowlMany(id, length);
     expect((await getMatch(db, id)).state).toMatchObject({ status: "complete", result });
 
+    // The timer leaves the final score up for half a minute. An admin can go on at once.
+    const rest = await app.bowl(id, { minGapMs: 5_000 });
+    expect("waitMs" in rest && rest.waitMs).toBeGreaterThan(25_000);
+    expect(sourceOf("demo").restMs, "the demo match must always be live").toBe(0);
     const next = await app.bowlBall(id);
     expect(next).toMatchObject({
       seq: length + 1,

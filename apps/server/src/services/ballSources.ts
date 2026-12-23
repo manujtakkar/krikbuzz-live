@@ -20,14 +20,17 @@ import { firstState, nextRecordedBall, type Recording } from "./recordings";
 export interface BallSource {
   /** How many rounds are different. After the last one, the first is played again. */
   rounds: number;
+  /** How long the final score stays before the next round starts. */
+  restMs: number;
   firstState(round: number): MatchState;
   /** The ball that follows this state. An admin may choose what happens on it. */
   nextBall(state: MatchState, round: number, outcome?: ForcedOutcome): Delivery;
 }
 
-/** The demo match: plays the four seeded scripts. */
+/** The demo match: plays the four seeded scripts. It is always live, so it never rests. */
 const simulator: BallSource = {
   rounds: MATCH_SCRIPTS.length,
+  restMs: 0,
   firstState: (round) => createMatchState(scriptForRound(round).battingFirstTeamId),
   nextBall: (state, round, outcome) => nextDelivery(state, scriptForRound(round).seed, outcome),
 };
@@ -45,6 +48,7 @@ const replays = new Map(
       matchId,
       {
         rounds: 1,
+        restMs: 30_000,
         firstState: () => firstState(recording, teams),
         nextBall: (state) => nextRecordedBall(recording, state),
       },
