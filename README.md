@@ -4,18 +4,18 @@ A live cricket match centre for the phone, with several matches at once. Every b
 
 **[Watch the match](https://krikbuzz-live-production-ffdae962.up.railway.app)** or **[test our claims yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)**. Watching needs no account.
 
-![A six on the live ground, with the scoreboard, the commentary and a card that says "You missed 3 balls"](docs/images/live.jpg)
+![A six on the live ground, with four matches in the list at the top, the scoreboard, the commentary and a card that says "You missed 3 balls"](docs/images/live.jpg)
 
 ## Try this first
 
 1. **Open the match on a phone.** Two invented teams play for ever, one ball every 2.5 seconds. Tap an older ball in the list to see it again on the ground.
 2. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
 3. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
-4. **Press हिन्दी, then Listen.** The commentary comes in two languages, and as radio with the sound of the crowd.
+4. **Press हिन्दी, then Listen.** The line above the ground changes at once. The commentary comes in two languages, and as radio with the sound of the crowd.
 5. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
 6. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
 
-![Four phone screens: the live ground, the same in Hindi, an answer and a refusal from Ask, and the run chart](docs/images/phones.jpg)
+![Four phone screens: a six in the demo match, a wicket in the final of 2024 with its commentary in Hindi, an answer and a refusal from Ask, and the run chart of that final](docs/images/phones.jpg)
 
 ## What is different here
 
