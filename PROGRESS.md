@@ -155,7 +155,9 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
 - [x] 11. Prediction moment: the card flips to show the runs, bucket and points. Confetti only for 10 points. Animate the fan's leaderboard move and announce the result once.
       Done: the card says "Your call 6–10", turns over and says "9 runs (6–10), +10 points, Rank 13 → 2", in 1.9 s. Big over the ground, small on the line of the over in the scoreboard on Chat, Predict and Ask, and standing still with reduced motion. 60 frames per second on a CPU slowed down 6 times (117 frames, the longest 16.8 ms). Rows of the leaderboard glide, and the fan's own row shows the places it moved.
       Fixed on the way: an earlier result went back to "Waiting" when the next one came, predictions for overs that were never bowled kept waiting until a reload, and long lists hid a fan below place 20.
-- [ ] 12. Rerun the 50-client test locally with every client sending reactions.
+- [x] 12. Rerun the 50-client test locally with every client sending reactions.
+      `npm run loadtest -- --clients 50 --seconds 60 --reactions 5` against the production image with 1 CPU, 512 MB, Postgres and Redis: 28 balls, 1,350 of 1,350 deliveries, none missing, repeated or out of order. Slowest ball 4 ms after the first client and 10 ms after the server wrote it. 14,500 reactions sent, 14,500 counted, at most 61 messages to each client in 60 s. 4% of the CPU, 82 MB.
+      Also with 3,000 clients (15,000 reactions a second, 14 s): 20,864 deliveries, none missing, slowest 60 ms, about a third of the CPU, 112 MB.
 
 ### Part C: Bonuses and evidence
 

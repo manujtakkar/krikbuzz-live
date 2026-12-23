@@ -4,11 +4,13 @@
  *   npm run loadtest -- --url http://localhost:3000 --clients 50 --seconds 60 [--churn 5] [--match demo]
  *
  * --churn makes that many clients disconnect and reconnect with `since` during the run.
+ * --reactions makes every client send that many reactions a second. The server counts 5 at most.
  * --gap is the longest time allowed between two balls, in ms.
- * Exits with code 1 if a ball is lost, duplicated or out of order, if the slowest takes over 1 s, or if
- * the match pauses for longer than allowed.
+ * Exits with code 1 if a ball is lost, duplicated or out of order, if the slowest takes over 1 s, if the
+ * match pauses for longer than allowed, or if the totals of the reactions come more than once a second.
  */
 import { parseArgs } from "node:util";
+import type { ReactionMessage, ServerMessage } from "@krikbuzz/shared";
 import WebSocket from "ws";
 
 const LIMIT_MS = 1_000;
@@ -19,6 +21,7 @@ const { values } = parseArgs({
     clients: { type: "string", default: "50" },
     seconds: { type: "string", default: "60" },
     churn: { type: "string", default: "0" },
+    reactions: { type: "string", default: "0" },
     match: { type: "string", default: "demo" },
     gap: { type: "string", default: "3000" },
   },
@@ -26,6 +29,7 @@ const { values } = parseArgs({
 const clientCount = Number(values.clients);
 const seconds = Number(values.seconds);
 const churnCount = Math.min(Number(values.churn), clientCount);
+const reactionsPerSecond = Number(values.reactions);
 const base = values.url.replace(/\/$/, "").replace(/^http/, "ws");
 
 interface Receipt {
@@ -40,6 +44,9 @@ interface Receipt {
 
 class LoadClient {
   readonly receipts: Receipt[] = [];
+  /** How many reactions each total had that this client got. */
+  readonly totals: number[] = [];
+  reactionsSent = 0;
   startSeq = 0;
   reconnects = 0;
   unexpectedCloses = 0;
@@ -57,18 +64,15 @@ class LoadClient {
       let liveFrom = 0;
       ws.on("message", (data) => {
         const at = Date.now();
-        const message = JSON.parse(String(data)) as {
-          type: string;
-          seq: number;
-          ts: number;
-          lastSeq: number;
-        };
+        const message = JSON.parse(String(data)) as ServerMessage;
         if (message.type === "state") {
           liveFrom = message.lastSeq + 1;
           if (!isReconnect) this.startSeq = message.lastSeq;
           resolve();
         } else if (message.type === "ball") {
           this.receipts.push({ seq: message.seq, at, ts: message.ts, isReplay: message.seq < liveFrom });
+        } else if (message.type === "reactions") {
+          this.totals.push(Object.values(message.counts).reduce((sum, count) => sum + count, 0));
         }
       });
       ws.on("error", reject);
@@ -78,6 +82,12 @@ class LoadClient {
         setTimeout(() => void this.connect().catch(() => {}), 500);
       });
     });
+  }
+
+  react(): void {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: "reaction", reaction: "fire" } satisfies ReactionMessage));
+    this.reactionsSent += 1;
   }
 
   async churn(offlineMs: number): Promise<void> {
@@ -119,8 +129,16 @@ const churns = clients.slice(0, churnCount).map(async (client, index) => {
   await sleep((seconds * 1000 * (index + 1)) / (churnCount + 2));
   await client.churn(4_000);
 });
+const taps = clients.map(async (client) => {
+  // Everybody taps at their own time.
+  await sleep(Math.random() * 1000);
+  for (let left = (seconds - 2) * reactionsPerSecond; left > 0; left--) {
+    client.react();
+    await sleep(1000 / reactionsPerSecond);
+  }
+});
 await sleep(seconds * 1000);
-await Promise.all(churns);
+await Promise.all([...churns, ...taps]);
 
 // The last ball every client must have is the newest one seen anywhere; allow a moment for it to land.
 const lastSeq = Math.max(...clients.map((client) => client.receipts.at(-1)?.seq ?? 0));
@@ -173,11 +191,22 @@ console.log(
   `Longest time between two balls: ${gap} ms at the server, ${longestGap(firstArrival)} ms on arrival`,
 );
 
+const mostTotals = Math.max(...clients.map((client) => client.totals.length));
+if (reactionsPerSecond > 0) {
+  const sent = clients.reduce((sum, client) => sum + client.reactionsSent, 0);
+  // Every client gets the same totals, so the one that got the most shows what the server has counted.
+  const counted = Math.max(...clients.map(({ totals }) => totals.reduce((sum, count) => sum + count, 0)));
+  console.log(
+    `Reactions: ${sent} sent, ${counted} counted, at most ${mostTotals} messages to each client in ${seconds} s`,
+  );
+}
+
 // Server time is only comparable when both clocks are the same machine's.
 const isLocal = /\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(base);
 if (!isLocal) console.log("(The second line includes any difference between the two clocks.)");
 const tooSlow = slowest > LIMIT_MS || (isLocal && slowestTs > LIMIT_MS);
 const isPaused = gap > Number(values.gap);
-const failed = ballCount === 0 || missing + duplicates + outOfOrder > 0 || tooSlow || isPaused;
+const isNoisy = mostTotals > seconds + 2;
+const failed = ballCount === 0 || missing + duplicates + outOfOrder > 0 || tooSlow || isPaused || isNoisy;
 console.log(failed ? "\nFAIL" : "\nPASS: every ball reached every client within 1 s");
 process.exit(failed ? 1 : 0);
