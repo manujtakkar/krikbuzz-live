@@ -2,7 +2,8 @@ import { DEMO_MATCH } from "@krikbuzz/shared";
 import { api } from "./api";
 import { MATCH } from "./currentMatch";
 
-export type AlertState = "unavailable" | "off" | "on" | "blocked";
+/** On an iPhone, "install first": Apple allows alerts only for apps on the Home Screen. */
+export type AlertState = "unavailable" | "install first" | "off" | "on" | "blocked";
 
 /**
  * The matches with alerts on this device. A browser has one subscription for the whole site, so it cannot
@@ -17,12 +18,14 @@ const otherMatches = () => readMatches().filter((id) => id !== MATCH.id);
 let publicKey: string | null = null;
 
 export async function getAlertState(): Promise<AlertState> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    return "unavailable";
-  }
+  const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Only iPhones and iPads have this value. It is false in the browser and true in an installed app.
+  const canInstall = (navigator as { standalone?: boolean }).standalone === false;
+  if (!canPush && !canInstall) return "unavailable";
   try {
     publicKey = (await api.pushConfig()).publicKey;
     if (!publicKey) return "unavailable";
+    if (!canPush) return "install first";
     if (Notification.permission === "denied") return "blocked";
     const registration = await navigator.serviceWorker.getRegistration();
     const subscription = await registration?.pushManager.getSubscription();

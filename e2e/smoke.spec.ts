@@ -524,6 +524,24 @@ test("wicket alerts are for one match, and the others keep theirs", async ({ pag
   expect(sent).toEqual(["POST ind-sa-2024", "POST demo", "DELETE demo", "DELETE ind-sa-2024"]);
 });
 
+test("an iPhone is told to install the app first, because Apple allows alerts only there", async ({
+  page,
+}) => {
+  // What Safari on an iPhone looks like to the app.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "PushManager");
+    Object.assign(navigator, { standalone: false });
+  });
+  await page.route("**/api/push/config", (route) => route.fulfill({ json: { publicKey: "a-key" } }));
+  await openLive(page);
+  await page.getByRole("button", { name: "Wicket alerts" }).click();
+  const steps = page.getByRole("dialog", { name: "Wicket alerts on an iPhone" });
+  await expect(steps.getByRole("listitem")).toHaveCount(3);
+  await expectAccessible(page, "install steps");
+  await steps.getByRole("button", { name: "Close" }).click();
+  await expect(steps).toBeHidden();
+});
+
 test("the proof page passes its own tests", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/proof");

@@ -46,7 +46,7 @@ export function LoginDialog() {
         loginPrompt.set(null);
         error.clear();
       }}
-      className="m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-lg bg-board-dark p-5 text-chalk backdrop:bg-night/80"
+      className="dialog"
     >
       <form onSubmit={(event) => void submit(event)} className="grid gap-3">
         <h2 id="login-title" className="text-2xl">
