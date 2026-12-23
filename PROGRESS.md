@@ -166,7 +166,8 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
       Fixed: iPhones had no "Alerts" button outside the installed app, and now it shows how to install it. Without Dictation, the app said "not heard clearly", and now it says that speech does not work there. The phone steps are in [WALKTHROUGH.md](docs/WALKTHROUGH.md#check-it-on-your-phones).
 - [x] 14. Add GitHub Actions for lint, typecheck, tests and build, with a README badge.
       [ci.yml](.github/workflows/ci.yml) runs on every push. All its steps passed in a Linux container with 2 CPUs, like a runner on GitHub, on 24 December: lint 7 s, typecheck 6 s, 914 tests in 98 s, 785 server tests on real Postgres and Redis in 68 s, build, 40 browser tests in 67 s. The result on GitHub itself can only be seen by the owner, because the repository is private.
-- [ ] 15. Update the README with the live link, screenshots, architecture, latest load test results, and a checklist linking every requirement (M1-M7, G1, G2, bonuses) to its code.
+- [x] 15. Update the README with the live link, screenshots, architecture, latest load test results, and a checklist linking every requirement (M1-M7, G1, G2, bonuses) to its code.
+      The main picture is a real six on the live link. Three moving pictures show the effects, recorded from the app. Found while taking them: a fan who had predicted on another phone was told "already predicted", but not which band. Fixed, with a browser test.
 - [ ] 16. Update docs/API.md, DECISIONS.md and WALKTHROUGH.md. Include a 2-minute demo script using two phones and simple answers on reconnect replay, stopping invented stats, and what breaks at 100,000 fans.
 
 ### Part D: Final check

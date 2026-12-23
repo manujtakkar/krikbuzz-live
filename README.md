@@ -6,18 +6,33 @@ A live cricket match centre for the phone, with several matches at once. Every b
 
 **[Watch the match](https://krikbuzz-live-production-ffdae962.up.railway.app)** or **[test our claims yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)**. Watching needs no account.
 
-![A six on the live ground, with four matches in the list at the top, the scoreboard, the commentary and a card that says "You missed 3 balls"](docs/images/live.jpg)
+![A six in the live match: the ball has broken the glass of the screen, above the scoreboard, the ground and the commentary, with a card that says "You missed 3 balls"](docs/images/live.jpg)
 
 ## Try this first
 
-1. **Open the match on a phone.** Two invented teams play for ever, one ball every 2.2 seconds. Tap an older ball in the list to see it again on the ground.
+1. **Open the match on a phone and wait for a six.** Two invented teams play for ever, one ball every 2.2 seconds. A six comes about every 45 seconds, flies out of the ground and breaks the glass of your screen. Then tap 🔥 with everyone else.
 2. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
 3. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
 4. **Press हिन्दी, then Listen.** The line above the ground changes at once. The commentary comes in two languages, and as radio with the sound of the crowd.
 5. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
 6. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
 
-![Four phone screens: a six in the demo match, a wicket in the final of 2024 with its commentary in Hindi, an answer and a refusal from Ask, and the run chart of that final](docs/images/phones.jpg)
+![Four phone screens: ten points for a prediction and the leaderboard, a wicket in the final of 2024 in Hindi, an answer and a refusal from Ask, and the run chart of that final](docs/images/phones.jpg)
+
+## Match effects
+
+<p>
+  <img src="docs/images/six.gif" width="32%" alt="A six: the ball flies at the screen and breaks the glass, and the reactions of the crowd float up">
+  <img src="docs/images/wicket.gif" width="32%" alt="A wicket: the ball hits the stumps, which shatter">
+  <img src="docs/images/prediction.gif" width="32%" alt="A prediction card turns over: 6 runs, 10 points, with confetti">
+</p>
+
+- **A six breaks the glass on the side where it was hit.** The server stores the direction with the ball, so every fan sees the same six.
+- **A wicket shatters the stumps,** shakes the scoreboard a little, and phones that can do so vibrate.
+- **A prediction is a card that turns over,** with the runs, the points and the new rank. Only an exact one gets confetti.
+- **The crowd is live.** Reactions from all phones are added up once a second and fill a noise meter.
+
+All of it is drawn on one canvas by our own code, in under 2 seconds. It never blocks a tap, and it never plays for balls that a fan missed. One switch turns it off, and with reduced motion only a quiet highlight is left.
 
 ## What is different here
 
@@ -32,72 +47,81 @@ A live cricket match centre for the phone, with several matches at once. Every b
 
 ## What we measured
 
-| Test                                                            | Result                                                                                                          |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Live link, 50 clients for 60 seconds, with four matches running | All 1,200 deliveries, in order, at most 62 ms after the first client and 234 ms after the server wrote the ball |
-| Live link, back after 8 seconds without network                 | All missed balls in order, 31 ms after the connection opened                                                    |
-| One server with 1 CPU and 512 MB of memory                      | 25,000 fans at once. The last one had each ball after 223 ms                                                    |
-| 20 clients read all of 250,000 balls while 50 fans watch        | All complete and in order. Live balls took 77 ms at most, and the server used 153 MB                            |
-| 3,000 fans predict at the same time                             | 1,100 predictions a second, and never more than 2.6 seconds between two balls                                   |
-| Redis is frozen for 9 seconds                                   | The match goes on, with 2.5 seconds between two balls at most and none lost                                     |
-| The server that runs the match is killed just before a ball     | Another one bowls it, with 2.5 seconds between two balls at most in 5 tries                                     |
+| On the live link                                  | Result                                                                                                    |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 50 clients for 60 seconds                         | All 1,350 deliveries, in order. The slowest came 524 ms after the first client and 642 ms after the write |
+| One ball every 2.2 seconds, watched for 5 minutes | 136 balls, and never more than 2.6 seconds between two                                                    |
+| Back after 8 seconds without network              | All missed balls in order, 31 ms after the connection opened                                              |
+| The rules, as a new fan meets them                | 11 of 11 passed: signup, login, prediction, a second one, chat limits, abuse, `simulate`, reconnect       |
+
+| On one server with 1 CPU and 512 MB, like the live one   | Result                                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 25,000 fans at once                                      | The last one had each ball after 223 ms                                              |
+| 3,000 fans send 15,000 reactions a second                | All 20,864 deliveries in order, 60 ms at most, with a third of the CPU               |
+| 20 clients read all of 250,000 balls while 50 fans watch | All complete and in order. Live balls took 77 ms at most, and the server used 153 MB |
+| 3,000 fans predict at the same time                      | 1,100 predictions a second, and never more than 2.6 seconds between two balls        |
+| Redis is frozen for 9 seconds                            | The match goes on, with 2.5 seconds between two balls at most and none lost          |
+| The server that runs the match is killed                 | A second one bowls the next ball, with 2.5 seconds between two balls at most         |
 
 [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) says how, and what would break first with 100,000 fans.
 
-## Every requirement, and how to check it
+## Every requirement, with its code and its tests
 
-| Requirement                                                                 | See it                                                                                               | Tests                                                                                                     |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Accounts, with roles checked on the server                                  | Sign up. `/simulate` answers 403 to a fan                                                            | [auth](apps/server/test/auth.test.ts)                                                                     |
-| Every delivery stored with a number, and a correct scoreboard               | [The balls](https://krikbuzz-live-production-ffdae962.up.railway.app/api/matches/demo/balls?last=30) | [engine](packages/shared/test/engine.test.ts), [200 full matches](packages/shared/test/simulator.test.ts) |
-| Every ball to every client within a second, and replay after a lost network | "Fill the ground" and "Lose the network"                                                             | [realtime](apps/server/test/realtime.test.ts), `npm run loadtest`                                         |
-| Predictions: locked at the start of the over, one per fan, live leaderboard | Predict, and "Tap ten times"                                                                         | [predictions](apps/server/test/predictions.test.ts)                                                       |
-| Chat: realtime, 5 messages in 10 seconds, moderated                         | Chat. A sixth message gets 429, a rude one 422                                                       | [chat](apps/server/test/chat.test.ts), [moderation](apps/server/test/moderation.test.ts)                  |
-| A line of commentary for every ball, from its data only                     | Live, and "Be the AI"                                                                                | [the check](apps/server/test/voices.test.ts), [the service](apps/server/test/commentary.test.ts)          |
-| Answers from stored data, or a refusal                                      | Ask                                                                                                  | [answers](apps/server/test/ask.test.ts), [165 questions](apps/server/test/askRouter.test.ts)              |
-| Mobile layout, loading, empty and error states, keyboard and screen reader  | A phone, upright and sideways                                                                        | [browser tests](e2e/smoke.spec.ts), with an accessibility check of every tab at four sizes                |
-| Two servers connected by Redis                                              | One server is enough for the live link. The tests run two                                            | [redis](apps/server/test/redis.test.ts)                                                                   |
-| Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/inningsSummary.test.ts)                                                        |
-| Bonus: wicket alerts                                                        | Alerts                                                                                               | [push](apps/server/test/push.test.ts)                                                                     |
-| Bonus: installable, with the scorecard offline                              | Turn on flight mode and open the app again                                                           | [browser tests](e2e/smoke.spec.ts)                                                                        |
-| Bonus: ask by voice                                                         | Ask, then Speak                                                                                      | [browser tests](e2e/smoke.spec.ts), with a stand-in for the microphone                                    |
+|       | Requirement, and how to see it                                                                                                                                                                                                       | Code                                                                                                                                                                                                                                                  | Tests                                                                                                                                                  |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1    | **Accounts, with roles checked on the server.** Sign up. `simulate` answers 403 to a fan                                                                                                                                             | [auth](apps/server/src/services/auth.ts), [guards](apps/server/src/http.ts), [routes](apps/server/src/routes/auth.ts)                                                                                                                                 | [auth](apps/server/test/auth.test.ts)                                                                                                                  |
+| M2    | **Every ball stored with a number, and a correct scoreboard.** Look at [the balls](https://krikbuzz-live-production-ffdae962.up.railway.app/api/matches/demo/balls?last=30)                                                          | [bowling](apps/server/src/services/bowling.ts), [engine](packages/shared/src/engine.ts), [tables](apps/server/src/db/schema.ts)                                                                                                                       | [engine](packages/shared/test/engine.test.ts), [200 full matches](packages/shared/test/simulator.test.ts), [bowling](apps/server/test/bowling.test.ts) |
+| M3    | **Every ball to every fan within a second, and replay after a lost network.** Press "Send in 50 fans" and "Cut my connection" on [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)                  | [hub](apps/server/src/realtime/hub.ts), [history](apps/server/src/services/history.ts), [client](apps/web/src/lib/matchFeed.ts)                                                                                                                       | [realtime](apps/server/test/realtime.test.ts), [load test](scripts/loadtest.ts)                                                                        |
+| M4    | **Predictions, locked at the start of the over, one for each fan, with a live leaderboard.** Predict, then press "Send 10 predictions at once" on [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof) | [predictions](apps/server/src/services/predictions.ts), [locks](apps/server/src/db/locks.ts), [points](packages/shared/src/predictions.ts), [tab](apps/web/src/tabs/PredictTab.tsx)                                                                   | [predictions](apps/server/test/predictions.test.ts)                                                                                                    |
+| M5    | **Chat for each match, 5 messages in 10 seconds, moderated.** A sixth message gets 429, a rude one 422                                                                                                                               | [chat](apps/server/src/services/chat.ts), [filter](apps/server/src/ai/abuseFilter.ts), [AI check](apps/server/src/ai/moderation.ts), [tab](apps/web/src/tabs/ChatTab.tsx)                                                                             | [chat](apps/server/test/chat.test.ts), [130 messages](apps/server/test/moderation.test.ts)                                                             |
+| M6    | **A line for every ball from its data only, and answers from stored data or a refusal.** Try "Be the AI" on [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof), and Ask                              | [commentary](apps/server/src/services/commentary.ts), [the check](apps/server/src/ai/check.ts), [Ask](apps/server/src/services/ask.ts), [its rules](apps/server/src/services/askRouter.ts), [its functions](apps/server/src/services/askFunctions.ts) | [the check](apps/server/test/voices.test.ts), [40 questions](apps/server/test/askQuestions.test.ts), [165 more](apps/server/test/askRouter.test.ts)    |
+| M7    | **Made for the phone, with loading, empty and error states, for keyboards and screen readers.** Hold the phone upright and sideways                                                                                                  | [app](apps/web/src/App.tsx), [styles](apps/web/src/styles.css), [announcements](apps/web/src/components/Announcer.tsx)                                                                                                                                | [browser tests](e2e/smoke.spec.ts)                                                                                                                     |
+| G1    | **Two servers connected by Redis.** The live link needs only one. The tests run two                                                                                                                                                  | [bus](apps/server/src/infra/bus.ts), [lease](apps/server/src/infra/lease.ts), [timer](apps/server/src/services/runner.ts)                                                                                                                             | [redis](apps/server/test/redis.test.ts)                                                                                                                |
+| G2    | **An innings summary with 3 highlights.** Open "First innings in brief" in the Live tab                                                                                                                                              | [summary](apps/server/src/services/inningsSummary.ts), [card](apps/web/src/components/SummaryCard.tsx)                                                                                                                                                | [summary](apps/server/test/inningsSummary.test.ts)                                                                                                     |
+| Bonus | **Wicket alerts.** Tap Alerts                                                                                                                                                                                                        | [server](apps/server/src/services/push.ts), [phone](apps/web/src/lib/push.ts), [service worker](apps/web/src/sw.ts)                                                                                                                                   | [push](apps/server/test/push.test.ts)                                                                                                                  |
+| Bonus | **Installable, with the scorecard offline.** Turn on flight mode and open the app again                                                                                                                                              | [service worker](apps/web/src/sw.ts), [saved scorecard](apps/web/src/lib/offline.ts), [manifest](apps/web/vite.config.ts)                                                                                                                             | [browser tests](e2e/smoke.spec.ts)                                                                                                                     |
+| Bonus | **Ask by voice.** Ask, then Speak                                                                                                                                                                                                    | [voice](apps/web/src/lib/voice.ts), [tab](apps/web/src/tabs/AskTab.tsx)                                                                                                                                                                               | [browser tests](e2e/smoke.spec.ts)                                                                                                                     |
+| Extra | **Match effects and live reactions**                                                                                                                                                                                                 | [manager](apps/web/src/effects/manager.ts), [glass](apps/web/src/effects/glass.ts), [reactions](apps/server/src/realtime/reactions.ts)                                                                                                                | [effects](e2e/effects.spec.ts), [reactions](apps/server/test/reactions.test.ts)                                                                        |
 
 ![The page "Test it yourself", with 250 of 250 deliveries passed and an invented fifty refused](docs/images/proof.jpg)
 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Browser
-    UI[React PWA] --> SW[Service worker<br/>offline page, push alerts]
+    direction LR
+    SW[Service worker<br/>offline page, push alerts] ~~~ UI[React app] --> FX[Match effects<br/>one canvas]
   end
-  UI -- REST --> API
-  UI -- "WebSocket /ws?since=seq" --> Hub
   subgraph Node["One Node process (run one or several)"]
-    Runner[A runner for each match<br/>demo: every 2.2 s] --> Bowl
-    API[Fastify routes] -- simulate --> Bowl[bowlNextBall<br/>one transaction]
-    Bowl --> After[After the ball:<br/>commentary, summary, push]
-    Hub[Realtime hub<br/>replay, then live]
+    Hub[Realtime hub<br/>replay, then live,<br/>reactions once a second]
+    API[REST routes]
+    Runner[A timer for each match<br/>demo: every 2.2 s]
+    Bowl[Bowl a ball<br/>one transaction]
+    After[After the ball<br/>commentary, summary, push]
   end
-  Bowl -- commit --> DB[(Postgres<br/>or PGlite)]
-  Bowl -- publish --> Bus{{Event bus<br/>Redis or memory}}
+  Browser -- REST --> API
+  Browser <-- "WebSocket /ws?since=seq" --> Hub
+  API -- simulate --> Bowl
+  Runner --> Bowl
+  Bowl -- 1. commit --> DB[(Postgres<br/>or PGlite)]
+  Bowl -- 2. publish --> Bus{{Event bus<br/>Redis or memory}}
+  Bowl -- 3. then --> After
   After --> Bus
-  Bus --> Hub
+  After -. "Gemini, then Groq" .-> LLM[AI model<br/>without it: templates]
+  Bus <--> Hub
   Hub -- fill gaps --> DB
-  Runner -- lease --> Redis[(Redis<br/>optional)]
-  After -. "Gemini, then Groq, then templates" .-> LLM[LLM]
 ```
 
-A ball is committed to the database first and published second. Everything that is slow or can fail, such as AI, happens after that and cannot delay it.
+A ball is committed to the database first and published second. Everything that is slow or can fail, such as AI, happens after that and cannot delay it. Reactions come last of all: they are never stored, and a fan on a slow connection does not get them. With several servers, a lease in Redis decides which one bowls, and another one steps in when a ball is late.
 
-| Folder                      | What is in it                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------- |
-| `packages/shared`           | Cricket engine, simulator, scoring and message types. Pure functions with no I/O. |
-| `apps/server`               | Fastify API, WebSocket hub, AI layer, database schema and migrations              |
-| `apps/web`                  | React app and service worker                                                      |
-| `scripts/loadtest.ts`       | Load test                                                                         |
-| `scripts/checkWinChance.ts` | Tests the win chance with real internationals                                     |
-| `e2e`                       | Browser tests                                                                     |
+| Folder            | What is in it                                                                     |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `packages/shared` | Cricket engine, simulator, scoring and message types. Pure functions with no I/O. |
+| `apps/server`     | Fastify API, WebSocket hub, AI layer, database schema and migrations              |
+| `apps/web`        | React app and service worker                                                      |
+| `scripts`         | Checks against a running server: load, rules, long history, win chance            |
+| `e2e`             | Browser tests                                                                     |
 
 ## Run it locally
 
@@ -154,7 +178,11 @@ Everything is optional in development. An empty value counts as not set.
 | `npm test`                                                                  | Unit, contract, realtime, prediction, chat and AI tests. No network, no Docker            |
 | `npm run build && npm run test:e2e`                                         | Playwright in your installed Chrome: four screen sizes, reconnect, offline, accessibility |
 | `npm run loadtest -- --url http://localhost:3000 --clients 50 --seconds 60` | Every ball to every client, once, in order, within 1 second. Exits with 1 if not          |
+| `npm run livecheck -- --url http://localhost:3000`                          | The rules as a new fan meets them: 409, 429, 422, 403, and a reconnect                    |
+| `npm run historytest -- --url http://localhost:3000 --clients 10`           | Many clients read every stored ball at once                                               |
 | `npm run ai:check`                                                          | One live check of the AI provider. Needs a key                                            |
+
+With `--reactions 5`, every client of the load test also sends five reactions a second.
 
 To run the server tests on real Postgres and Redis, which adds the two-instance tests, use databases that nothing else is using:
 
@@ -163,7 +191,7 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/postgres \
 TEST_REDIS_URL=redis://localhost:6379 npm run test:server
 ```
 
-[ci.yml](.github/workflows/ci.yml) runs these on GitHub with every push, except the last two. There the server tests also run on real Postgres and Redis.
+[ci.yml](.github/workflows/ci.yml) runs the first four on GitHub with every push. There the server tests also run on real Postgres and Redis.
 
 `npm run commentary:warm` writes AI commentary for every match in advance: 1,708 different balls, in about 90 calls per language. A server with `COMMENTARY_WARMING=true` also does this in the background.
 
@@ -180,6 +208,7 @@ The live app runs on Railway with Postgres and Redis, and each push to `main` up
 - **Without Redis, run one instance.** Two would each serve only their own balls quickly and would repair the rest from the database.
 - **One Redis per deployment.** Two deployments that share one Redis would compete for the same ball timer.
 - **Voice questions** need a browser with speech recognition. The button is hidden elsewhere.
+- **On an iPhone,** Apple allows alerts only for apps on the Home Screen, and web pages cannot vibrate.
 
 ## Credits
 
