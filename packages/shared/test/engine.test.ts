@@ -143,6 +143,18 @@ describe("strike rotation", () => {
     const state = play(...dots(5), { wicket: { kind: "bowled", playerOutId: "lcl-1" } });
     expect(currentInnings(state)).toMatchObject({ strikerId: "lcl-2", nonStrikerId: "lcl-3" });
   });
+
+  it("sends nobody in when the wicket falls on the last ball of the innings", () => {
+    const before = play(...dots(119));
+    const [innings] = playFrom(before, bowled(before)).innings;
+    expect(innings).toMatchObject({ complete: true, wickets: 1 });
+    expect(
+      innings!.batters
+        .map((card) => card.status)
+        .slice(0, 4)
+        .sort(),
+    ).toEqual(["batting", "out", "yet_to_bat", "yet_to_bat"]);
+  });
 });
 
 describe("overs", () => {

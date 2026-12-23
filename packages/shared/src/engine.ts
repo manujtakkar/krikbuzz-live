@@ -152,15 +152,18 @@ export function applyBall(state: MatchState, ball: Delivery): MatchState {
   const penalty = isLegal ? 0 : 1;
   if ((totalRuns - penalty) % 2 === 1) swapStrike(innings);
   if (ball.wicket) recordWicket(innings, ball);
-  if (over.complete) swapStrike(innings);
-
-  // A free hit survives a wide, because the batter has not had a fair ball yet.
-  innings.freeHitNext = isNoBall || (isWide && ball.freeHit);
 
   innings.complete =
     innings.wickets === MAX_WICKETS ||
     innings.legalBalls === OVERS_PER_INNINGS * BALLS_PER_OVER ||
     (state.target !== null && innings.runs >= state.target);
+
+  // After the last ball of an innings, nobody comes in to bat.
+  if (ball.wicket && !innings.complete) sendInNextBatter(innings, ball.wicket.playerOutId);
+  if (over.complete) swapStrike(innings);
+
+  // A free hit survives a wide, because the batter has not had a fair ball yet.
+  innings.freeHitNext = isNoBall || (isWide && ball.freeHit);
 
   return finishInnings(state, innings);
 }
@@ -197,7 +200,6 @@ function swapStrike(innings: InningsState): void {
   [innings.strikerId, innings.nonStrikerId] = [innings.nonStrikerId, innings.strikerId];
 }
 
-/** Marks the batter out and sends the next one to the end that was left empty. */
 function recordWicket(innings: InningsState, ball: Delivery): void {
   const { kind, playerOutId, fielderId } = ball.wicket!;
   innings.wickets += 1;
@@ -210,9 +212,11 @@ function recordWicket(innings: InningsState, ball: Delivery): void {
   const out = innings.batters.find((card) => card.playerId === playerOutId)!;
   out.status = "out";
   out.dismissal = { kind, bowlerId: ball.bowlerId, ...(fielderId ? { fielderId } : {}) };
+}
 
-  const next = innings.batters.find((card) => card.status === "yet_to_bat");
-  if (!next) return; // All out.
+/** The next batter takes the end that was left empty. */
+function sendInNextBatter(innings: InningsState, playerOutId: string): void {
+  const next = innings.batters.find((card) => card.status === "yet_to_bat")!;
   next.status = "batting";
   if (innings.strikerId === playerOutId) innings.strikerId = next.playerId;
   else innings.nonStrikerId = next.playerId;

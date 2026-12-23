@@ -112,7 +112,8 @@ function Batting({ innings }: { innings: InningsState }) {
       </p>
       {waiting.length > 0 && (
         <p className="border-t border-line/60 py-2 text-sm text-dust">
-          Yet to bat: {waiting.map((card) => getPlayer(card.playerId).name).join(", ")}
+          {innings.complete ? "Did not bat" : "Yet to bat"}:{" "}
+          {waiting.map((card) => getPlayer(card.playerId).name).join(", ")}
         </p>
       )}
     </section>
