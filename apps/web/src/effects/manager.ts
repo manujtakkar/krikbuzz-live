@@ -36,7 +36,7 @@ const CARD_AFTER = 900;
  * While nothing plays the canvas is hidden and nothing runs, so the effects cost nothing then.
  */
 export class EffectsManager {
-  /** The seq of the ball whose big moment plays over the whole page. The ground then leaves it out. */
+  /** The seq of the ball that has an effect over the whole page. The ground then leaves out its own word. */
   readonly ballOnTop = new Store<number | null>(null);
   /** True on the tabs where fans read and type. There an effect stays inside the scoreboard. */
   private isSmall = false;
@@ -138,10 +138,14 @@ export class EffectsManager {
   }
 
   private playCard(mine: Prediction): void {
+    const { feed } = matchFeed.get();
     const isStill = window.matchMedia(LESS_MOTION).matches;
-    const place = findCardPlace(this.isSmall || isStill);
+    const isSmall = this.isSmall || isStill;
+    const place = findCardPlace(isSmall);
     if (!place || document.hidden || mine.status !== "settled") return;
-    const ranks = ranksOf(matchFeed.get().feed, sessionStore.get()?.user.id);
+    // The big card lies where the ground would write FOUR.
+    if (!isSmall) this.ballOnTop.set(lastSeqOf(feed));
+    const ranks = ranksOf(feed, sessionStore.get()?.user.id);
     const options = { isExact: mine.points === EXACT_POINTS, isStill, seed: mine.over };
     this.play("card", turnCard(place, sidesOf(mine, ranks), options), place.stage);
   }
