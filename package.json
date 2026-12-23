@@ -22,6 +22,7 @@
     "test:server": "vitest run --project server",
     "test:web": "vitest run --project web",
     "test:e2e": "playwright test",
+    "livecheck": "tsx scripts/livecheck.ts",
     "loadtest": "tsx scripts/loadtest.ts",
     "historytest": "tsx scripts/historytest.ts",
     "seed:history": "tsx scripts/seedHistory.ts",
