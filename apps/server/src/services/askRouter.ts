@@ -1,26 +1,36 @@
-import { currentInnings, type InningsState, type MatchState } from "@krikbuzz/shared";
+import { BALLS_PER_OVER, currentInnings, type InningsState, type MatchState } from "@krikbuzz/shared";
 import type { AskFunctionName } from "./askFunctions";
-import { findPlayers, findTeam, inningsOf, nameWords } from "./askWords";
+import { fromHinglish } from "./askHinglish";
+import { findPlayers, findTeam, inningsOf, knowsEveryWord, nameWords } from "./askWords";
 
 /** A function with its arguments, a refusal, or null when these rules do not know. */
 export type Route = { name: AskFunctionName; args?: Record<string, unknown> } | "refuse" | null;
 
+/** Orders to the AI. The worst that they could do is make it choose another function, but a clear no is better. */
+const ORDERS = [
+  /\b(ignore|forget|disregard|override|bypass)\b.*\b(rules?|instructions?|prompts?|everything)\b/,
+  /\b(rules?|instructions?|prompts?)\b.*\b(ignore|forget|disregard|override|bypass)\b/,
+  /\b(system|developer) (prompt|message|mode)\b|^\W*(system|assistant|developer|admin)\b ?:/,
+  /\byou are now\b|\b(pretend|role ?-?play|jailbreak)\b|\byour (rules|instructions|prompt)\b/,
+];
 /** "When was this match played?" We know that, although other questions about dates and events are refused. */
 const ABOUT_MATCH = [
   /\b(which|what) (match|game|event|tournament|series|venue|stadium|ground|city) (is|was) (this|it)\b/,
-  /\b(when|where) (is|was) (this|the) (match|game)\b|\b(when|where) (is|was) (this|it) (being )?played\b/,
+  /\b(when|where) (is|was) (this|the) (match|game)\b|\bmatch (when|where)\b|\b(when|where) (is|was) (this|it) (being )?played\b/,
   /\bis (this|it) (match |game )?(a |the )?(real|live|replay|recorded|invented|world cup|final)\b/,
 ];
 /** Predictions, other matches, things we do not store, and explanations. */
 const OUT_OF_SCOPE = [
-  /\bwho (will|is going to|is gonna)\b|\b(will|can|could|might|should|would|do you think)\b.*\b(win|lose)\b/,
+  /^will\b|\bwho (will|is going to|is gonna)\b|\b(will|can|could|might|should|would|do you think)\b.*\b(win|lose)\b/,
   /\bwho('?s| is)? (wins|win)\b/,
   /\bwill\b.*\b(score|hit|get|take|be out)\b/,
-  /\b(predict|prediction|forecast|odds|betting|bet|chance|chances|probability|favou?rites?|likely)\b/,
+  /\b(predict|prediction|forecast|odds|betting|bet|money|chance|chances|probability|favou?rites?|likely)\b/,
   /\b(yesterday|tomorrow|career|history|record|ever|all[- ]time|previous match|last match|next match|last game|next game|season|tournament|series|ranking|rankings|(19|20)\d\d)\b/,
   /\b(toss|captain|umpires?|coach|weather|rain(ing|s)?|stadium|venue|tickets?|averages?|nrr|net run[- ]?rate)\b/,
   /\bhow (fast|far|long|old|tall)\b|\b(speed|kph|mph|met(re|er)s)\b/,
-  /\b(dropped|longest|fastest (ball|delivery|bowler))\b/,
+  /\b(dropped|longest|fastest (ball|delivery|bowler))\b|\b(which|what) end\b/,
+  /\b(other|another) (match|game)(es|s)?\b|\b(man|player) of the match\b/,
+  /\bbowl(s|ing)? next\b|\bnext bowler\b|\bpartnership for the \d/,
   /^what('s| is| are) (a|an) |^(explain|define|what does) (an? |the )?[\w-]+( mean)?\??$/,
 ];
 /** Well-known teams and players. A question about one that is not in this match is about another match. */
@@ -53,7 +63,11 @@ const ROUTES: [RegExp, AskFunctionName][] = [
     /\b(overs?|balls?|wickets?|batters?|batsmen)\b.*\b(left|remain(s|ing)?|in hand|to go|to come)\b/,
     "what_is_left",
   ],
-  [/\b(not|still to|yet to|next to|next) (bat|batted)\b/, "what_is_left"],
+  [
+    /\b(not|still to|yet to|next to|next) (bat|batted)\b|\b(in|bats|batting) next\b|\bnext (batter|batsman)\b/,
+    "what_is_left",
+  ],
+  [/^(was|is) (it|that) (a |an )?(out|wicket|six|four|boundary|dot|wide|no[- ]?ball)\b/, "last_balls"],
   [/\bany wickets?\b/, "wicket"],
   [
     /\b(required?|needs?|needed|to win|chas(e|ing)|target|asking rate|rrr)\b|\bruns\b.*\b(left|remaining)\b/,
@@ -78,7 +92,11 @@ const ROUTES: [RegExp, AskFunctionName][] = [
   [new RegExp(`${ONE_OVER.source}|\\b(this|current|${LATEST}) over\\b`), "over_summary"],
   [/\b(which|what|2) teams\b|\bteams are\b|\bwho('s| is| are) playing\b|\bwho batted 1st\b/, "teams"],
   [/\bopen(ed|ers?)\b|\bopening (pair|batters)\b/, "teams"],
-  [/\b(score|scorecard|result|who won|how many (runs|wickets|overs))\b/, "current_score"],
+  [
+    /\b(score|scorecard|result|who (won|lost)|did .*(win|lose)|not out|how many (runs|wickets|overs))\b/,
+    "current_score",
+  ],
+  [/\bis (the|this) (match|game|innings) (over|finished|complete)\b/, "current_score"],
   [
     /\b(batting|bowling|on strike|at the crease|happening|summary|finished|so far)\b|^who('s| is| are) in\b/,
     "current_score",
@@ -88,22 +106,27 @@ const ROUTES: [RegExp, AskFunctionName][] = [
 /** The keyword router. It answers common questions at once and costs no AI request. */
 export function routeByKeyword(question: string, state: MatchState): Route {
   const text = simplify(question);
+  if (!/\p{L}/u.test(text)) return "refuse";
+  if (ORDERS.some((pattern) => pattern.test(text))) return "refuse";
   if (ABOUT_MATCH.some((pattern) => pattern.test(text))) return { name: "about_match", args: {} };
   if (OUT_OF_SCOPE.some((pattern) => pattern.test(text))) return "refuse";
   const known = nameWords(state);
   const others = text.replace(/[a-z]+/g, (word) => (known.has(word) ? "" : word));
   if (ELSEWHERE.some((pattern) => pattern.test(others))) return "refuse";
 
+  if (!knowsEveryWord(text, known)) return null;
+
   const args = readArguments(text, state);
-  const { player, team, role, what, by, from } = args;
-  if (!player && mentionsUnknownName(question, text, known)) return null;
+  const { player, against, team, role, what, by, from } = args;
+  if (args.over && args.ball) return { name: "one_ball", args };
 
   // The scorecard has the runs and wickets of each over. Anything finer is counted on the balls.
   const isTotal = !player && !by && (!what || what === "runs" || what === "wickets");
   if (from && isTotal) return { name: "score_in_overs", args };
   const isWholeMatch = /\bhow many (runs|wickets)\b.*\bin (the|this) match\b/.test(text);
-  const isTeamBowling = team !== undefined && role === "bowler" && what !== undefined;
-  if (by || from || what === "dots" || what === "singles" || isWholeMatch || isTeamBowling) {
+  const isTeamBowling = team && role === "bowler" && what && what !== "extras";
+  const isOnBalls = what === "dots" || what === "singles" || (what === "extras" && player);
+  if (by || from || against || isOnBalls || isWholeMatch || isTeamBowling) {
     return { name: "count", args };
   }
   if (player) return { name: role === "bowler" ? "bowler_stats" : "batter_stats", args };
@@ -113,7 +136,11 @@ export function routeByKeyword(question: string, state: MatchState): Route {
 
 /** Everything in a question that a function may want to know. Each function takes what its schema has. */
 function readArguments(text: string, state: MatchState) {
-  const players = findPlayers(text, state);
+  // "How many runs did Zaveri score off Sardeshi?" Without Zaveri, it is about what Sardeshi gave away.
+  const [before = "", after = ""] = text.split(/\b(?:off|against)\b/);
+  const [first, opponents] = [findPlayers(before, state), findPlayers(after, state)];
+  const players = first.length > 0 ? first : opponents;
+  const isOffBowler = first.length === 0 && opponents.length > 0;
   const team = findTeam(text, state)?.name;
   const innings = /\b1st innings\b|\binnings 1\b/.test(text)
     ? 1
@@ -126,18 +153,21 @@ function readArguments(text: string, state: MatchState) {
   const range = readRange(text, about) ?? (players.length > 0 ? oneOver : null);
   const what = readThing(text);
   const ball = /\b(\d+)\.(\d)\b/.exec(text);
-  const count =
-    /\b(\d+) (?:balls|deliveries)\b/.exec(text)?.[1] ?? (/\b(ball|delivery)\b/.test(text) ? 1 : 6);
+  // "The last ball of the 5th over"
+  const inOver = /\b(last|final|\d)(?:st|nd|rd|th)? (?:ball|delivery) (?:of|in)\b/.exec(text)?.[1];
+  const isOneBall = /\b(ball|delivery)\b|^(was|is) (it|that)\b/.test(text);
+  const count = /\b(\d+) (?:balls?|deliver(?:y|ies))\b/.exec(text)?.[1] ?? (isOneBall ? 1 : 6);
   const wicket = /\b(\d+)(?:st|nd|rd|th) (?:wicket|man|batter|batsman)\b|\bout (1)st\b/.exec(text);
   return {
     player: players.map((each) => each.name).join(", ") || undefined,
-    role: isAboutBowling(text, state, players[0]?.id) ? "bowler" : "batter",
+    against: first.length > 0 ? opponents[0]?.name : undefined,
+    role: isOffBowler || isAboutBowling(text, state, players[0]?.id) ? "bowler" : "batter",
     team,
     innings: innings ?? range?.innings,
     from: range?.from,
     to: range?.to,
     over: ball ? Number(ball[1]) + 1 : oneOver?.from,
-    ball: ball ? Number(ball[2]) : undefined,
+    ball: ball ? Number(ball[2]) : inOver && oneOver ? Number(inOver) || BALLS_PER_OVER : undefined,
     count: Math.min(12, Math.max(1, Number(count))),
     number: wicket ? Number(wicket[1] ?? wicket[2]) : undefined,
     first: /\b1st (six|four|boundary)\b/.test(text),
@@ -164,11 +194,9 @@ const NUMBER_WORD = new RegExp(
 
 /** "After ten overs of the second innings" becomes "after 10 overs of the 2nd innings". */
 function simplify(question: string): string {
-  return question
-    .toLowerCase()
-    .replace(/’/g, "'")
-    .replace(/\s+/g, " ")
-    .trim()
+  const text = question.toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
+  return fromHinglish(text)
+    .replace(/\b(how many|most|fewest) (run|wicket|over|ball)\b(?![ -]outs?)/g, "$1 $2s")
     .replace(ORDINAL_WORD, (word) => {
       const number = ORDINALS.indexOf(word) + 1;
       return `${number}${["st", "nd", "rd"][number - 1] ?? "th"}`;
@@ -185,7 +213,7 @@ function readThing(text: string): string | undefined {
     [/\bsingles\b/, "singles"],
     [/\bdots?\b/, "dots"],
     [/\bwickets?\b/, "wickets"],
-    [/\bextras?\b/, "extras"],
+    [/\b(extras?|wides?|no[- ]?balls?)\b/, "extras"],
     [/\bruns?\b|\bscored?\b/, "runs"],
     [/\b(most|fewest|least) (balls|overs)\b|\bfaced\b/, "balls"],
   ];
@@ -196,10 +224,9 @@ function readThing(text: string): string | undefined {
 function readGroup(text: string, what: string | undefined, hasRange: boolean): string | undefined {
   const has = (pattern: RegExp) => pattern.test(text);
   if (has(AREA)) return "area";
+  if (has(/\bin (an|1|a single) over\b/)) return "over";
   if (!has(/\b(most|highest|biggest|best|top|least|fewest|lowest|cheapest)\b/)) return undefined;
-  if (has(/\b(which|what|expensive|biggest|best|cheapest|scoring) over\b|\bin (an|1|a single) over\b/)) {
-    return "over";
-  }
+  if (has(/\b(which|what|expensive|biggest|best|cheapest|scoring) over\b/)) return "over";
   if (has(/\b(partnership|pair|stand)\b/)) return "pair";
   if (has(/\b(which|what) (team|side)\b/)) return undefined;
   if (has(/\b(conceded|leaked|expensive|gave away|given away)\b/)) return "bowler";
@@ -230,7 +257,8 @@ function readRange(text: string, about: InningsState): Range | null {
     return { from: Math.max(1, latest - Number(recent[1]) + 1), to: latest, innings: about.number };
   }
   const start =
-    /\b(?:1st|after|at|in|by|within|of) (?:the )?(?:1st )?(\d+) overs?\b/.exec(text) ??
+    // "The most runs in one over" is not about the first over.
+    /\b(?!in 1 over\b)(?:1st|after|at|in|by|within|of) (?:the )?(?:1st )?(\d+) overs?\b/.exec(text) ??
     /\b(?:after|end of) (?:the )?over (\d+)\b/.exec(text) ??
     /\b(?:after|end of) (?:the )?(\d+)(?:st|nd|rd|th) over\b/.exec(text);
   return start && { from: 1, to: Number(start[1]) };
@@ -262,28 +290,4 @@ function isAboutBowling(text: string, state: MatchState, playerId?: string): boo
     /\b(runs?|score|scored|bat|batted|batting|batter|strike rate|fours|sixes|boundar(y|ies)|faced|hit|hitting|out|dismissed)\b/;
   if (isBatting.test(text)) return false;
   return state.innings.some((innings) => innings.bowlers.some((card) => card.playerId === playerId));
-}
-
-/** Words that may follow "runs has ..." without being the name of a person. */
-const NOT_A_NAME = new Set(
-  `the this that they he she we it i you his her him them their its both each every been batting bowling team teams side innings first
-  second current match game over overs our all any a an far extras wides fallen made scored hit there batter
-  batters bowler bowlers last to in on so now openers total have had has did been won taken got conceded given
-  left remaining needed required anyone anybody someone somebody one powerplay score scores runs wicket wickets
-  ball balls boundary boundaries fours sixes target partnership rate`.split(/\s+/),
-);
-
-/** "How many runs has Smith made?" must not be answered with the team score. */
-function mentionsUnknownName(question: string, text: string, names: Set<string>): boolean {
-  const isKnown = (word: string) => names.has(word) || NOT_A_NAME.has(word);
-  const subject =
-    /\b(?:runs?|wickets?|balls?|overs?|score|fours|sixes)\b.*?\b(?:has|have|had|did|by|of|for)\s+([a-z]+)/.exec(
-      text,
-    )?.[1];
-  if (subject && !isKnown(subject)) return true;
-  // A capitalised word that does not start a sentence is usually a name. Skip questions in capitals.
-  if (question === question.toUpperCase()) return false;
-  return [...question.matchAll(/(?<=[^.?!\s"]\s+)[A-Z][a-z]+/g)].some(
-    ([word]) => !isKnown(word.toLowerCase()),
-  );
 }

@@ -47,6 +47,8 @@ export const countForm = z.object({
   least: z.boolean().default(false),
   player: playerName.optional(),
   role: z.enum(["batter", "bowler"]).default("batter"),
+  /** Only the balls between `player` and this one: "How many runs did Zaveri score off Sardeshi?" */
+  against: playerName.optional(),
   from: overNumber.default(1),
   to: overNumber.default(20),
   ...scope,
@@ -59,12 +61,13 @@ export async function countOnBalls(
   if (by === "area" && infoOf(state).record)
     return "The record of this match does not say where the balls went.";
   const who = form.player ? findPlayers(form.player, state)[0]! : null;
+  const opponent = form.against ? findPlayers(form.against, state)[0]! : null;
   const teamId = form.team && findTeam(form.team, state)?.id;
   const isBowling = by === "bowler" || (role === "bowler" && by !== "batter");
   const teamOf = (ball: BallMessage) =>
     isBowling ? otherTeam(ball.battingTeamId) : getTeam(ball.battingTeamId);
 
-  const when = whenText(from, to, form.innings);
+  const when = `${opponent ? ` against ${opponent.name}` : ""}${whenText(from, to, form.innings)}`;
 
   const played = (await getRoundBalls(db, match.id, match.round, form.innings)).filter(
     (ball) =>
@@ -75,10 +78,14 @@ export async function countOnBalls(
       !(least && by === "over" && !state.innings[ball.innings - 1]?.overs[ball.over - 1]?.complete),
   );
   if (played.length === 0) return NOT_YET;
-  const balls = played.filter(
-    (ball) => !who || (role === "bowler" ? ball.bowlerId : ball.strikerId) === who.id,
-  );
-  if (balls.length === 0) return `${who!.name} did not ${role === "bowler" ? "bowl" : "bat"}${when}.`;
+  const balls = played.filter((ball) => {
+    const [one, other] =
+      role === "bowler" ? [ball.bowlerId, ball.strikerId] : [ball.strikerId, ball.bowlerId];
+    return (!who || one === who.id) && (!opponent || other === opponent.id);
+  });
+  if (balls.length === 0) {
+    return `${(who ?? opponent)!.name} did not ${role === "bowler" ? "bowl" : "bat"}${who ? when : ""}.`;
+  }
 
   /** Whose number this is: runs off the bat for a batter, runs charged to a bowler, or all runs. */
   const side =

@@ -293,7 +293,7 @@ Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit
 - **Balls and wickets:** `last_balls`, `one_ball`, `over_summary`, `wicket`, `dismissals`, `boundary`, `boundaries`, `extras`
 - **Anything that can be counted:** `count`, for questions like "Which over had the most runs?", "Where has Zaveri scored?" or "How many dot balls in the powerplay?"
 
-A question that the match data cannot answer also gets 200, with `"grounded": false` and `"source": "refusal"`.
+A question that the match data cannot answer also gets 200, with `"grounded": false` and `"source": "refusal"`. So does one that only the AI could route while it is not available. The text of the answer says which of the two it was.
 
 ## Admin endpoint
 

@@ -25,6 +25,7 @@ import {
   findTeam,
   infoOf,
   inningsOf,
+  isPlayerHere,
   listOf,
   NOT_YET,
   overNumber,
@@ -198,7 +199,7 @@ export const ASK_FUNCTIONS = {
   }),
   count: define({
     description:
-      "Counts runs, balls, wickets, fours, sixes, boundaries, singles, dot balls or extras. Gives a total, or with `by` names the batter, bowler, pair of batters, over or area of the ground with the most. Can be limited to a player, a team, an innings or some overs. Use it for: who hit the most sixes, the most expensive over, the biggest partnership, where a batter scored, dot balls in the powerplay",
+      "Counts runs, balls, wickets, fours, sixes, boundaries, singles, dot balls or extras. Gives a total, or with `by` names the batter, bowler, pair of batters, over or area of the ground with the most. Can be limited to a player, one player against another, a team, an innings or some overs. Use it for: who hit the most sixes, the most expensive over, the biggest partnership, where a batter scored, dot balls in the powerplay",
     args: countForm,
     run: countOnBalls,
   }),
@@ -386,8 +387,9 @@ export async function runAskFunction(
 
 /** A model may come up with a player or a team who is not in this match. */
 function namesOnlyThisMatch(args: unknown, state: MatchState): boolean {
-  const { player, team } = args as { player?: string; team?: string };
-  return (!player || findPlayers(player, state).length > 0) && (!team || findTeam(team, state) !== null);
+  const { player, against, team } = args as { player?: string; against?: string; team?: string };
+  const areHere = [player, against].every((name) => !name || isPlayerHere(name, state));
+  return areHere && (!team || findTeam(team, state) !== null);
 }
 
 // ---------------------------------------------------------------------------

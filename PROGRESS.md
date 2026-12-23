@@ -130,14 +130,14 @@ Rules:
 - If something needs the owner, note it, carry on with the rest, and list it at the end.
 - Report only what was actually run, with real numbers.
 
-Real AI requests used today: 0 of 25.
+Real AI requests used today: 13 of 25 (all for item 4).
 
 ### Part A: Protect the score
 
 - [ ] 1. Bowl every 2.2 seconds. On the live link, no gap may exceed 2.8 seconds over 5 minutes. (Local: done, also when the server that bowls is killed. The live check follows the push.)
 - [x] 2. Load 250,000 balls locally. Test `GET balls?since=0` and a WebSocket with `since=0`, 10 clients at once, while 50 others watch live. Return every ball after `since`, stay under 450 MB of memory, and deliver live balls within 1 second. Use chunking, streaming and backpressure if needed.
 - [x] 3. Use Groq when Gemini fails or reaches its limit. Test with a fake failure. It must also work with no `GROQ_API_KEY` set.
-- [ ] 4. Write 40 Ask tests: 20 answerable, 20 to refuse, including invented players, winner predictions, false claims, Hinglish and prompt injection. Run at most 15 against the real AI. Fix every wrong answer.
+- [x] 4. Write 40 Ask tests: 20 answerable, 20 to refuse, including invented players, winner predictions, false claims, Hinglish and prompt injection. Run at most 15 against the real AI. Fix every wrong answer.
 - [ ] 5. Add 30 moderation tests: English and Hinglish abuse, disguised spellings, and cricket phrases like "killer shot" that must be allowed.
 - [ ] 6. Verify on the live link: signup, login, prediction, duplicate prediction (409), sixth chat message (429), abusive chat (422), a fan calling simulate (403), and reconnect replay with every missed ball once and in order.
 - [ ] 7. Run the 50-client load test on the live link for 60 seconds. Every ball must reach every client within 1 second.
@@ -172,7 +172,6 @@ Finish with: a results table with real numbers, anything incomplete or unverifie
 These need the owner, a device or a login:
 
 - The admin login and the admin panel on the live link. Both are tested locally.
-- The new list of functions for Ask with the real model. The 20 requests for development checks were used up before it was written. Questions that the rules recognise do not need the model.
 - The first run of the CI workflow, on the Actions tab of GitHub.
 - Voice questions with a real microphone, the radio by ear, installing on iOS or Android, and a wicket alert from the live app.
 - `.railway/railway.ts` on a real project.

@@ -222,6 +222,24 @@ describe("counting on the balls", () => {
     }
   });
 
+  it("counts one batter against one bowler, from both sides", async () => {
+    const { first } = await data();
+    const { strikerId, bowlerId } = first[0]!;
+    const duel = first.filter((row) => row.strikerId === strikerId && row.bowlerId === bowlerId);
+    const [batter, bowler] = [getPlayer(strikerId), getPlayer(bowlerId)];
+    expect(await answer(`How many runs did ${batter.shortName} score off ${bowler.shortName}?`)).toBe(
+      `${batter.name} has made ${sum(duel.map((row) => row.batRuns))} runs against ${bowler.name}.`,
+    );
+    const dots = duel.filter((row) => row.batRuns + row.extraRuns === 0).length;
+    expect(
+      await answer(`How many dot balls has ${bowler.shortName} bowled against ${batter.shortName}?`),
+    ).toBe(`${bowler.name} has bowled ${dots} dot balls against ${batter.name}.`);
+    const friend = getPlayer(first[0]!.nonStrikerId);
+    expect(await answer(`How many runs did ${batter.shortName} score off ${friend.shortName}?`)).toBe(
+      `${batter.name} did not bat against ${friend.name}.`,
+    );
+  });
+
   it("counts within a range of overs, for a team or for one player", async () => {
     const { rows, chase, first } = await data();
     const latest = chase.at(-1)!.over;
@@ -472,6 +490,11 @@ describe("the model as a router", () => {
     ["an unknown function", { function: "drop_table", args: {} }],
     ["an inherited property name", { function: "constructor", args: {} }],
     ["a player who is not in the match", { function: "batter_stats", args: { player: "Virat Kohli" } }],
+    ["half a name of this match", { function: "batter_stats", args: { player: "Kabir Kohli" } }],
+    [
+      "a bowler who is not in the match",
+      { function: "count", args: { player: "Zaveri", against: "Bumrah" } },
+    ],
     ["arguments out of range", { function: "over_summary", args: { over: 99 } }],
     ["a thing that nobody counts", { function: "count", args: { what: "sponsors", by: "batter" } }],
     ["a team that is not playing", { function: "top_scorer", args: { team: "India" } }],

@@ -61,6 +61,53 @@ export function nameWords(state: MatchState): Set<string> {
   return new Set(plain(names.join(" ")).trim().split(" "));
 }
 
+/**
+ * The words that the rules in `askRouter` understand, or may safely skip. One word more can turn a question
+ * around ("Which bowler cried?"), so a question with any other word is left to the model.
+ */
+const KNOWN_WORDS = new Set(
+  `a an the this that these those it its he she his her him they their them we us our i me my you your one ones
+  who whom whose what which where when how many much few any anyone anybody anything someone somebody everyone each
+  every all both other others more less times there here not no yes and or but so if than then as also only even really actually
+  is are was were be been being has have had having do does did doing can could may please tell show give let know see hey hi
+  of in on at by for from to with off up down out after before since during until between through towards against per about
+  now right current currently just still yet already recently recent ago far latest last final next previous past today
+  tonight live moment stage point halfway way end ended ending start started finish finished complete true correct
+  match game innings inning over overs ball balls delivery deliveries run runs total target score scores scored scoring
+  scorer scorers scorecard wicket wickets fell fall falls fallen lost lose lbw caught catch catches bowled stumped stumping
+  stumpings outs dismissed dismissal dismissals boundary boundaries four fours six sixes single singles dot dots extra
+  extras wide wides bye byes leg legs maiden maidens duck ducks half fifty fifties century centuries double hundred hundreds
+  fifer fifers bat bats batted batting batter batters batsman batsmen bowl bowls bowler bowlers bowling strike striker rate
+  rates economy economical figures spell taker partnership partnerships pair stand opener openers open opened opening
+  powerplay power play middle death crease required require need needs needed asking chase chasing win wins won winning lead
+  leads leading ahead behind top result summary compare comparison versus vs same team teams side sides player players
+  man men take takes taken took get gets got getting hit hits hitting make makes made making reach reached face faced
+  concede conceded leaked gave given giving away put add added came come going go went happen happened happening played
+  playing plays most least fewest highest lowest biggest best better cheapest expensive area areas ground part direction
+  shot shots cover covers fine square third mid midwicket long straight left remain remains remaining hand track big
+  zero two three five seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty
+  ne ka ki ke ko se mein hi bhi to ho tha thi hua hui hue raha rahi rahe kar karo gaya gaye gayi batao bata aur tak yaar bhai bro mate`.split(
+    /\s+/,
+  ),
+);
+
+/** "What's Zaveri's score?" is clear. "How many runs has Smith made?" is not, when no Smith is playing. */
+export function knowsEveryWord(text: string, names: Set<string>): boolean {
+  // Without the endings of "1st", "what's" and "didn't". Letters of every alphabet count.
+  const words = text.replace(/n't\b|'\p{L}+/gu, "").match(/(?<![\d\p{L}])\p{L}+/gu) ?? [];
+  return words.every((word) => names.has(word) || KNOWN_WORDS.has(word));
+}
+
+/** A name from the model. "Kabir Fernandes" is nobody here, although there is a Kabir. */
+export function isPlayerHere(name: string, state: MatchState): boolean {
+  const names = nameWords(state);
+  const words = plain(name).trim().split(" ");
+  return (
+    findPlayers(name, state).length > 0 &&
+    words.every((word) => names.has(word) || word === "and" || word.length === 1)
+  );
+}
+
 // The arguments that many functions share. Numbers may arrive as text, because a model wrote them. Whether
 // a name belongs to this match is checked in `runAskFunction`.
 export const playerName = z.string();

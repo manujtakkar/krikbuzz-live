@@ -81,6 +81,44 @@ describe("provider chain", () => {
     expect(await (await chain(flaky)).complete(ask)).toBe("ok");
   });
 
+  describe("when a request hangs", () => {
+    /** The first request never ends. Those after it take 20 ms. */
+    const hanging = () => {
+      let calls = 0;
+      return provider("a", () => (++calls === 1 ? new Promise(() => {}) : sleep(20).then(() => "second")));
+    };
+
+    it("sends another after half of the time, and does not hold the slow one against the provider", async () => {
+      const first = hanging();
+      const llm = await chain(first);
+      for (let round = 0; round < 3; round++) {
+        const started = Date.now();
+        expect(await llm.complete(ask)).toBe("second");
+        expect(Date.now() - started).toBeLessThan(290);
+      }
+      expect(first.calls).toBe(4);
+      expect(llm.isAvailable("ask")).toBe(true);
+    });
+
+    it("takes the first answer after all when that comes sooner", async () => {
+      const texts = ["first", "second"];
+      const slow = provider("a", () => {
+        const text = texts.shift()!;
+        return sleep(text === "first" ? 190 : 200).then(() => text);
+      });
+      expect(await (await chain(slow)).complete(ask)).toBe("first");
+      expect(slow.calls).toBe(2);
+    });
+
+    it("sends no second one for commentary, or when another provider can take over", async () => {
+      const [alone, first, second] = [hanging(), hanging(), provider("b", async () => "other")];
+      await expect((await chain(alone)).complete({ ...ask, purpose: "commentary" })).rejects.toThrow();
+      expect(alone.calls).toBe(1);
+      expect(await (await chain(first, second)).complete(ask)).toBe("other");
+      expect(first.calls).toBe(1);
+    });
+  });
+
   it("goes to the next provider for a request that is too large, but keeps the first for smaller ones", async () => {
     const small = provider("a", async () => "one");
     const [first, second] = [provider("a", fail(413)), provider("b", async () => "two")];
