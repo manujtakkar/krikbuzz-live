@@ -179,10 +179,10 @@ The demo match is made up and runs all the time. The other three are real, but t
 Real. The server stores a stroke and a direction with each ball. The path of the ball, the fielder who gets it, the rope and the stands all follow from that. Press any older ball in the list to see it again. The wagon wheel on the scorecard uses the same data. The record of a real match has no directions, so there the ground shows no path. A ring that spreads to the rope means a four.
 
 **How do you know the win chance is honest?**
-We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).
+We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts). For real matches we did the same with 551 internationals, and there it was too sure of itself: "80 to 90%" came true 71% of the time. `realWinChance()` corrects that with two numbers from older matches, and now it is 82%. [checkWinChance.ts](../scripts/checkWinChance.ts) repeats the test.
 
 **What did you find when you tested your own claims?**
-Seven things that all tests had missed. Each one is fixed and has a test now:
+Nine things that all tests had missed. Each one is fixed and has a test now:
 
 - The next ball was starving when many fans predicted at once.
 - One server died at 40,000 fans.
@@ -191,3 +191,5 @@ Seven things that all tests had missed. Each one is fixed and has a test now:
 - The match loops for ever, but the disk is small. It would have been full in less than a month.
 - Ask gave true facts to the wrong question. Asked for the over with the most runs, it named the best batter.
 - A connection that hung without an answer was never given up. The app watched only connections that were open.
+- On common phones the first line of commentary was below the edge of the screen, so हिन्दी seemed to do nothing. Our test asked whether the line was "visible", and to a browser test that only means that it exists.
+- The win chance was too sure of itself in real matches.

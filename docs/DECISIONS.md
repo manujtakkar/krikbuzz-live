@@ -105,6 +105,7 @@ Choices made where the brief left room, and what each one costs.
 
 - **It is calculated, not written by AI.** The simulator's odds are known, so the chance to win from any score can be worked out backwards from the last ball. It takes about 20 ms once, and then it is a table lookup.
 - **It was checked like a weather forecast.** Over 4,000 simulated matches, sides that it gave 25% won 26% of the time, and 75% won 76%. The largest difference was about 5 points, near 15%.
+- **A real match gets a more careful estimate.** We asked for the chance after every over of 551 T20 internationals since 2020. Sides that got 80 to 90% won only 71% of the time. Our odds know nothing about the pitch, and before the chase nobody knows how good a total is. So the estimate counts about half before the chase, and more with every ball of it. The two numbers for this come from the 508 matches before 2020. On the newer matches, the average distance between the estimate and what came true fell from 5.9 to 2.8 points, and "80 to 90%" came true 82% of the time. `scripts/checkWinChance.ts` repeats the test with the files from Cricsheet.
 - **Ask still refuses to predict a winner.** The brief wants answers from the match data only, and a forecast is not in it.
 
 ## Web app

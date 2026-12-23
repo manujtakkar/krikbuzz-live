@@ -25,7 +25,7 @@ A live cricket match centre for the phone, with several matches at once. Every b
 - **The AI may only use words that we know to be true or harmless.** Most filters look for bad words. We attacked ours with 69 invented lines and 46 got through, so we turned it around. Now none do.
 - **Ask counts, it does not guess.** "Which over had the most runs?", "Where has Zaveri scored?" and "How many dot balls in the powerplay?" are counted on the stored balls while you wait. A model may choose what to count, but it never sees or writes a number.
 - **The crowd is real.** When a fan holds up a card, it goes up in the stands on everyone's screen. Wickets and sixes appear between the chat messages, and a tap shows them again on the ground.
-- **The win chance is calculated, not guessed.** Over 4,000 simulated matches, sides that it gave 75% won 76% of the time.
+- **The win chance is calculated, not guessed.** Over 4,000 simulated matches, sides that it gave 75% won 76% of the time. For real matches we tested it on 551 internationals. It was too sure of itself, so we [corrected it](docs/DECISIONS.md#win-chance).
 - **It keeps going when things break.** Without Redis, without AI, with a server gone or on a network that blocks WebSockets, the next ball still comes.
 
 ## What we measured
@@ -87,13 +87,14 @@ flowchart LR
 
 A ball is committed to the database first and published second. Everything that is slow or can fail, such as AI, happens after that and cannot delay it.
 
-| Folder                | What is in it                                                                     |
-| --------------------- | --------------------------------------------------------------------------------- |
-| `packages/shared`     | Cricket engine, simulator, scoring and message types. Pure functions with no I/O. |
-| `apps/server`         | Fastify API, WebSocket hub, AI layer, database schema and migrations              |
-| `apps/web`            | React app and service worker                                                      |
-| `scripts/loadtest.ts` | Load test                                                                         |
-| `e2e`                 | Browser tests                                                                     |
+| Folder                      | What is in it                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `packages/shared`           | Cricket engine, simulator, scoring and message types. Pure functions with no I/O. |
+| `apps/server`               | Fastify API, WebSocket hub, AI layer, database schema and migrations              |
+| `apps/web`                  | React app and service worker                                                      |
+| `scripts/loadtest.ts`       | Load test                                                                         |
+| `scripts/checkWinChance.ts` | Tests the win chance with real internationals                                     |
+| `e2e`                       | Browser tests                                                                     |
 
 ## Run it locally
 

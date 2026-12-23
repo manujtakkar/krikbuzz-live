@@ -27,6 +27,21 @@ export function winChance(state: MatchState): number {
   return 1 - chase[row + Math.max(0, first!.runs + 1 - runs)]!;
 }
 
+/**
+ * The same estimate for a real match. Our odds know nothing about the pitch or the form of the players,
+ * so they were too sure of themselves, above all before the chase shows how good a total is. That is why
+ * the estimate counts about half at first, and more with every ball of the chase.
+ * `scripts/checkWinChance.ts` finds these two numbers in old matches and tests them on newer ones.
+ */
+export function realWinChance(state: MatchState): number {
+  const chance = winChance(state);
+  const chased = (state.innings[1]?.legalBalls ?? 0) / BALLS;
+  const weight = 0.52 + (0.86 - 0.52) * chased;
+  const forFirst = chance ** weight;
+  const forSecond = (1 - chance) ** weight;
+  return forFirst / (forFirst + forSecond);
+}
+
 interface Tables {
   /** Chance that the side batting first wins, by balls left, wickets left and runs scored. */
   firstInnings: Float32Array;

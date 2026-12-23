@@ -1,4 +1,5 @@
-import { getTeam, otherTeam, winChance, type MatchState } from "@krikbuzz/shared";
+import { getTeam, otherTeam, realWinChance, winChance, type MatchState } from "@krikbuzz/shared";
+import { MATCH } from "../lib/currentMatch";
 import { teamColor } from "../lib/match";
 
 /** Worked out on this device from the score alone, so it moves with the ball and costs the server nothing. */
@@ -6,7 +7,7 @@ export function WinMeter({ state }: { state: MatchState }) {
   const first = getTeam(state.innings[0]!.battingTeamId);
   const second = otherTeam(first.id);
   // Only a finished match is certain, so an open one never shows 0 or 100.
-  const share = Math.round(winChance(state) * 100);
+  const share = Math.round((MATCH.record ? realWinChance(state) : winChance(state)) * 100);
   const percent = state.result ? share : Math.min(99, Math.max(1, share));
   return (
     <div

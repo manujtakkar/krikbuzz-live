@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBall, createMatchState, nextDelivery, winChance, type MatchState } from "../src";
+import { applyBall, createMatchState, nextDelivery, realWinChance, winChance, type MatchState } from "../src";
 
 /** Plays a whole match and returns the state before every ball, with the final state last. */
 function playMatch(seed: number): MatchState[] {
@@ -37,6 +37,33 @@ describe("win chance", () => {
         }
       }
     }
+  });
+
+  it("is less sure in a real match, most of all before the chase, and just as certain at the end", () => {
+    // How far the estimate for a real match is from even, as a share of the usual one.
+    const boldness = (state: MatchState) => (realWinChance(state) - 0.5) / (winChance(state) - 0.5);
+    for (const states of MATCHES.slice(0, 50)) {
+      expect(realWinChance(states.at(-1)!)).toBe(winChance(states.at(-1)!));
+      for (const state of states.slice(0, -1).filter((each) => Math.abs(winChance(each) - 0.5) > 0.01)) {
+        expect(boldness(state)).toBeGreaterThan(0.5);
+        expect(boldness(state)).toBeLessThanOrEqual(1);
+      }
+    }
+    // One side is given 80 percent: at the start of a chase, and two overs before its end.
+    const chase = (runs: number, legalBalls: number) => {
+      const start = MATCHES[0]!.find((state) => state.currentInnings === 2)!;
+      const [first, second] = start.innings;
+      const innings = [
+        { ...first!, runs: 160 },
+        { ...second!, runs, wickets: 4, legalBalls },
+      ];
+      return { ...start, innings } as MatchState;
+    };
+    const closestTo80 = (legalBalls: number) =>
+      Array.from({ length: 161 }, (_, runs) => chase(runs, legalBalls)).reduce((best, each) =>
+        Math.abs(winChance(each) - 0.8) < Math.abs(winChance(best) - 0.8) ? each : best,
+      );
+    expect(boldness(closestTo80(6))).toBeLessThan(boldness(closestTo80(108)) - 0.1);
   });
 
   it("is right about as often as it says, over 400 played matches", () => {
