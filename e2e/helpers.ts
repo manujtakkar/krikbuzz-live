@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const status = (page: Page) => page.getByTestId("connection");
@@ -26,7 +27,7 @@ export async function signUp(page: Page, name: string) {
 
 export async function fillSignUp(page: Page, name: string) {
   await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Email").fill(`${name.toLowerCase()}-${Date.now()}@example.com`);
+  await page.getByLabel("Email").fill(`${name.toLowerCase()}-${randomUUID()}@example.com`);
   await page.getByLabel(/Password/).fill("correct-horse");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 }

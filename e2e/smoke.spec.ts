@@ -85,6 +85,26 @@ test("a fan signs up, predicts, chats and asks", async ({ page }) => {
   await expect(answers).toContainText(/\d+\/\d+ in \d+\.\d overs/);
 });
 
+test("a fan who has predicted on another phone sees that call here", async ({ page, browser }) => {
+  await openLive(page);
+  await signUp(page, "Isha");
+  const session = await page.evaluate(() => localStorage.getItem("krikbuzz.session")!);
+  const other = await (await browser.newContext()).newPage();
+  await other.addInitScript((value) => localStorage.setItem("krikbuzz.session", value), session);
+  await openLive(other);
+  await openTab(page, "Predict");
+  await openTab(other, "Predict");
+  const band = (on: Page, name: string) => on.getByRole("button", { name, exact: true });
+  // Once more if an over begins between the two taps.
+  await expect(async () => {
+    await band(page, "6–10").click({ timeout: 1_000 });
+    await band(other, "11+").click({ timeout: 1_000 });
+    await expect(other.getByText("You have already predicted this over.")).toBeVisible({ timeout: 1_000 });
+    await expect(band(other, "6–10")).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });
+  }).toPass();
+  await other.context().close();
+});
+
 test("the chat opens at the newest message, however long it is", async ({ page, request }) => {
   const fan = { name: "Dev", email: `dev-${Date.now()}@example.com`, password: "correct-horse" };
   const { token } = await (await request.post("/api/auth/signup", { data: fan })).json();

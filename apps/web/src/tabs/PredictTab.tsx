@@ -11,7 +11,7 @@ import {
 } from "@krikbuzz/shared";
 import { FormError, Notice, useRequestError } from "../components/Notice";
 import { useGlide } from "../effects/glide";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { MATCH } from "../lib/currentMatch";
 import type { Feed } from "../lib/feed";
 import { bandOf, bandText, findPrediction, nextPredictableOver, ranksOf } from "../lib/match";
@@ -91,6 +91,8 @@ function NextOver({ snapshot, list, isOffline }: OverProps & { isOffline: boolea
       myPredictions.add((await api.predict({ ...next!, bucket })).prediction);
     } catch (problem) {
       error.show(problem);
+      // On another phone, for example. Then show which band it was.
+      if (problem instanceof ApiError && problem.code === "already_predicted") void myPredictions.load();
     } finally {
       setIsBusy(false);
     }
