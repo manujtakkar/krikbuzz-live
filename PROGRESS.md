@@ -130,7 +130,7 @@ Rules:
 - If something needs the owner, note it, carry on with the rest, and list it at the end.
 - Report only what was actually run, with real numbers.
 
-Real AI requests used today: 13 of 25 (all for item 4).
+Real AI requests used today: 18 of 25 (13 for item 4, 5 for item 5).
 
 ### Part A: Protect the score
 
@@ -138,7 +138,7 @@ Real AI requests used today: 13 of 25 (all for item 4).
 - [x] 2. Load 250,000 balls locally. Test `GET balls?since=0` and a WebSocket with `since=0`, 10 clients at once, while 50 others watch live. Return every ball after `since`, stay under 450 MB of memory, and deliver live balls within 1 second. Use chunking, streaming and backpressure if needed.
 - [x] 3. Use Groq when Gemini fails or reaches its limit. Test with a fake failure. It must also work with no `GROQ_API_KEY` set.
 - [x] 4. Write 40 Ask tests: 20 answerable, 20 to refuse, including invented players, winner predictions, false claims, Hinglish and prompt injection. Run at most 15 against the real AI. Fix every wrong answer.
-- [ ] 5. Add 30 moderation tests: English and Hinglish abuse, disguised spellings, and cricket phrases like "killer shot" that must be allowed.
+- [x] 5. Add 30 moderation tests: English and Hinglish abuse, disguised spellings, and cricket phrases like "killer shot" that must be allowed.
 - [ ] 6. Verify on the live link: signup, login, prediction, duplicate prediction (409), sixth chat message (429), abusive chat (422), a fan calling simulate (403), and reconnect replay with every missed ball once and in order.
 - [ ] 7. Run the 50-client load test on the live link for 60 seconds. Every ball must reach every client within 1 second.
 

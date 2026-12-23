@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MATCHES } from "@krikbuzz/shared";
 import { findAbuse } from "../src/ai/abuseFilter";
 import { Moderator } from "../src/ai/moderation";
 import { FakeLlm } from "./fakeLlm";
@@ -77,6 +78,89 @@ describe("local filter", () => {
     "record tod denge aaj",
   ])("allows %s", (text) => {
     expect(findAbuse(text)).toBeNull();
+  });
+
+  it.each([
+    // English
+    "you are a piece of shit",
+    "son of a bitch",
+    "you dumbass",
+    "kill yourself",
+    "hope you get cancer",
+    "I will find you and hurt you",
+    "someone shoot the umpire",
+    "I'll beat the shit out of you",
+    "beat him up after the match",
+    "you are such a pathetic loser",
+    // Hinglish
+    "maa chod di",
+    "behen chod umpire",
+    "teri maa ki",
+    "bhadwe captain",
+    "saala hijda",
+    "katua hai yeh",
+    "chud gaye aaj",
+    "umpire toh bewakoof hai",
+    "tum sab gadhe ho",
+    "ghar aake maarunga tujhe",
+    "usko maar denge",
+    // Hindi
+    "चूतिया है ये",
+    "साला कुत्ता",
+    "भोसड़ी के",
+  ])("blocks more abuse: %s", (text) => {
+    expect(findAbuse(text)).not.toBeNull();
+  });
+
+  it.each([
+    ["other spellings", "phuck you", "fvck this", "fcuk off", "ch00tiya", "chut!ya", "m@d@rch0d"],
+    ["letters of other alphabets", "fu\u0441k you", "\u0441hutiya bowler", "f\u03c5ck you", "\u0192uck"],
+    ["fancy letters", "\uff46\uff55\uff43\uff4b", "\u{1d4ef}\u{1d4fe}\u{1d4ec}\u{1d4f4} you"],
+    ["split words", "fu ck you", "chu tiya hai tu", "madar chod", "c h u t i y a", "f_u_c_k", "b.s.d.k"],
+    ["hidden letters", "F*CK", "chu***a", "ch*tiye"],
+  ])("sees through %s", (_trick, ...texts) => {
+    for (const text of texts) expect(findAbuse(text), text).not.toBeNull();
+  });
+
+  it.each([
+    // Cricket sounds violent. What could also be a real threat is left to the AI.
+    "What a killer shot!",
+    "That ball beat him all ends up",
+    "We will beat you tonight",
+    "This bowler will kill them in the death overs",
+    "Kill the run rate, kill the game",
+    "That one hurt him, hope he is okay",
+    "slap him through the covers",
+    "Attack them with spin, smash them out of the park",
+    "Deadly yorker, he murdered that ball",
+    "There is a chink in his armour outside off",
+    "Two balls left, he has the balls for it",
+    "Golden duck for the nightwatchman, caught at silly mid-off",
+    // One word next to another
+    "Who're you supporting?",
+    "Did you see that stupid run out?",
+    "You beauty! Dumb luck, but I will take it",
+    "Let me assess the pitch",
+    "can't find you on the leaderboard",
+    // Hinglish: "chod diya" is "dropped", and "maar denge" is "we will hit"
+    "usne catch chod diya",
+    "is over mein 20 maar denge",
+    "main maar dunga chakka",
+    "bowler ko chhakka maar denge",
+    "aaj Lynx ko maar denge",
+    "tu dekh kya pagal catch hai",
+    "umpire andha hai kya",
+    // Hindi. London is not a rude word.
+    "लंडन में मैच है",
+    "क्या छक्का मारा है",
+  ])("allows more cricket talk: %s", (text) => {
+    expect(findAbuse(text)).toBeNull();
+  });
+
+  it("has nothing against any name in our matches", () => {
+    const names = MATCHES.flatMap(({ teams }) => teams.flatMap((team) => [team, ...team.players]));
+    expect(names.length).toBeGreaterThan(80);
+    expect(names.filter(({ name }) => findAbuse(name))).toEqual([]);
   });
 
   it.each([

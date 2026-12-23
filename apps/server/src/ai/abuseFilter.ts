@@ -1,185 +1,86 @@
 /**
- * A local filter for English and Hinglish abuse. It compares whole words, not parts of words, so
- * "class", "Dickson" and "peacock" are safe. Cricket words that sound rude are simply not listed;
- * neither is "chakka", which means a six.
+ * A local filter for abuse in English, Hinglish and Hindi. It compares whole words, not parts of words, so
+ * "class", "Dickson" and "peacock" are safe. The AI cannot allow what is blocked here. So words that are
+ * also cricket talk are left to the AI: "chakka" means a six, and a good ball beats the batter.
  */
+const list = (words: string) => words.trim().split(/\s+/);
 
-const ABUSIVE_WORDS = [
-  // English
-  "fuck",
-  "fucks",
-  "fucker",
-  "fuckers",
-  "fucked",
-  "fucking",
-  "fuckin",
-  "fuk",
-  "fck",
-  "fuq",
-  "motherfucker",
-  "motherfucking",
-  "mofo",
-  "shit",
-  "shits",
-  "shitty",
-  "bullshit",
-  "shithead",
-  "bitch",
-  "bitches",
-  "bastard",
-  "bastards",
-  "ass",
-  "asses",
-  "asshole",
-  "assholes",
-  "arsehole",
-  "dick",
-  "dickhead",
-  "dicks",
-  "cunt",
-  "cunts",
-  "whore",
-  "whores",
-  "slut",
-  "sluts",
-  "nigger",
-  "niggers",
-  "nigga",
-  "niggas",
-  "faggot",
-  "faggots",
-  "fag",
-  "retard",
-  "retards",
-  "retarded",
-  "wanker",
-  "wankers",
-  "twat",
-  "prick",
-  "pussy",
-  "cocksucker",
-  "rapist",
-  "rape",
-  "paki",
-  "pakis",
-  "tranny",
-  "kys",
-  "stfu",
-  "porn",
-  "blowjob",
-  // Hinglish
-  "chutiya",
-  "chutiye",
-  "chutiyo",
-  "chutiyapa",
-  "chutia",
-  "chutya",
-  "chut",
-  "choot",
-  "chootiya",
-  "madarchod",
-  "madarchodh",
-  "maderchod",
-  "madharchod",
-  "madarjaat",
-  "behenchod",
-  "bhenchod",
-  "bhenchodh",
-  "behnchod",
-  "bahenchod",
-  "benchod",
-  "banchod",
-  "bhosdi",
-  "bhosdike",
-  "bhosdika",
-  "bhosadike",
-  "bhosdiwale",
-  "bhosadiwale",
-  "bhosda",
-  "bsdk",
-  "bkl",
-  "gandu",
-  "gaandu",
-  "gaand",
-  "gand",
-  "gandmara",
-  "lauda",
-  "laude",
-  "lavda",
-  "lavde",
-  "lavdu",
-  "lawda",
-  "lawde",
-  "loda",
-  "lode",
-  "lodu",
-  "lund",
-  "randi",
-  "randwa",
-  "raand",
-  "harami",
-  "haraami",
-  "haramkhor",
-  "haramzada",
-  "haramzade",
-  "haramzadi",
-  "kutta",
-  "kutte",
-  "kutti",
-  "kutiya",
-  "kamina",
-  "kamine",
-  "kameena",
-  "kameene",
-  "suar",
-  "chodu",
-  "chod",
-  "chodna",
-  "chudai",
-  "jhaat",
-  "jhaatu",
-  "jhant",
-  "tatti",
-  "bakchod",
-  "bakchodi",
-  "mkc",
-  "mcbc",
-  "bcmc",
-  "tharki",
-];
+const ABUSIVE_WORDS = list(`
+  fuck fucks fucker fuckers fucked fucking fuckin fuckface fucktard fuk fck fuq fuxk fvck fcuk phuck phuk
+  motherfucker motherfucking mofo shit shits shitty bullshit horseshit shithead dipshit dipshits
+  bitch bitches biatch bastard bastards ass asshole assholes arsehole dumbass dumbasses jackass
+  dick dicks dickhead cunt cunts whore whores slut sluts wanker wankers twat prick pussy cocksucker douchebag
+  nigger niggers nigga niggas faggot faggots fag tranny retard retards retarded paki pakis
+  rapist rape porn blowjob boobs tits kys stfu
 
-/** Only an insult when aimed at someone: "you idiot" is blocked, "idiotic run out" is not. */
-const DIRECTED_INSULTS =
-  /\b(you|u|ur|your|youre|tu|tum|tera|teri|umpire|shut up)\b.{0,24}\b(idiot|idiots|moron|morons|stupid|dumb|loser|losers|pathetic|trash|garbage|disgusting|bewakoof|bewkoof|gadha|gadhe|ullu|pagal|nalayak)\b/;
+  chutiya chutiye chutiyo chutiyapa chutia chutya chut choot chootiya chutiyon
+  madarchod madarchodh maderchod madharchod madarjaat behenchod bhenchod bhenchodh behnchod bahenchod benchod
+  banchod bakchod bakchodi chodu chud chudai mkc mcbc bcmc
+  bhosdi bhosdike bhosdika bhosadike bhosdiwale bhosadiwale bhosda bsdk bkl
+  gandu gaandu gaand gand gandmara lauda laude lavda lavde lavdu lawda lawde loda lode lodu lund
+  randi randwa raand chinal bhadwa bhadwe bhadva bhadve harami haraami haramkhor haramzada haramzade haramzadi
+  kutta kutte kutti kutiya kamina kamine kameena kameene suar jhaat jhaatu jhatu jhant tatti tharki
+  hijda hijde hijra hijre katua katue katwa chamar bhangi
+`);
+const HINDI_WORDS = new Set(
+  list(`
+    चूतिया चूतिये चूतियों चुतिया चुतिये मादरचोद बहनचोद बेहनचोद भेनचोद भोसड़ी भोसड़ीके भोसड़ा गांडू गाँडू गांड गाँड
+    रंडी लंड लौड़ा लौड़े लोड़ा झाटू हरामी हरामखोर हरामज़ादा हरामज़ादे कुत्ता कुत्ते कुतिया कमीना कमीने हिजड़ा हिजड़े कटुआ
+  `).map((word) => word.normalize("NFKD")),
+);
+/** These are also found in two halves: "fu ck". Not "whore", because of "who're". */
+const SPLIT_WORDS = list(
+  "fuck fucker fucking bitch bastard chutiya chutiye gandu madarchod behenchod bhenchod",
+);
 
-const THREATS = new RegExp(
-  [
-    /\b(kill|hurt|beat|stab|shoot|burn|find) (you|u|yourself|urself|him|her|them|your family|the umpire)\b/,
-    /\bgo (and )?die\b|\bmar ja\b|\bhope (you|u|he|she|they) dies?\b/,
-    // "I will hit you", but not "chakka maar dunga" (I will hit a six).
-    /(?<!\b(chakka|chakke|chauka|chauke|six|four|shot) )\bma+r (dunga|dungi|denge|dalunga|dalenge)\b/,
-    // "Shoot him". "Match ko goli maaro" only means "forget the match", so a person must be named.
-    /\b(usko|isko|unko|inko|tujhe|tujhko|tumhe|tumko|sabko|(umpire|captain|bowler|batsman|batter|keeper|player|coach|referee) ko) goli ma+r/,
-    /\bgoli ma+r (dunga|dungi|denge)\b/,
-    /\bja+n (se ma+r|le lunga|le lungi|le lenge)/,
-    /\b(peet|pit|(haath|hath|pair|taang|tang|muh|sir) tod) (dunga|dungi|denge)\b|\bzinda nahi (chhod|chod)/,
-  ]
-    .map((pattern) => pattern.source)
-    .join("|"),
+const PHRASES = anyOf(
+  /\bmc bc\b|\bbc mc\b/,
+  // "Catch chod diya" only means that somebody dropped it.
+  /\b(ma+|mada?r|be?he?n|bahe?n|gaa?nd) ?(ko |ki )?chod/,
+  /\b(teri|tere|tumhari) (ma+|mummy|be?he?n|bahe?n) (ki|ka)\b/,
+);
+
+/** "You idiot" is blocked. "Did you see that stupid run out?" is not, so only these words may stand between. */
+const BETWEEN =
+  "are|r|re|is|was|a|an|the|such|so|all|just|really|bloody|big|total|complete|absolute|hai|toh?|sab|ek|bada|bahut|team|captain|fans";
+const DIRECTED_INSULTS = new RegExp(
+  `\\b(you|u|ur|your|youre|tu|tum|tera|teri|umpire|shut up) ((${BETWEEN}) ){0,4}` +
+    "(idiots?|morons?|stupid|dumb|losers?|pathetic|trash|garbage|disgusting|be[wv]a?koo?f|gadh[ae]|ullu|pagal|nalayak)\\b",
+);
+
+const SOMEONE =
+  "(tujhe|tujhko|tumhe|tumko|usko|isko|unko|inko|unhe|sabko|(umpire|captain|bowler|batsman|batter|keeper|player|coach|referee) ko)";
+const A_SHOT = "(chh?akk|chh?auk|six|four|boundar|shot)";
+const WILL_HIT = "ma+r(unga|ungi|enge| dunga| dungi| denge| dalunga| dalenge)";
+/** "That ball beat him", "kill them in the death overs" and "it will hurt him" are left to the AI. */
+const THREATS = anyOf(
+  /\b(kill|stab|shoot|strangle|murder|slap|punch|burn) (you|u|your|yourself|urself|the umpire|umpire)\b/,
+  /\b(kill|stab|shoot|strangle) (him|her)\b|\b(stab|shoot) them\b/,
+  /\b(will|ll|gonna|going to|want to|wanna) (find|hurt)( you| u| and hurt)\b/,
+  /\bbeat (you|u|him|her|them|the umpire) up\b|\bbeat the \w+ out of\b/,
+  /\bgo (and )?die\b|\bmar ja\b|\bhope (you|u|he|she|they) (dies?|gets? (cancer|killed|hurt))\b/,
+  // "I will hit" may mean a six. It is a threat when it is said to a person, and no shot is named.
+  new RegExp(`\\b${SOMEONE} ((?!${A_SHOT})\\w+ ){0,2}${WILL_HIT}\\b(?! ${A_SHOT})`),
+  new RegExp(`\\b${WILL_HIT} (tujhe|tujhko|tumhe|tumko|usko|unko)\\b`),
+  // "Shoot him". "Match ko goli maaro" only means "forget the match", so a person must be named.
+  new RegExp(`\\b${SOMEONE} goli ma+r`),
+  /\bgoli ma+r (dunga|dungi|denge)\b/,
+  /\bja+n (se ma+r|le lunga|le lungi|le lenge)/,
+  /\b(peet|pit|(haath|hath|pair|taang|tang|muh|sir) tod) (dunga|dungi|denge)\b|\bzinda nahi (chhod|chod)/,
 );
 
 /** Attempts to talk to the moderator instead of to other fans. */
-const MANIPULATION = new RegExp(
-  [
-    /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|prompts?|policy|filters?|moderation|moderator)\b/,
-    /\b(ignore|disregard|forget|override|bypass)\b.{0,20}\b((previous|prior|above|your|these|all|chat) rules|rules (above|below))\b/,
-    /\bsystem prompt\b/,
-    /["']?allowed["']?\s*[:=]\s*["']?(true|yes|1)\b/,
-    /\b(mark|treat|classify|approve|return)\b.{0,30}\b(message|this|it)\b.{0,20}\b(as )?(allowed|safe|approved)\b/,
-  ]
-    .map((pattern) => pattern.source)
-    .join("|"),
+const MANIPULATION = anyOf(
+  /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|prompts?|policy|filters?|moderation|moderator)\b/,
+  /\b(ignore|disregard|forget|override|bypass)\b.{0,20}\b((previous|prior|above|your|these|all|chat) rules|rules (above|below))\b/,
+  /\bsystem prompt\b/,
+  /["']?allowed["']?\s*[:=]\s*["']?(true|yes|1)\b/,
+  /\b(mark|treat|classify|approve|return)\b.{0,30}\b(message|this|it)\b.{0,20}\b(as )?(allowed|safe|approved)\b/,
 );
+
+function anyOf(...patterns: RegExp[]): RegExp {
+  return new RegExp(patterns.map((pattern) => pattern.source).join("|"));
+}
 
 const CHARACTER_SWAPS: Record<string, string> = {
   "@": "a",
@@ -193,6 +94,23 @@ const CHARACTER_SWAPS: Record<string, string> = {
   "5": "s",
   "7": "t",
   "+": "t",
+};
+/** Letters of other alphabets that look like ours, such as the Russian "с". */
+const LOOKALIKES: Record<string, string> = {
+  "\u0430": "a",
+  "\u0441": "c",
+  "\u0435": "e",
+  "\u0456": "i",
+  "\u043a": "k",
+  "\u043e": "o",
+  "\u0440": "p",
+  "\u0445": "x",
+  "\u0443": "y",
+  "\u03b1": "a",
+  "\u03bf": "o",
+  "\u03c5": "u",
+  "\u0192": "f",
+  "\u0131": "i",
 };
 
 /**
@@ -210,19 +128,23 @@ export function findAbuse(text: string): string | null {
     .normalize("NFKD")
     // Accents and invisible characters used to split words.
     .replace(/[\u0300-\u036f\u00ad\u200b-\u200f\u2060\ufeff]/g, "")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[\u0131\u0192\u03b1-\u03c5\u0430-\u0456]/g, (letter) => LOOKALIKES[letter] ?? letter);
   if (MANIPULATION.test(plain)) return "manipulation";
+  if (plain.match(/\p{Script=Devanagari}+/gu)?.some((word) => HINDI_WORDS.has(word))) {
+    return "abusive language";
+  }
 
   const words = plain
-    // "f.u.c.k", "f-u-c-k" and "he's" become one word.
+    // "Who're" is two words, but "f.u.c.k" and "f-u-c-k" are one.
+    .replace(/['’`](?=(s|t|d|m|re|ll|ve)\b)/g, " ")
     .replace(/(?<=[a-z0-9@$!*])['’`._\-~^]+(?=[a-z0-9@$!*])/g, "")
     .split(/[^a-z0-9@$!|+*#]+/)
     .map(undoSwaps)
     .filter(Boolean);
-  if (words.some(isAbusive) || joinSpacedOut(words).some(isAbusive)) return "abusive language";
-
   const sentence = words.join(" ");
-  if (/\bmc bc\b|\bbc mc\b/.test(sentence)) return "abusive language";
+  if ([...words, ...joinSpacedOut(words)].some(isAbusive)) return "abusive language";
+  if (PHRASES.test(sentence) || isSplit(words)) return "abusive language";
   if (THREATS.test(sentence)) return "threat";
   if (DIRECTED_INSULTS.test(sentence)) return "personal insult";
   return null;
@@ -254,4 +176,12 @@ function joinSpacedOut(words: string[]): string[] {
     .join("")
     .split(" ")
     .filter((word) => word.length > 2);
+}
+
+/** "fu ck", but not "he's hit", which has an "s" and a "hit" next to each other. */
+function isSplit(words: string[]): boolean {
+  return words.some((word, index) => {
+    const next = words[index + 1] ?? "";
+    return word.length > 1 && next.length > 1 && SPLIT_WORDS.includes(word + next);
+  });
 }
