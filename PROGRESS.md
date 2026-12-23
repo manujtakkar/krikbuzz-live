@@ -187,6 +187,18 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
 
 Finish with: a results table with real numbers, anything incomplete or unverified, and a list of what the owner must do.
 
+## Phase 13: New look, stadium and players
+
+Asked for by the owner on 24 December: a unique modern cricket look, a bat as the pointer, more widgets, scores of real matches, leagues and player stats.
+
+- [x] A 3D stadium with sunset, floodlights, crowd, big screen and four cameras. A flat ground where 3D does not run.
+- [x] A new theme on every page, with new icons and a new link preview.
+- [x] A bat as the mouse pointer, which swings on a click.
+- [x] Players tab: season leaders, league table, and cards that turn over.
+- [x] Scores of real matches by league. Tested with made-up answers of the provider only.
+- [ ] The owner adds `CRICKET_API_KEY` in Railway, and the list is checked with real scores.
+- [ ] The stadium is tried on a real phone.
+
 ## Not verified
 
 These need the owner, a device or a login:

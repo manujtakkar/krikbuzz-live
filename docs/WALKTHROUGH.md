@@ -95,6 +95,16 @@ Anyone can try to fool it: on `/proof`, "Be the AI" takes a line about the lates
 
 **The win chance is not AI either.** It is worked out backwards from the last ball, with the same odds the simulator uses (`winChance()` in [winChance.ts](../packages/shared/src/winChance.ts)). Over 4,000 simulated matches, sides that it gave 75% won 76% of the time. Ask still refuses to say who will win, because that answer is not in the match data.
 
+## How the 3D stadium works
+
+**The score comes first.** The page loads without the stadium. Then `Stadium3D.tsx` loads [scene.ts](../apps/web/src/stadium/scene.ts), which has three.js in it. If that fails, the flat ground stays.
+
+**One function moves everything.** For each ball, `movesOf` in [ground.ts](../apps/web/src/lib/ground.ts) says where the ball goes and who runs. The flat ground and the stadium both draw its answer.
+
+**Each fan in the stands is one point.** A small program on the graphics chip turns the point into a head and shoulders, in the colour of a team, and makes it jump after a four, a six or a wicket. The whole crowd is drawn in one step, so a full stadium stays smooth.
+
+**A slow device is noticed.** The page measures its own frames. When they come too slowly, it first draws fewer pixels, and then goes back to the flat ground.
+
 ## How the match effects work
 
 **One manager, one canvas.** `EffectsManager` in [manager.ts](../apps/web/src/effects/manager.ts) decides which event gets an effect, how big, and when to leave it out. The canvas lies over the page and lets every tap through. It is hidden while nothing plays.
@@ -196,6 +206,8 @@ The card at 0:50 can come up to half a minute after the prediction, because firs
 
 **With three more minutes, and a laptop**
 
+- Open the match on the laptop, and change the camera from TV to Batter. Wait for a ball, and then take the Drone: "This is not a video. Every ball you see is a row in our database, drawn in 3D while it happens."
+- Open Players and turn over a card: "These numbers are counted from the stored balls of the last matches. No AI writes them."
 - On `/proof`, press "Send in 50 fans". It takes about half a minute: a browser lets them in one by one, and then they watch 5 balls. Meanwhile type "Kohli hits his third six in a row!" under "Be the AI".
 - Open "T20 World Cup final 2024" in the list at the top: "Three of these matches are real, played again ball by ball. Our final scorecard is the published one, down to each bowler."
 - Tap हिन्दी and "Listen": "Radio in two languages. Where the AI wrote the line, a program has checked every word."

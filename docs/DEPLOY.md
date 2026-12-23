@@ -32,23 +32,24 @@ Railway may start a first deployment at once. It fails until the variables are s
 
 Open the web service and then **Variables**. Railway fills in the `${{…}}` references itself, so type them exactly as shown. Do not set `PORT`.
 
-| Variable                              | Secret  | Value                                                    |
-| ------------------------------------- | ------- | -------------------------------------------------------- |
-| `NODE_ENV`                            | no      | `production`                                             |
-| `DATABASE_URL`                        | yes     | `${{Postgres.DATABASE_URL}}`                             |
-| `REDIS_URL`                           | yes     | `${{Redis.REDIS_URL}}`                                   |
-| `JWT_SECRET`                          | **yes** | A new one, not the one from your `.env`. See below       |
-| `ADMIN_EMAIL`                         | no      | The email for your admin account                         |
-| `ADMIN_PASSWORD`                      | **yes** | A strong password that you choose, at least 8 characters |
-| `TRUST_PROXY`                         | no      | `true`                                                   |
-| `COMMENTARY_WARMING`                  | no      | `true`                                                   |
-| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | no      | `15`                                                     |
-| `GEMINI_API_KEY`                      | **yes** | Your key. Without it, the app uses templates             |
-| `GEMINI_MODEL`                        | no      | `gemini-3.5-flash-lite`, or the model in your `.env`     |
-| `GROQ_API_KEY`                        | **yes** | Optional. Groq then takes over when Gemini cannot answer |
-| `VAPID_PUBLIC_KEY`                    | no      | From your `.env`, or `npm run vapid:generate`            |
-| `VAPID_PRIVATE_KEY`                   | **yes** | From the same pair                                       |
-| `VAPID_SUBJECT`                       | no      | `mailto:` followed by your email address                 |
+| Variable                              | Secret  | Value                                                                                            |
+| ------------------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                            | no      | `production`                                                                                     |
+| `DATABASE_URL`                        | yes     | `${{Postgres.DATABASE_URL}}`                                                                     |
+| `REDIS_URL`                           | yes     | `${{Redis.REDIS_URL}}`                                                                           |
+| `JWT_SECRET`                          | **yes** | A new one, not the one from your `.env`. See below                                               |
+| `ADMIN_EMAIL`                         | no      | The email for your admin account                                                                 |
+| `ADMIN_PASSWORD`                      | **yes** | A strong password that you choose, at least 8 characters                                         |
+| `TRUST_PROXY`                         | no      | `true`                                                                                           |
+| `COMMENTARY_WARMING`                  | no      | `true`                                                                                           |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | no      | `15`                                                                                             |
+| `GEMINI_API_KEY`                      | **yes** | Your key. Without it, the app uses templates                                                     |
+| `GEMINI_MODEL`                        | no      | `gemini-3.5-flash-lite`, or the model in your `.env`                                             |
+| `GROQ_API_KEY`                        | **yes** | Optional. Groq then takes over when Gemini cannot answer                                         |
+| `CRICKET_API_KEY`                     | **yes** | Optional. A free key from [cricketdata.org](https://cricketdata.org), for scores of real matches |
+| `VAPID_PUBLIC_KEY`                    | no      | From your `.env`, or `npm run vapid:generate`                                                    |
+| `VAPID_PRIVATE_KEY`                   | **yes** | From the same pair                                                                               |
+| `VAPID_SUBJECT`                       | no      | `mailto:` followed by your email address                                                         |
 
 This makes a new login secret and copies it on a Mac without showing it. Paste it into `JWT_SECRET`:
 

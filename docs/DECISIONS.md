@@ -121,7 +121,7 @@ Choices made where the brief left room, and what each one costs.
 
 ## Web app
 
-- **The ground is plain SVG with the browser's own animations,** without a library. Where every player stands and how the ball flies is computed in `lib/ground.ts`, which has no browser code and is easy to test. People who asked their device for less motion get a still picture of how the ball ended.
+- **The flat ground is plain SVG with the browser's own animations,** without a library. Where every player stands and how the ball flies is computed in `lib/ground.ts`, which has no browser code and is easy to test. People who asked their device for less motion get a still picture of how the ball ended.
 - **Radio uses the voice of the device and a crowd made of filtered noise.** There are no audio files to load. It starts only when someone presses Listen.
 - **Team colours were tested for colour blindness** with a script, and every chart also has text or a table.
 - **A phone held sideways has its own layout.** The ground stands beside the tabs, as on a big screen. Below the scoreboard, less than half of it could be seen.
@@ -140,6 +140,18 @@ Choices made where the brief left room, and what each one costs.
 - **Alerts belong to a match.** A browser has one push address, and the database has one row for each match that it wants to hear about.
 - **On an iPhone, the Alerts button explains how to install the app.** Apple allows web alerts only for apps on the Home Screen. In Safari the button used to be missing, and that looked like a fault of ours.
 - **Alerts need no account,** because watching needs none. The server only accepts addresses of known browser push services, so it cannot be used to send requests elsewhere.
+
+## Look and 3D stadium
+
+- **The theme is a match that starts at sunset and ends under floodlights.** The owner found the green design too plain and asked for one that people remember. Green is now only the grass, and the scoreboard wears the colour of the side that bats.
+- **The stadium uses three.js, although we wanted no heavy libraries.** Writing WebGL by hand would be more code than anyone could explain in a walkthrough. The effects still use no library. The 3D part is a file of its own, which is loaded after the score and is not part of the offline app.
+- **The stadium has no downloaded models or pictures.** Stands, players, crowd and sky are shapes and short shaders in `stadium/`.
+- **The flat ground stayed.** Devices without a graphics chip, without WebGL or with reduced motion get it. When frames come too slowly, the stadium first draws fewer pixels, and then gives way to the flat ground. A fan can also choose it.
+- **Both grounds use the same positions** from `lib/ground.ts`, so they can never disagree about where a ball went.
+- **The bat pointer is only for a mouse,** and it goes away with the "Match effects" switch. Fields where you type keep the normal pointer.
+- **The season is counted, not stored.** One query adds up the balls of the last 50 finished matches, and the answer is kept until the next match ends. Tests compare it with the scorecards.
+- **Player cards have a shirt and a number, not a face.** The demo players are invented, and we have no right to photos of the real ones.
+- **Real scores come from a data provider with a free key.** The free plan allows 100 requests a day, so the server asks at most every 16 minutes, and only when a fan looks. Without a key the button is hidden, because an empty list would look broken.
 
 ## Match effects
 

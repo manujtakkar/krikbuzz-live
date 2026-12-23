@@ -211,6 +211,52 @@ Returns `{ "messages": [...] }` with the newest messages of the last two hours, 
 
 Returns `{ "summaries": [...] }`. Each has the shape of the WebSocket [`innings_summary`](#innings_summary) message.
 
+### `GET /api/matches/:id/season`
+
+What every player and team did over the last 50 finished matches, counted from the stored balls. A replay of a real match has no season: `matches` is 0 and both lists are empty.
+
+```json
+{
+  "matches": 33,
+  "players": [
+    {
+      "playerId": "lcl-1",
+      "teamId": "lcl",
+      "batting": {
+        "innings": 33,
+        "runs": 456,
+        "balls": 401,
+        "fours": 48,
+        "sixes": 12,
+        "outs": 31,
+        "highest": 41
+      },
+      "bowling": { "innings": 0, "legalBalls": 0, "runs": 0, "wickets": 0, "mostWickets": 0 }
+    }
+  ],
+  "table": [
+    {
+      "teamId": "hbh",
+      "played": 33,
+      "won": 19,
+      "lost": 14,
+      "tied": 0,
+      "points": 38,
+      "netRunRate": 0.15,
+      "form": ["W", "L", "W"]
+    }
+  ]
+}
+```
+
+`table` has the best team first. `form` has up to five results, oldest first.
+
+### `GET /api/world`
+
+Scores of real matches around the world. Without a `CRICKET_API_KEY` on the server, the answer is `{ "isConnected": false, "updatedAt": null, "matches": [] }`.
+
+With a key, each match has `id`, `league`, `title`, `status`, `venue`, `stage` (`upcoming`, `live` or `finished`) and `teams`, each with `name`, `code` and `score` (text or null). `updatedAt` is when the data provider was last asked, which is at most every 16 minutes.
+
 ## Accounts
 
 ### `POST /api/auth/signup`

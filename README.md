@@ -2,22 +2,24 @@
 
 [![CI](https://github.com/manujtakkar/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/manujtakkar/krikbuzz-live/actions/workflows/ci.yml)
 
-A live cricket match centre for the phone, with several matches at once. Every ball reaches every fan within a second, a fan who loses the network misses nothing, and the AI cannot make up a fact.
+A live cricket match centre in a 3D stadium, for the phone and the big screen. Every ball reaches every fan within a second, a fan who loses the network misses nothing, and the AI cannot make up a fact.
 
 **[Watch the match](https://krikbuzz-live-production-ffdae962.up.railway.app)** or **[test our claims yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)**. Watching needs no account.
 
-![A six in the live match: the ball has broken the glass of the screen, above the scoreboard, the ground and the commentary, with a card that says "You missed 3 balls"](docs/images/live.jpg)
+![A six in the stadium at sunset: the ball has left its line in the air and broken the glass of the screen, over the crowd, the scoreboard and the commentary](docs/images/live.jpg)
 
 ## Try this first
 
 1. **Open the match on a phone and wait for a six.** Two invented teams play for ever, one ball every 2.2 seconds. A six comes about every 45 seconds, flies out of the ground and breaks the glass of your screen. Then tap 🔥 with everyone else.
-2. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
-3. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
-4. **Press हिन्दी, then Listen.** The line above the ground changes at once. The commentary comes in two languages, and as radio with the sound of the crowd.
-5. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
-6. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
+2. **Change the camera,** from TV to Batter or Drone, and drag the stadium to look around. The sun goes down as the match goes on. With a mouse, your pointer is a bat.
+3. **Open Players.** Season leaders, a league table, and a card for each player that turns over. All of it is counted from the stored balls.
+4. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
+5. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
+6. **Press हिन्दी, then Listen.** The line above the ground changes at once. The commentary comes in two languages, and as radio with the sound of the crowd.
+7. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
+8. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
 
-![Four phone screens: ten points for a prediction and the leaderboard, a wicket in the final of 2024 in Hindi, an answer and a refusal from Ask, and the run chart of that final](docs/images/phones.jpg)
+![Four phone screens: the camera behind the batter, player cards with one turned over, the final of 2024 in Hindi, and a scorecard](docs/images/phones.jpg)
 
 ## Match effects
 
@@ -36,6 +38,7 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 
 ## What is different here
 
+- **You watch the match in a stadium.** The ground, the stands and a crowd in the colours of both teams are built in 3D by our own code, with three.js. The picture is loaded after the score, so nobody waits for it. A device that cannot draw it smoothly gets a flat ground with the same data.
 - **The ground shows the data.** The server stores a stroke and a direction with each ball. The flight of the ball, the fielder who gets it, the wagon wheel and the commentary all follow from that.
 - **Real matches, and several at once.** Three real matches run beside the demo match. Each has its own ground, chat, predictions, alerts and commentary, and all scores are in the list at the top. Tests compare the final scorecards with the published ones: every batter, every bowler and the result. The public record does not say where the balls went, so there the ground does not pretend to know.
 - **You do not have to believe us.** The page [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof) runs our four hardest promises from your own device and shows the server's live numbers.
@@ -81,6 +84,9 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 | Bonus | **Wicket alerts.** Tap Alerts                                                                                                                                                                                                        | [server](apps/server/src/services/push.ts), [phone](apps/web/src/lib/push.ts), [service worker](apps/web/src/sw.ts)                                                                                                                                   | [push](apps/server/test/push.test.ts)                                                                                                                  |
 | Bonus | **Installable, with the scorecard offline.** Turn on flight mode and open the app again                                                                                                                                              | [service worker](apps/web/src/sw.ts), [saved scorecard](apps/web/src/lib/offline.ts), [manifest](apps/web/vite.config.ts)                                                                                                                             | [browser tests](e2e/smoke.spec.ts)                                                                                                                     |
 | Bonus | **Ask by voice.** Ask, then Speak                                                                                                                                                                                                    | [voice](apps/web/src/lib/voice.ts), [tab](apps/web/src/tabs/AskTab.tsx)                                                                                                                                                                               | [browser tests](e2e/smoke.spec.ts)                                                                                                                     |
+| Extra | **3D stadium and cameras.** TV, Batter, Drone or Flat                                                                                                                                                                                | [scene](apps/web/src/stadium/scene.ts), [stands and sky](apps/web/src/stadium/arena.ts), [fallback](apps/web/src/lib/camera.ts)                                                                                                                       | [browser tests](e2e/redesign.spec.ts)                                                                                                                  |
+| Extra | **Players, season and league table**                                                                                                                                                                                                 | [counting](apps/server/src/services/season.ts), [tab](apps/web/src/tabs/PlayersTab.tsx)                                                                                                                                                               | [season](apps/server/test/season.test.ts), [browser tests](e2e/redesign.spec.ts)                                                                       |
+| Extra | **Scores of real matches by league.** Needs a free key                                                                                                                                                                               | [service](apps/server/src/services/world.ts), [list](apps/web/src/components/WorldScores.tsx)                                                                                                                                                         | [server](apps/server/test/season.test.ts), [browser tests](e2e/redesign.spec.ts)                                                                       |
 | Extra | **Match effects and live reactions**                                                                                                                                                                                                 | [manager](apps/web/src/effects/manager.ts), [glass](apps/web/src/effects/glass.ts), [reactions](apps/server/src/realtime/reactions.ts)                                                                                                                | [effects](e2e/effects.spec.ts), [reactions](apps/server/test/reactions.test.ts)                                                                        |
 
 ![The page "Test it yourself", with 250 of 250 deliveries passed and an invented fifty refused](docs/images/proof.jpg)
@@ -91,7 +97,7 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 flowchart TB
   subgraph Browser
     direction LR
-    SW[Service worker<br/>offline page, push alerts] ~~~ UI[React app] --> FX[Match effects<br/>one canvas]
+    SW[Service worker<br/>offline page, push alerts] ~~~ UI[React app] --> FX[3D stadium,<br/>match effects]
   end
   subgraph Node["One Node process (run one or several)"]
     Hub[Realtime hub<br/>replay, then live,<br/>reactions once a second]
@@ -145,29 +151,30 @@ NODE_ENV=production JWT_SECRET=$(openssl rand -hex 32) npm start
 
 Everything is optional in development. An empty value counts as not set.
 
-| Variable                                                        | Default         | Purpose                                                                                                    |
-| --------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                      | `development`   | Set to `production` when deployed                                                                          |
-| `PORT`                                                          | `3000`          | Port for the API, WebSocket and web app                                                                    |
-| `LOG_LEVEL`                                                     | `info`          | Log detail                                                                                                 |
-| `DATABASE_URL`                                                  | none            | Postgres. Without it, PGlite (an embedded Postgres) is used                                                |
-| `DATA_DIR`                                                      | `.data/pglite`  | Where PGlite keeps its files                                                                               |
-| `REDIS_URL`                                                     | none            | Redis. Needed only to run more than one instance                                                           |
-| `JWT_SECRET`                                                    | none            | **Required in production**, at least 32 characters                                                         |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                 | none            | The admin account, created or updated at startup                                                           |
-| `TRUST_PROXY`                                                   | `false`         | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                   |
-| `BALL_INTERVAL_MS`                                              | `2200`          | Time between balls, 200 to 3000                                                                            |
-| `REPLAY_INTERVAL_MS`                                            | `5000`          | Time between two balls of a real match that is played again                                                |
-| `MAX_SOCKETS`                                                   | `25000`         | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
-| `KEEP_DAYS`                                                     | `7`             | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB         |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`                                | none            | AI providers, each optional. Groq takes over when Gemini fails or is at its limit                          |
-| `GEMINI_MODEL`, `GROQ_MODEL`                                    | automatic       | Leave empty to pick from the provider's current model list                                                 |
-| `AI_PER_MINUTE`                                                 | `12`            | Most requests to Gemini per minute, shared by all features and instances                                   |
-| `AI_DAILY_BUDGET`                                               | `450`           | Most requests to Gemini per day, shared in the same way                                                    |
-| `AI_RESERVED_PER_DAY`                                           | `250`           | The part of the daily budget that only moderation and Ask may use                                          |
-| `GROQ_PER_MINUTE`, `GROQ_DAILY_BUDGET`, `GROQ_RESERVED_PER_DAY` | `8`, `90`, `60` | The same three limits for Groq                                                                             |
-| `COMMENTARY_WARMING`                                            | `false`         | Writes commentary for the coming matches in the background. Set to `true` on the live app only             |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`        | none            | Wicket alerts. Make the keys with `npm run vapid:generate`. The subject is a `mailto:` or `https:` address |
+| Variable                                                        | Default         | Purpose                                                                                                                |
+| --------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                      | `development`   | Set to `production` when deployed                                                                                      |
+| `PORT`                                                          | `3000`          | Port for the API, WebSocket and web app                                                                                |
+| `LOG_LEVEL`                                                     | `info`          | Log detail                                                                                                             |
+| `DATABASE_URL`                                                  | none            | Postgres. Without it, PGlite (an embedded Postgres) is used                                                            |
+| `DATA_DIR`                                                      | `.data/pglite`  | Where PGlite keeps its files                                                                                           |
+| `REDIS_URL`                                                     | none            | Redis. Needed only to run more than one instance                                                                       |
+| `JWT_SECRET`                                                    | none            | **Required in production**, at least 32 characters                                                                     |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                 | none            | The admin account, created or updated at startup                                                                       |
+| `TRUST_PROXY`                                                   | `false`         | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                               |
+| `BALL_INTERVAL_MS`                                              | `2200`          | Time between balls, 200 to 3000                                                                                        |
+| `REPLAY_INTERVAL_MS`                                            | `5000`          | Time between two balls of a real match that is played again                                                            |
+| `MAX_SOCKETS`                                                   | `25000`         | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                                 |
+| `KEEP_DAYS`                                                     | `7`             | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB                     |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`                                | none            | AI providers, each optional. Groq takes over when Gemini fails or is at its limit                                      |
+| `GEMINI_MODEL`, `GROQ_MODEL`                                    | automatic       | Leave empty to pick from the provider's current model list                                                             |
+| `AI_PER_MINUTE`                                                 | `12`            | Most requests to Gemini per minute, shared by all features and instances                                               |
+| `AI_DAILY_BUDGET`                                               | `450`           | Most requests to Gemini per day, shared in the same way                                                                |
+| `AI_RESERVED_PER_DAY`                                           | `250`           | The part of the daily budget that only moderation and Ask may use                                                      |
+| `GROQ_PER_MINUTE`, `GROQ_DAILY_BUDGET`, `GROQ_RESERVED_PER_DAY` | `8`, `90`, `60` | The same three limits for Groq                                                                                         |
+| `COMMENTARY_WARMING`                                            | `false`         | Writes commentary for the coming matches in the background. Set to `true` on the live app only                         |
+| `CRICKET_API_KEY`                                               | none            | Scores of real matches around the world, from [CricketData](https://cricketdata.org). Without it, the button is hidden |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`        | none            | Wicket alerts. Make the keys with `npm run vapid:generate`. The subject is a `mailto:` or `https:` address             |
 
 ## Tests
 
@@ -201,7 +208,8 @@ The live app runs on Railway with Postgres and Redis, and each push to `main` up
 
 ## Known limits
 
-- **No match here is being played right now.** The demo match is simulated from four scripts in a loop. The real matches are replays, and the app says so. Balls from a match in progress need a paid feed.
+- **No match here is played ball by ball right now.** The demo match is simulated from four scripts in a loop. The real matches are replays, and the app says so. Balls from a match in progress need a paid feed. With a free key, the app also lists the scores of real matches in progress. They can be 16 minutes old, because the free plan allows 100 requests a day, and the list says from when they are.
+- **The season belongs to the demo league.** It covers the last 50 finished matches that are still stored. A replay of one real match has no season, so its cards show that match only.
 - **Most AI commentary is written ahead.** The matches repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
 - **Balls are kept for a week.** Then they are deleted, so that the disk never fills up. `KEEP_DAYS` changes this.
 - **PGlite is for one instance.** Use Postgres in production.
