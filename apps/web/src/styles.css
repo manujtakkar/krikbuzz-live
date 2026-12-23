@@ -157,13 +157,14 @@
 .cheer-1 .crowd {
   animation: jump-1 0.36s ease-in-out 4;
 }
-@keyframes blink {
+@keyframes light-up {
   from {
     opacity: 0;
   }
 }
+/* Once and slowly. Fast blinking can be dangerous for people with photosensitive epilepsy. */
 .at-moment {
-  animation: blink 0.18s steps(2) var(--moment) 4 backwards;
+  animation: light-up 0.4s ease-out var(--moment) backwards;
 }
 @keyframes shout {
   0% {

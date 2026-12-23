@@ -168,6 +168,7 @@ The history is sent with gzip when the client accepts it.
 - `extraType` is `"wide"`, `"noball"`, `"bye"`, `"legbye"` or `null`.
 - `wicket` is `null` or `{ "kind", "playerOutId", "fielderId" }`. `kind` is `"bowled"`, `"caught"`, `"lbw"`, `"stumped"` or `"runout"`.
 - `shot` is what the batter did and where the ball went. `stroke` is `"drive"`, `"cut"`, `"pull"`, `"flick"`, `"sweep"`, `"glance"`, `"loft"`, `"edge"`, `"block"` or `"miss"`. `zone` is `"fine leg"`, `"square leg"`, `"midwicket"`, `"long on"`, `"long off"`, `"cover"`, `"point"`, `"third man"`, or `null` when the ball did not go anywhere. `shot` is `null` for a wide, for balls that were stored before strokes were recorded, and for every ball of a real match, because its public record does not say where the balls went.
+- `direction` is only there for a six: `"straight"`, `"long-off"`, `"cover"`, `"point"`, `"third man"`, `"fine leg"`, `"square leg"` or `"long-on"`. The app breaks the glass on that side of the screen. When a six has no `direction`, nobody recorded it, and it counts as `"straight"`.
 - `score` is the innings score after the ball.
 - `commentary` is `null` for the moment before the first line is written. A template line may later be replaced by an AI line.
 - `commentarySource` is `"ai"` or `"template"`.

@@ -27,6 +27,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
   return (
     <section
       aria-label="Scoreboard"
+      data-part="score"
       className="bg-board px-3 pt-2 pb-2.5 sideways:col-span-2 sideways:grid sideways:grid-cols-2 sideways:items-center sideways:gap-x-4 sideways:py-1.5 lg:rounded-lg lg:px-5 lg:py-4 xl:grid xl:grid-cols-2 xl:items-center xl:gap-x-6"
     >
       {view.savedAt && (
@@ -42,7 +43,10 @@ export function Scoreboard({ view }: { view: FeedView }) {
             </h2>
             <Score runs={innings.runs} wickets={innings.wickets} />
           </div>
-          <dl className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 text-sm leading-snug lg:text-base">
+          <dl
+            data-part="stats"
+            className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 text-sm leading-snug lg:text-base"
+          >
             <Stat name="Overs" value={formatOvers(innings.legalBalls)} />
             <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
             {state.target !== null && <Stat name="Target" value={String(state.target)} />}

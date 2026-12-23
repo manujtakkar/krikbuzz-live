@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { BallMessage, Placard } from "@krikbuzz/shared";
+import { effects } from "../effects/manager";
 import { languageStore } from "../lib/language";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
 import { LESS_MOTION, useMedia } from "../lib/media";
 import { replayStore } from "../lib/replay";
 import { useStore } from "../lib/store";
 import { Commentary } from "./Commentary";
+import { EffectsSwitch } from "./EffectsSwitch";
 import { Ground } from "./Ground";
 import { GroundControls } from "./GroundControls";
 import { CardButtons, MyCard, RaisedCards } from "./Placards";
@@ -39,6 +41,7 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
   const hasNews = isLive || view.status === "delayed";
   const ball = replay ?? latest;
   const isMoving = !wantsLessMotion && (replay !== null || (hasNews && ball.seq !== firstSeq));
+  const isOnTop = useStore(effects.ballOnTop) === ball.seq && replay === null;
   const { cards, crowd } = view.feed;
 
   function wave(placard: Placard) {
@@ -59,9 +62,10 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
         </span>
       </p>
       <div
+        data-part="ground"
         className={`relative aspect-[8/5] w-full overflow-hidden bg-night sideways:aspect-auto sideways:min-h-0 sideways:flex-1 lg:aspect-auto lg:min-h-0 lg:flex-1 lg:rounded-b-lg ${GROUND_HEIGHT}`}
       >
-        <Ground ball={ball} isMoving={isMoving}>
+        <Ground ball={ball} isMoving={isMoving} isOnTop={isOnTop}>
           <RaisedCards cards={wantsLessMotion ? cards.slice(-5) : cards} />
           {myCard && !wantsLessMotion && <MyCard key={myCard.id} placard={myCard.placard} />}
         </Ground>
@@ -74,11 +78,15 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
         </p>
         <GroundControls />
       </div>
-      <div className="flex items-center justify-between gap-2 px-3 py-2 sideways:py-1 lg:px-0 lg:pb-0">
+      <div className="flex flex-wrap items-center gap-x-4 px-3 pt-2 pb-1 sideways:pt-1 sideways:pb-0 lg:px-0 lg:pb-0">
         <CardButtons onWave={wave} isDisabled={!isLive} />
-        <p className="numeric text-right text-sm leading-tight text-dust">
-          <b className="font-semibold text-chalk">{crowd?.watching ?? 1}</b> watching
-        </p>
+        {/* On a line of its own on phones, beside the cards where there is room. */}
+        <div className="flex flex-1 items-center justify-between gap-5 lg:justify-end">
+          <p className="numeric text-sm whitespace-nowrap text-dust">
+            <b className="font-semibold text-chalk">{crowd?.watching ?? 1}</b> watching
+          </p>
+          <EffectsSwitch />
+        </div>
       </div>
     </>
   );

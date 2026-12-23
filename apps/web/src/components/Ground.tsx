@@ -10,6 +10,7 @@ import {
   planPlay,
   project,
   shareDrawn,
+  SHOUTS,
   VIEW,
   type Place,
   type Play,
@@ -28,10 +29,13 @@ import { BOARDS, FrontRow, GroundScenery, ROPE } from "./GroundScenery";
 export function Ground({
   ball,
   isMoving,
+  isOnTop,
   children,
 }: {
   ball: BallMessage;
   isMoving: boolean;
+  /** True while an effect over the whole page shows the big moment of this ball. */
+  isOnTop: boolean;
   children?: React.ReactNode;
 }) {
   const play = useMemo(() => planPlay(ball), [ball]);
@@ -48,8 +52,8 @@ export function Ground({
       <g key={ball.seq}>
         <Boards moment={play.moment} />
         {children}
-        <Action ball={ball} play={play} isMoving={isMoving} />
-        {play.moment && <Shout moment={play.moment} isMoving={isMoving} />}
+        <Action ball={ball} play={play} isMoving={isMoving} leavesGround={isOnTop && play.moment === "six"} />
+        {play.moment && !isOnTop && <Shout moment={play.moment} isMoving={isMoving} />}
       </g>
       <FrontRow />
     </svg>
@@ -85,20 +89,21 @@ function Boards({ moment }: { moment: Play["moment"] }) {
 }
 
 /** Everything that moves for one ball. It is replaced as a whole when the next ball arrives. */
-function Action({ ball, play, isMoving }: { ball: BallMessage; play: Play; isMoving: boolean }) {
+function Action(props: { ball: BallMessage; play: Play; isMoving: boolean; leavesGround: boolean }) {
+  const { ball, play, isMoving, leavesGround } = props;
   const root = useRef<SVGGElement>(null);
   useLayoutEffect(() => {
     if (!isMoving || !root.current) return;
-    const animations = animate(root.current, play);
+    const animations = animate(root.current, play, leavesGround);
     return () => animations.forEach((animation) => animation.cancel());
-  }, [play, isMoving]);
+  }, [play, isMoving, leavesGround]);
 
   const batting = teamColor(ball.battingTeamId);
   const fielding = teamColor(otherTeam(ball.battingTeamId).id);
   const end = play.steps.at(-1)!.place;
   const isOut = ball.wicket !== null;
-  // A ball with no recorded direction is seen only on its way to the bat.
-  const opacity = play.isTracked ? 1 : 0;
+  // Without a recorded direction, or when it flies out of the picture, it is seen only on its way to the bat.
+  const opacity = play.isTracked && !leavesGround ? 1 : 0;
   return (
     <g ref={root}>
       {!play.isTracked && play.moment && play.moment !== "out" && (
@@ -198,8 +203,9 @@ function Stumps({ z, isHit = false }: { z: number; isHit?: boolean }) {
 }
 
 /** Starts all movement with the browser's own animation engine, so React has nothing to do per frame. */
-function animate(root: SVGGElement, play: Play): Animation[] {
-  const { steps, line, endsAt } = play;
+function animate(root: SVGGElement, play: Play, leavesGround: boolean): Animation[] {
+  const { line, endsAt } = play;
+  const steps = leavesGround ? play.steps.filter(({ at }) => at <= HIT_AT) : play.steps;
   const move = (part: string, duration: number, places: { at: number; place: Place }[], delay = 0) =>
     root.querySelector(`[data-part="${part}"]`)?.animate(
       places.map(({ at, place }) => ({ offset: at / duration, transform: toTransform(place), opacity: 1 })),
@@ -233,7 +239,7 @@ function animate(root: SVGGElement, play: Play): Animation[] {
       move("fielder", endsAt, [
         { at: 0, place: fielder.home },
         { at: HIT_AT, place: fielder.home },
-        { at: endsAt, place: { ...steps.at(-1)!.place, h: 0 } },
+        { at: endsAt, place: { ...play.steps.at(-1)!.place, h: 0 } },
       ]),
     );
   }
@@ -265,11 +271,6 @@ function animate(root: SVGGElement, play: Play): Animation[] {
   }
   return animations.filter((animation) => animation !== undefined);
 }
-
-const SHOUTS = {
-  en: { four: "FOUR", six: "SIX", out: "OUT" },
-  hi: { four: "चौका", six: "छक्का", out: "आउट" },
-};
 
 function Shout({ moment, isMoving }: { moment: NonNullable<Play["moment"]>; isMoving: boolean }) {
   const language = useStore(languageStore);

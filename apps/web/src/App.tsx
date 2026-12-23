@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { currentInnings, formatOvers, getTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
 import { Announcer } from "./components/Announcer";
+import { EffectsLayer } from "./components/EffectsLayer";
 import { Header } from "./components/Header";
 import { LoginDialog } from "./components/LoginDialog";
 import { Scoreboard } from "./components/Scoreboard";
@@ -17,6 +18,8 @@ import { ScorecardTab } from "./tabs/ScorecardTab";
 
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"] as const;
 type Tab = (typeof TABS)[number];
+/** Here fans read, type and choose, so the match effects stay small. */
+const QUIET_TABS: readonly Tab[] = ["Predict", "Chat", "Ask"];
 
 const ICONS: Record<Tab, string> = {
   Live: "M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5.2 5.2a6.8 6.8 0 0 0 0 9.6M14.8 5.2a6.8 6.8 0 0 1 0 9.6",
@@ -84,6 +87,7 @@ export function App() {
           </div>
         </main>
       </div>
+      <EffectsLayer isSmall={QUIET_TABS.includes(tab)} />
       <Announcer balls={view.feed.balls} />
       <LoginDialog />
     </div>

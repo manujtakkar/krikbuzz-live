@@ -97,6 +97,13 @@ export interface Play {
 }
 
 export const HIT_AT = 380;
+
+/** What the boards, the big word and the effects say about a big moment. */
+export const SHOUTS = {
+  en: { four: "FOUR", six: "SIX", out: "OUT" },
+  hi: { four: "चौका", six: "छक्का", out: "आउट" },
+};
+
 /** How far the ball goes along the ground for each number of runs. */
 const REACH = [0.5, 0.64, 0.8, 0.93, 1.03, 1.03, 1.03];
 

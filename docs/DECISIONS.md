@@ -35,7 +35,6 @@ Choices made where the brief left room, and what each one costs.
 
 - **Advisory locks instead of row locks.** With `FOR SHARE` and `FOR UPDATE` on the match row, new predictions kept joining the shared lock in front of a waiting ball. With 40 fans predicting nonstop on Postgres, the ball waited up to 2.3 seconds. Advisory locks let nobody pass whoever is waiting, and the ball waited 5 ms at most.
 - **The balls have database connections of their own,** one for each match. With one shared pool and a slowed-down database, 3,000 predictions at once made it queue for a connection, and it came 4.1 seconds after the last one. Now it is 2.6 seconds, where 2.5 is normal.
-
 - **A ball every 2.2 seconds,** not 2.5 as in the brief. The limit is 3, and this leaves room for a slow database or a server that dies.
 - **The schedule comes from the time of the last ball in the database,** not from a local timer. A restart or a takeover carries on at the right moment.
 - **The Redis lease saves work; it is not what keeps balls correct.** The minimum gap is checked inside the locked transaction. If two instances both think they are the leader, one ball is still bowled. That is why a runner may carry on when Redis is down.
@@ -120,7 +119,7 @@ Choices made where the brief left room, and what each one costs.
 
 ## Web app
 
-- **The ground is plain SVG with the browser's own animations,** no canvas and no library. Where every player stands and how the ball flies is computed in `lib/ground.ts`, which has no browser code and is easy to test. People who asked their device for less motion get a still picture of how the ball ended.
+- **The ground is plain SVG with the browser's own animations,** without a library. Where every player stands and how the ball flies is computed in `lib/ground.ts`, which has no browser code and is easy to test. People who asked their device for less motion get a still picture of how the ball ended.
 - **Radio uses the voice of the device and a crowd made of filtered noise.** There are no audio files to load. It starts only when someone presses Listen.
 - **Team colours were tested for colour blindness** with a script, and every chart also has text or a table.
 - **A phone held sideways has its own layout.** The ground stands beside the tabs, as on a big screen. Below the scoreboard, less than half of it could be seen.
@@ -136,6 +135,16 @@ Choices made where the brief left room, and what each one costs.
 - **The chat shows the last two hours.** The match starts again every ten minutes or so, and nobody can follow talk about one that is long over. Older messages stay in the database.
 - **Alerts belong to a match.** A browser has one push address, and the database has one row for each match that it wants to hear about.
 - **Alerts need no account,** because watching needs none. The server only accepts addresses of known browser push services, so it cannot be used to send requests elsewhere.
+
+## Match effects
+
+- **One manager holds every rule** (`effects/manager.ts`): which event gets an effect, how big it is, and when it is left out. An effect itself is only a duration and a function that draws one moment. So it can be tested without a browser, and we wrote no animation library.
+- **One canvas lies over the page.** It lets every tap through, screen readers skip it, and it is hidden while nothing plays. Two pixels per point are enough for it, also on phones that have three. On a CPU slowed down 6 times it still drew 60 frames per second.
+- **The feed says what is live.** `MatchFeed.onLive` tells only what happens right now. Replayed balls, the page load and the slow HTTP mode never reach the effects.
+- **The score comes first.** An effect starts when the bat meets the ball on the ground, 0.4 seconds after the score has changed, and it is over before the next ball.
+- **On the tabs where fans read and type, only the glass of the scoreboard breaks.** It is in view on every tab, and nothing there can be tapped.
+- **A six is stored with one of eight directions.** It comes from random numbers of its own, so no result and no stored commentary changed. It always lies next to the zone that the commentary names. No scripted six goes to third man, because no scripted stroke hits one there. Older balls and the real matches have no direction and count as straight.
+- **Nothing blinks.** The boards around the ground used to blink four times in 0.7 seconds. Now they light up once, because fast blinking can hurt people with photosensitive epilepsy.
 
 ## Deployment
 

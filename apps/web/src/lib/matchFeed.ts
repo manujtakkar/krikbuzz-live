@@ -47,6 +47,7 @@ export class MatchFeed extends Store<FeedView> {
   private hasLoaded = false;
   /** Balls replayed after a lost connection. Null when no connection was lost. */
   private replayed: BallMessage[] | null = null;
+  private readonly liveListeners = new Set<(message: ServerMessage) => void>();
 
   constructor() {
     const saved = readScorecard();
@@ -89,6 +90,12 @@ export class MatchFeed extends Store<FeedView> {
   wave(placard: Placard): void {
     if (this.socket?.readyState !== WebSocket.OPEN) return;
     this.socket.send(JSON.stringify({ type: "wave", placard } satisfies WaveMessage));
+  }
+
+  /** Tells what happens right now, once the page has it. Replayed balls and loaded ones stay out of it. */
+  onLive(listener: (message: ServerMessage) => void): () => void {
+    this.liveListeners.add(listener);
+    return () => this.liveListeners.delete(listener);
   }
 
   dismissMissed(): void {
@@ -182,6 +189,8 @@ export class MatchFeed extends Store<FeedView> {
       }
       this.catchUpTo = message.lastSeq;
     }
+    const isReplayed =
+      message.type === "ball" && message.seq <= Math.max(this.catchUpTo, lastSeqOf(this.get().feed));
     this.update((view) => {
       const feed = reduceFeed(view.feed, message);
       const isBehind = lastSeqOf(feed) < this.catchUpTo;
@@ -191,6 +200,7 @@ export class MatchFeed extends Store<FeedView> {
     const { feed, status } = this.get();
     // With every live ball, so that the saved score is always the last one the fan saw.
     if (message.type === "ball" && status === "live" && feed.snapshot) saveScorecard(feed.snapshot);
+    if (status === "live" && !isReplayed) this.liveListeners.forEach((listener) => listener(message));
   }
 
   /** Collects the replayed balls, and says what they were once the last one has arrived. */

@@ -1,44 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  adminHeaders,
+  fillSignUp,
+  installed,
+  openLive,
+  openTab,
+  rows,
+  seqs,
+  signUp,
+  status,
+} from "./helpers";
 
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"];
-const status = (page: Page) => page.getByTestId("connection");
-const rows = (page: Page) => page.locator("article[data-seq]");
-const seqs = (page: Page) =>
-  rows(page).evaluateAll((all) => all.map((row) => Number((row as HTMLElement).dataset.seq)));
-const openTab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
-
-async function openLive(page: Page, path = "/") {
-  await page.goto(path);
-  await expect(status(page)).toHaveText(path === "/" ? "Live" : "Replay");
-  await expect(rows(page).first()).toBeVisible();
-}
-
-/** Until a reload can come from the service worker, as it has to without a network. */
-async function installed(page: Page) {
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
-}
-
-async function signUp(page: Page, name: string) {
-  await page.getByRole("button", { name: "Log in" }).click();
-  await fillSignUp(page, name);
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
-}
-
-async function fillSignUp(page: Page, name: string) {
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Email").fill(`${name.toLowerCase()}-${Date.now()}@example.com`);
-  await page.getByLabel(/Password/).fill("correct-horse");
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
-}
-
-async function adminHeaders(request: APIRequestContext) {
-  const admin = { email: "admin@example.com", password: "admin-password-1" };
-  const { token } = await (await request.post("/api/auth/login", { data: admin })).json();
-  return { authorization: `Bearer ${token}` };
-}
-
 /** Decides what happens to the next WebSockets of a page: "hang" never opens, "fail" closes unopened. */
 type Fate = "hang" | "fail";
 const nextSockets = (page: Page, fates: Fate[]) =>
