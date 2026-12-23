@@ -4,7 +4,7 @@ import { AdminPanel } from "../components/AdminPanel";
 import { BallChip, spokenLabel } from "../components/BallChip";
 import { CatchUpCard } from "../components/CatchUpCard";
 import { Commentary } from "../components/Commentary";
-import { Notice } from "../components/Notice";
+import { NoMatchYet } from "../components/Notice";
 import { ReplayNote } from "../components/ReplayNote";
 import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
@@ -53,7 +53,9 @@ export function LiveTab({ view }: { view: FeedView }) {
           onClose={() => matchFeed.dismissMissed()}
         />
       )}
-      {!hasTwoColumns && <Stadium view={view} className={`-mx-3 mb-1 ${missed ? "mt-3" : "-mt-3"}`} />}
+      {!hasTwoColumns && (balls.length > 0 || view.status !== "offline") && (
+        <Stadium view={view} className={`-mx-3 mb-1 ${missed ? "mt-3" : "-mt-3"}`} />
+      )}
       {MATCH.record && <ReplayNote record={MATCH.record} />}
       {latestSummary && (
         // Open while the end of the innings is fresh. The key makes a new summary start open again.
@@ -66,11 +68,7 @@ export function LiveTab({ view }: { view: FeedView }) {
         </div>
       )}
       {balls.length === 0 ? (
-        <Notice>
-          {view.status === "offline" || view.savedAt
-            ? "Ball-by-ball updates will appear here when you are back online."
-            : "Waiting for the first ball…"}
-        </Notice>
+        <NoMatchYet status={view.status} what="ball-by-ball commentary" />
       ) : (
         <ol aria-label="Ball by ball, newest first">
           {[...balls].reverse().map((ball, index, all) => (

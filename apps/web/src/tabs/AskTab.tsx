@@ -92,9 +92,7 @@ export function AskTab({ view }: { view: FeedView }) {
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               maxLength={300}
-              placeholder={
-                isOffline ? "You are offline" : isListening ? "Listening…" : "Who has the most wickets?"
-              }
+              placeholder={isOffline ? "You are offline" : isListening ? "Listening…" : "Who is batting?"}
               disabled={isOffline}
               autoComplete="off"
               enterKeyHint="send"
@@ -137,7 +135,7 @@ export function AskTab({ view }: { view: FeedView }) {
         aria-label="Suggested questions"
         className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0"
       >
-        {(state ? suggestQuestions(state) : []).map((suggestion) => (
+        {(state && !isOffline ? suggestQuestions(state) : []).map((suggestion) => (
           <li key={suggestion} className="shrink-0">
             <button
               className="min-h-11 rounded-md bg-pitch px-3 text-left text-sm ring-1 ring-line ring-inset hover:bg-board disabled:text-dust"

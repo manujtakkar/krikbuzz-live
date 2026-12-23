@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../lib/api";
+import type { ConnectionStatus } from "../lib/matchFeed";
 
 /** One way to show loading, empty and error states, so every tab behaves the same. */
 export function Notice({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) {
@@ -13,6 +14,15 @@ export function Notice({ children, onRetry }: { children: React.ReactNode; onRet
       )}
     </div>
   );
+}
+
+/** For a tab that has no match data yet: says why it is empty and what happens next. */
+export function NoMatchYet({ status, what }: { status: ConnectionStatus; what: string }) {
+  if (status === "offline") {
+    return <Notice>You are offline. The {what} will appear here when you are back online.</Notice>;
+  }
+  if (status === "reconnecting") return <Notice>The {what} could not be loaded. Trying again…</Notice>;
+  return <Notice>Loading the {what}…</Notice>;
 }
 
 export function FormError({ message }: { message: string | null }) {

@@ -4,8 +4,8 @@ import { project, VIEW } from "../lib/ground";
 import { seat } from "./GroundScenery";
 
 const LOOK: Record<Placard, { text: string; ink: string; name: string }> = {
-  "4": { text: "4", ink: "#17503d", name: "Four" },
-  "6": { text: "6", ink: "#a5261e", name: "Six" },
+  "4": { text: "4", ink: "#17503d", name: "4, four" },
+  "6": { text: "6", ink: "#a5261e", name: "6, six" },
   OUT: { text: "OUT", ink: "#a5261e", name: "Out" },
   "👏": { text: "👏", ink: "#0b1713", name: "Clap" },
   "🥁": { text: "🥁", ink: "#0b1713", name: "Drums" },

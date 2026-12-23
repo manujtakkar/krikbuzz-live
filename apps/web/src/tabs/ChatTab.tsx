@@ -38,14 +38,15 @@ export function ChatTab({ view, onReplay }: { view: FeedView; onReplay(ball: Bal
 
   const end = useRef<HTMLDivElement>(null);
   const previousHeight = useRef(0);
-  useLayoutEffect(() => {
+  const follow = useCallback(() => {
     const scroller = end.current?.closest<HTMLElement>("[data-scroller]");
     if (!scroller) return;
     // Follow new lines only when the reader was near the end before they came.
     const distance = previousHeight.current - scroller.scrollTop - scroller.clientHeight;
     if (distance < 120) scroller.scrollTop = scroller.scrollHeight;
     previousHeight.current = scroller.scrollHeight;
-  }, [chat, newest, loadState]);
+  }, []);
+  useLayoutEffect(follow, [follow, chat, newest, loadState]);
 
   return (
     <div className="flex min-h-full flex-col">
@@ -72,7 +73,7 @@ export function ChatTab({ view, onReplay }: { view: FeedView; onReplay(ball: Bal
         )}
         <div ref={end} />
       </div>
-      <ChatForm isOffline={view.status === "offline"} />
+      <ChatForm isOffline={view.status === "offline"} onResize={follow} />
     </div>
   );
 }
@@ -112,11 +113,14 @@ function Moment({ ball, onReplay }: { ball: BallMessage; onReplay(ball: BallMess
   );
 }
 
-function ChatForm({ isOffline }: { isOffline: boolean }) {
+function ChatForm({ isOffline, onResize }: { isOffline: boolean; onResize(): void }) {
   const text = useStore(draft);
   const [isBusy, setIsBusy] = useState(false);
   const error = useRequestError();
   const left = MAX_LENGTH - text.length;
+  const isNearLimit = left <= 50;
+  // An error or the counter makes the form higher, which must not hide the newest message.
+  useLayoutEffect(onResize, [onResize, error.text, isNearLimit]);
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
@@ -161,7 +165,7 @@ function ChatForm({ isOffline }: { isOffline: boolean }) {
           Send
         </button>
       </div>
-      {left <= 50 && <p className="numeric pt-1 text-right text-xs text-dust">{left} characters left</p>}
+      {isNearLimit && <p className="numeric pt-1 text-right text-xs text-dust">{left} characters left</p>}
     </form>
   );
 }

@@ -10,14 +10,14 @@ import {
 } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
 import { timeOf } from "../lib/match";
-import type { FeedView } from "../lib/matchFeed";
+import type { ConnectionStatus, FeedView } from "../lib/matchFeed";
 import { BallChip } from "./BallChip";
 import { WinMeter } from "./WinMeter";
 
 /** Always visible: everything a fan needs at a glance. */
 export function Scoreboard({ view }: { view: FeedView }) {
   const { snapshot } = view.feed;
-  if (!snapshot) return <ScoreboardSkeleton isOffline={view.status === "offline"} />;
+  if (!snapshot) return <ScoreboardSkeleton status={view.status} />;
 
   const { state } = snapshot;
   const innings = currentInnings(state);
@@ -178,16 +178,18 @@ function Players({ innings }: { innings: InningsState }) {
   );
 }
 
-function ScoreboardSkeleton({ isOffline }: { isOffline: boolean }) {
+function ScoreboardSkeleton({ status }: { status: ConnectionStatus }) {
   return (
     <section
       aria-label="Scoreboard"
-      aria-busy={!isOffline}
+      aria-busy={status !== "offline"}
       className="grid min-h-48 place-items-center bg-board p-4 text-center text-dust lg:rounded-lg"
     >
-      {isOffline
+      {status === "offline"
         ? "You are offline, and no scorecard has been saved on this device yet."
-        : "Loading the score…"}
+        : status === "reconnecting"
+          ? "The score could not be loaded. Trying again…"
+          : "Loading the score…"}
     </section>
   );
 }

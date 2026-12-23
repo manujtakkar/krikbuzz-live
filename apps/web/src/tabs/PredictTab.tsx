@@ -9,11 +9,10 @@ import {
   type Prediction,
   type StateMessage,
 } from "@krikbuzz/shared";
-import { FormError, Notice, useRequestError } from "../components/Notice";
+import { FormError, NoMatchYet, Notice, useRequestError } from "../components/Notice";
 import { useGlide } from "../effects/glide";
 import { api, ApiError } from "../lib/api";
 import { MATCH } from "../lib/currentMatch";
-import type { Feed } from "../lib/feed";
 import { bandOf, bandText, findPrediction, nextPredictableOver, ranksOf } from "../lib/match";
 import type { FeedView } from "../lib/matchFeed";
 import { loadLeaderboard, myPredictions } from "../lib/predictions";
@@ -29,7 +28,7 @@ export function PredictTab({ view }: { view: FeedView }) {
     void myPredictions.load(); // The fan may have predicted on another device.
   }, []);
 
-  if (!snapshot) return <Notice>Loading the match…</Notice>;
+  if (!snapshot) return <NoMatchYet status={view.status} what="match" />;
 
   return (
     <div className="grid gap-6">
@@ -39,7 +38,7 @@ export function PredictTab({ view }: { view: FeedView }) {
         <h2 id="leaderboard-title" className="mb-2 text-2xl">
           Leaderboard
         </h2>
-        <Leaderboard feed={view.feed} myId={session?.user.id} />
+        <Leaderboard view={view} myId={session?.user.id} />
       </section>
       {session && (
         <section aria-labelledby="history-title">
@@ -160,8 +159,9 @@ function LatestOver({ snapshot, list }: OverProps) {
   );
 }
 
-function Leaderboard({ feed, myId }: { feed: Feed; myId: string | undefined }) {
-  if (!feed.leaderboard) return <Notice>Loading the leaderboard…</Notice>;
+function Leaderboard({ view, myId }: { view: FeedView; myId: string | undefined }) {
+  const { feed } = view;
+  if (!feed.leaderboard) return <NoMatchYet status={view.status} what="leaderboard" />;
   if (feed.leaderboard.length === 0) {
     return <Notice>Nobody has predicted yet. Be the first on the board.</Notice>;
   }

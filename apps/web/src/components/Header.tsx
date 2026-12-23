@@ -35,6 +35,7 @@ export function Header({ view }: { view: FeedView }) {
       {/* A row of its own on phones. In the middle of the header where the screen is wide. */}
       <MatchList
         feed={view.feed}
+        isOffline={view.status === "offline"}
         className="order-last -mx-3 w-[calc(100%+1.5rem)] sideways:order-none sideways:mx-0 sideways:w-auto sideways:min-w-0 sideways:flex-1 lg:order-none lg:mx-0 lg:w-auto lg:min-w-0 lg:flex-1"
       />
       <div className="flex shrink-0 items-center gap-1">

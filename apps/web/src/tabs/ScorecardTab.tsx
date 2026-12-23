@@ -9,7 +9,7 @@ import {
   totalExtras,
   type InningsState,
 } from "@krikbuzz/shared";
-import { Notice } from "../components/Notice";
+import { NoMatchYet, Notice } from "../components/Notice";
 import { SummaryCard } from "../components/SummaryCard";
 import { WagonWheel } from "../components/WagonWheel";
 import { Worm } from "../components/Worm";
@@ -19,7 +19,7 @@ import type { FeedView } from "../lib/matchFeed";
 export function ScorecardTab({ view }: { view: FeedView }) {
   const { snapshot, summaries } = view.feed;
   const [chosen, setChosen] = useState<number | null>(null);
-  if (!snapshot) return <Notice>Loading the scorecard…</Notice>;
+  if (!snapshot) return <NoMatchYet status={view.status} what="scorecard" />;
 
   const { innings: all, currentInnings } = snapshot.state;
   // Follow the live innings until the reader picks one.

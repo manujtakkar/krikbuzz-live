@@ -4,7 +4,8 @@ import { MATCH } from "../lib/currentMatch";
 import type { Feed } from "../lib/feed";
 
 /** Every match with its score, always in sight. A link opens the page of that match. */
-export function MatchList({ feed, className = "" }: { feed: Feed; className?: string }) {
+export function MatchList(props: { feed: Feed; isOffline: boolean; className?: string }) {
+  const { feed, isOffline, className = "" } = props;
   const current = useRef<HTMLAnchorElement>(null);
   useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), []);
   // The list comes every few seconds, but the match on this page moves with every ball.
@@ -24,7 +25,7 @@ export function MatchList({ feed, className = "" }: { feed: Feed; className?: st
                 aria-current={isCurrent ? "page" : undefined}
                 className="grid h-11 min-w-44 content-center rounded-t-md bg-pitch px-2.5 text-dust hover:bg-board-dark focus-visible:-outline-offset-3 aria-[current=page]:bg-board aria-[current=page]:text-chalk sideways:h-10 sideways:rounded-md lg:rounded-md lg:ring-1 lg:ring-line lg:ring-inset"
               >
-                <Occasion match={match} result={scores.get(match.id)?.result} />
+                <Occasion match={match} result={scores.get(match.id)?.result} isOffline={isOffline} />
                 <Score match={match} score={scores.get(match.id)} />
               </a>
             </li>
@@ -39,7 +40,12 @@ export function MatchList({ feed, className = "" }: { feed: Feed; className?: st
  * What is played here, and whether it happens now or is an old match that is played again. When it is
  * over, the result takes this place.
  */
-function Occasion({ match: { record }, result }: { match: MatchInfo; result?: string | null }) {
+function Occasion(props: { match: MatchInfo; result?: string | null; isOffline: boolean }) {
+  const {
+    match: { record },
+    result,
+    isOffline,
+  } = props;
   return (
     <span className="flex items-center gap-1.5 text-xs leading-4 whitespace-nowrap">
       {record ? (
@@ -62,8 +68,11 @@ function Occasion({ match: { record }, result }: { match: MatchInfo; result?: st
         </>
       ) : (
         <>
-          <span aria-hidden="true" className="mx-0.5 size-2 rounded-full bg-cherry-light" />
-          {result ?? "Demo match, live"}
+          <span
+            aria-hidden="true"
+            className={`mx-0.5 size-2 rounded-full ${isOffline ? "bg-dust" : "bg-cherry-light"}`}
+          />
+          {result ?? (isOffline ? "Demo match" : "Demo match, live")}
         </>
       )}
     </span>

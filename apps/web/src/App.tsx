@@ -118,44 +118,47 @@ function TabBar(props: { current: Tab; unread: number; onChange(tab: Tab): void 
     document.getElementById(`tab-${next}`)?.focus();
   }
   return (
-    <div
-      role="tablist"
-      aria-label="Match centre"
-      onKeyDown={onKeyDown}
-      className="order-last grid grid-cols-5 border-t border-line bg-pitch pb-[env(safe-area-inset-bottom)] sideways:order-none sideways:border-t-0 sideways:border-b sideways:pb-0 lg:order-none lg:flex lg:gap-6 lg:border-t-0 lg:border-b lg:bg-transparent"
-    >
-      {TABS.map((tab) => (
-        <button
-          key={tab}
-          role="tab"
-          id={`tab-${tab}`}
-          aria-selected={tab === current}
-          aria-controls="panel"
-          tabIndex={tab === current ? 0 : -1}
-          onClick={() => onChange(tab)}
-          className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk sideways:min-h-10 sideways:border-t-0 sideways:border-b-3 lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
-        >
-          <svg
-            viewBox="0 0 20 20"
-            className="size-5 sideways:hidden lg:hidden"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+    // The landmark lets people with a screen reader jump here. For the layout it is not there.
+    <nav aria-label="Match centre" className="contents">
+      <div
+        role="tablist"
+        aria-label="Match centre"
+        onKeyDown={onKeyDown}
+        className="order-last grid grid-cols-5 border-t border-line bg-pitch pb-[env(safe-area-inset-bottom)] sideways:order-none sideways:border-t-0 sideways:border-b sideways:pb-0 lg:order-none lg:flex lg:gap-6 lg:border-t-0 lg:border-b lg:bg-transparent"
+      >
+        {TABS.map((tab) => (
+          <button
+            key={tab}
+            role="tab"
+            id={`tab-${tab}`}
+            aria-selected={tab === current}
+            aria-controls="panel"
+            tabIndex={tab === current ? 0 : -1}
+            onClick={() => onChange(tab)}
+            className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 border-t-3 border-transparent pb-0.5 text-xs font-medium text-dust aria-selected:border-lamp aria-selected:text-chalk sideways:min-h-10 sideways:border-t-0 sideways:border-b-3 lg:min-h-12 lg:border-t-0 lg:border-b-3 lg:text-base"
           >
-            <path d={ICONS[tab]} />
-          </svg>
-          {tab}
-          {tab === "Chat" && unread > 0 && (
-            <span className="numeric absolute top-0.5 left-1/2 ml-1.5 min-w-5 rounded-plate bg-lamp px-1 text-center text-sm leading-5 font-bold text-night sideways:ml-4 lg:top-1 lg:left-full lg:-ml-0.5">
-              {Math.min(unread, 99)}
-              <span className="sr-only"> new</span>
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+            <svg
+              viewBox="0 0 20 20"
+              className="size-5 sideways:hidden lg:hidden"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d={ICONS[tab]} />
+            </svg>
+            {tab}
+            {tab === "Chat" && unread > 0 && (
+              <span className="numeric absolute top-0.5 left-1/2 ml-1.5 min-w-5 rounded-plate bg-lamp px-1 text-center text-sm leading-5 font-bold text-night sideways:ml-4 lg:top-1 lg:left-full lg:-ml-0.5">
+                {Math.min(unread, 99)}
+                <span className="sr-only"> new</span>
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </nav>
   );
 }

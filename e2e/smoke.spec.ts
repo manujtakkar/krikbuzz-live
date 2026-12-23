@@ -120,6 +120,18 @@ test("the chat opens at the newest message, however long it is", async ({ page, 
   await openTab(page, "Chat");
   await expect(page.getByText(/^Message 5/)).toBeInViewport();
   await expect(page.getByText(/^Message 1/)).not.toBeInViewport();
+  // A refused message makes the form higher, which must not push the newest one below it.
+  await signUp(page, "Rude");
+  await page.getByRole("textbox", { name: "Message" }).fill("you are an idiot");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /\w/ })).toBeVisible();
+  const line = page.getByRole("list", { name: /Messages and big moments/ }).getByRole("listitem");
+  const form = page.locator("form").filter({ has: page.getByRole("textbox", { name: "Message" }) });
+  const gap = async () => {
+    const [last, box] = [await line.last().boundingBox(), await form.boundingBox()];
+    return box!.y - (last!.y + last!.height);
+  };
+  await expect.poll(gap).toBeGreaterThanOrEqual(0);
 });
 
 test("the chat counts new messages and shows the big moments, which play again on the ground", async ({
@@ -634,6 +646,32 @@ test("the proof page passes its own tests", async ({ page }) => {
   });
   await expect(verdict("Lose the network")).toContainText("0 missing, 0 repeated");
   await expectAccessible(page, "proof");
+});
+
+test("says why there is nothing to show, without a network and when the server fails", async ({
+  page,
+  context,
+}) => {
+  await openLive(page);
+  await installed(page);
+  await context.setOffline(true);
+  await openTab(page, "Ask");
+  await expect(page.getByRole("list", { name: "Suggested questions" }).getByRole("button")).toHaveCount(0);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText(/^You are offline, and no scorecard has been saved/)).toBeVisible();
+  for (const tab of ["Live", "Predict", "Scorecard"]) {
+    await openTab(page, tab);
+    await expect(page.getByText(/ will appear here when you are back online/)).toBeVisible();
+  }
+
+  await page.route("**/api/**", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.routeWebSocket(/\/ws/, (socket) => socket.close());
+  await context.setOffline(false);
+  for (const tab of ["Live", "Predict", "Scorecard"]) {
+    await openTab(page, tab);
+    await expect(page.getByText(/^The (match|scorecard|ball-by-ball commentary) could not be/)).toBeVisible();
+  }
 });
 
 test("a full server is never shown as live", async ({ page }) => {

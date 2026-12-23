@@ -24,7 +24,11 @@ export function Stadium({ view, className = "" }: { view: FeedView; className?: 
       {latest ? (
         <LiveGround view={view} latest={latest} />
       ) : (
-        <div className={`mt-13 aspect-[8/5] w-full bg-pitch lg:rounded-lg ${GROUND_HEIGHT}`} />
+        <div
+          className={`mt-13 grid aspect-[8/5] w-full place-items-center bg-pitch p-4 text-center text-dust lg:mt-0 lg:aspect-auto lg:min-h-0 lg:flex-1 lg:rounded-lg ${GROUND_HEIGHT}`}
+        >
+          {view.status === "offline" && "The ground opens again when you are back online."}
+        </div>
       )}
     </section>
   );
