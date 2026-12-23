@@ -42,7 +42,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   await app?.close();
 });
-const start = async (env: NodeJS.ProcessEnv) => (app = await startTestApp({ env, moderationWaitMs: 3_000 }));
+/** Without Redis, so that each test counts its own requests. `redis.test.ts` checks the shared count. */
+const start = async (env: NodeJS.ProcessEnv) =>
+  (app = await startTestApp({ env: { REDIS_URL: "", ...env }, moderationWaitMs: 3_000 }));
 
 async function ask(server: TestApp) {
   const { token } = await newFan(server);
