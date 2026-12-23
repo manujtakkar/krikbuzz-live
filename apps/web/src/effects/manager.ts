@@ -1,6 +1,9 @@
 import {
   createRng,
+  EXACT_POINTS,
   type BallMessage,
+  type Prediction,
+  type PredictionResultMessage,
   type Reaction,
   type ReactionCounts,
   type ServerMessage,
@@ -8,19 +11,25 @@ import {
 import { lastSeqOf } from "../lib/feed";
 import { HIT_AT, SHOUTS } from "../lib/ground";
 import { languageStore } from "../lib/language";
+import { findPrediction, ranksOf } from "../lib/match";
 import { matchFeed } from "../lib/matchFeed";
 import { LESS_MOTION } from "../lib/media";
+import { myPredictions } from "../lib/predictions";
 import { withoutMine } from "../lib/reactions";
+import { sessionStore } from "../lib/session";
 import { Store } from "../lib/store";
+import { sidesOf, turnCard } from "./card";
 import type { Box, Effect } from "./draw";
 import { FloatingEmojis } from "./emojis";
 import { glassBreak } from "./glass";
 import { highlight } from "./highlight";
-import { findEmojiPlace, findScene } from "./scene";
+import { findCardPlace, findEmojiPlace, findScene } from "./scene";
 import { stumpsShatter } from "./stumps";
 
 /** Only one effect of each kind plays at a time. A new one replaces the old one. */
-type Kind = "ball" | "emojis";
+type Kind = "ball" | "card" | "emojis";
+/** The fan first sees where the last ball of the over goes, and then what it means for the prediction. */
+const CARD_AFTER = 900;
 
 /**
  * Decides which live event gets an effect, and draws all effects on the one canvas over the page.
@@ -38,6 +47,9 @@ export class EffectsManager {
   private mine: ReactionCounts = {};
   private frame = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private cardTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When the big moment of the last ball is over, on the clock of the page. */
+  private ballEndsAt = 0;
 
   /** Listens to the match until the returned function is called. */
   start(canvas: HTMLCanvasElement): () => void {
@@ -45,6 +57,7 @@ export class EffectsManager {
     const stopListening = matchFeed.onLive((message) => this.onLive(message));
     return () => {
       stopListening();
+      clearTimeout(this.cardTimer);
       this.clear();
       this.context = null;
     };
@@ -60,6 +73,7 @@ export class EffectsManager {
     // Nobody sees it, and the browser would play it late.
     if (document.hidden) return;
     if (message.type === "ball" && (message.boundary === 6 || message.wicket)) this.playBall(message);
+    if (message.type === "prediction_result") this.playResult(message);
     if (message.type === "reactions") {
       const others = withoutMine(message.counts, this.mine);
       this.mine = {};
@@ -107,8 +121,29 @@ export class EffectsManager {
           ? stumpsShatter(scene, word, ball.seq)
           : glassBreak(scene, ball.direction ?? "straight", word, ball.seq);
       this.play("ball", effect, scene.stage);
+      this.ballEndsAt = performance.now() + effect.duration;
       if (effect.joltsAt) this.timer = setTimeout(jolt, effect.joltsAt);
     }, HIT_AT);
+  }
+
+  /** Turns over the card of my own prediction. A six or a wicket on the last ball is shown first. */
+  private playResult(result: PredictionResultMessage): void {
+    clearTimeout(this.cardTimer);
+    this.cardTimer = setTimeout(() => {
+      const mine = findPrediction(myPredictions.get().list, result);
+      const wait = this.ballEndsAt - performance.now();
+      if (mine && wait > 0) this.cardTimer = setTimeout(() => this.playCard(mine), wait);
+      else if (mine) this.playCard(mine);
+    }, CARD_AFTER);
+  }
+
+  private playCard(mine: Prediction): void {
+    const isStill = window.matchMedia(LESS_MOTION).matches;
+    const place = findCardPlace(this.isSmall || isStill);
+    if (!place || document.hidden || mine.status !== "settled") return;
+    const ranks = ranksOf(matchFeed.get().feed, sessionStore.get()?.user.id);
+    const options = { isExact: mine.points === EXACT_POINTS, isStill, seed: mine.over };
+    this.play("card", turnCard(place, sidesOf(mine, ranks), options), place.stage);
   }
 
   /** Nothing is drawn outside the stage. Without one, the effect may use the whole screen. */

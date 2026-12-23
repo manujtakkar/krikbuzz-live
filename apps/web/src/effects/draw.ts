@@ -39,8 +39,8 @@ export const mix = (from: number, to: number, share: number) => from + (to - fro
 /** Fast at first, then slower. */
 export const easeOut = (share: number) => 1 - (1 - share) ** 3;
 
-/** Goes a little too far and comes back, so a word seems to land. */
-const overshoot = (share: number) => 1 + 2.7 * (share - 1) ** 3 + 1.7 * (share - 1) ** 2;
+/** Goes a little too far and comes back, so a word or a card seems to land. */
+export const overshoot = (share: number) => 1 + 2.7 * (share - 1) ** 3 + 1.7 * (share - 1) ** 2;
 
 /** A word such as "SIX". It pops up, stands still and shrinks away. Times are in ms after it appeared. */
 export function drawWord(

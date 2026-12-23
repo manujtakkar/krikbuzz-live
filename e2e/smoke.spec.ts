@@ -546,7 +546,8 @@ test("the proof page passes its own tests", async ({ page }) => {
   await page.getByRole("button", { name: /Cut my connection/ }).click();
   await page.getByRole("button", { name: "Send in 50 fans" }).click();
   await expect(verdict("Fill the ground")).toContainText("Passed. 250 of 250", { timeout: 20_000 });
-  await expect(verdict("Lose the network")).toContainText(/Passed\. [5-9]|1\d balls were bowled/, {
+  // Five or more, because other tests bowl balls of their own meanwhile.
+  await expect(verdict("Lose the network")).toContainText(/Passed\. ([5-9]|[1-9]\d+) balls were bowled/, {
     timeout: 20_000,
   });
   await expect(verdict("Lose the network")).toContainText("0 missing, 0 repeated");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createRng, DIRECTIONS } from "@krikbuzz/shared";
+import { createRng, DIRECTIONS, scorePrediction, type Prediction } from "@krikbuzz/shared";
+import { sidesOf, turnCard } from "../src/effects/card";
 import type { Effect, Scene } from "../src/effects/draw";
 import { glassBreak, IMPACTS, planGlass } from "../src/effects/glass";
 import { FloatingEmojis } from "../src/effects/emojis";
@@ -193,6 +194,83 @@ describe("the floating emojis", () => {
     expect(loudness({ fire: 10, clap: 15 }, 100)).toBeCloseTo(0.5);
     expect(loudness({ fire: 5 }, 1)).toBe(1);
     expect(loudness({ fire: 5 }, 0)).toBe(1);
+  });
+});
+
+describe("the card of a prediction", () => {
+  const PLACES = {
+    big: { stage: SCENES.phone.stage, card: { x: 60, y: 220, width: 240, height: 144 } },
+    small: { stage: SCENES.scoreboard.stage, card: { x: 8, y: 140, width: 344, height: 40 } },
+  };
+  /** A call of 6-10 for over 7, which went for this many runs. */
+  const called = (actualRuns: number): Prediction => ({
+    id: "a",
+    round: 1,
+    innings: 1,
+    over: 7,
+    bucket: "6-10",
+    status: "settled",
+    points: scorePrediction("6-10", actualRuns),
+    actualRuns,
+    createdAt: "",
+  });
+  const cardFor = (runs: number, place = PLACES.big, isStill = false) => {
+    const mine = called(runs);
+    const options = { isExact: mine.points === 10, isStill, seed: 7 };
+    return turnCard(place, sidesOf(mine, { now: 2, before: 5 }), options);
+  };
+  const at = (effect: Effect, time: number) => {
+    const { context, words, calls, log } = paper();
+    effect.draw(context, time);
+    return { words, log, pieces: calls.filter((name) => name === "fillRect").length };
+  };
+
+  it("shows my call first, and then the runs, the band, the points and my new rank", () => {
+    for (const place of Object.values(PLACES)) {
+      const card = cardFor(9, place);
+      expect(at(card, 300).words.toSorted()).toEqual(["6–10", "Over 7", "Your call"]);
+      for (const time of [700, 1_200, 1_700]) {
+        expect(at(card, time).words.toSorted()).toEqual(["+10 points", "9 runs (6–10)", "Rank 5 → 2"]);
+      }
+      expect(playAll(card).words).toContain("+10 points");
+      expect(card.duration).toBeLessThan(2_000);
+    }
+  });
+
+  it("throws confetti for ten points only", () => {
+    const most = (runs: number, isStill = false) =>
+      Math.max(
+        ...[650, 800, 1_200, 1_700].map((time) => at(cardFor(runs, PLACES.big, isStill), time).pieces),
+      );
+    expect(called(9).points).toBe(10);
+    expect(most(9)).toBe(90);
+    expect(called(12).points).toBe(3);
+    expect(most(12)).toBe(0);
+    expect(most(3)).toBe(0);
+    // Not while my call is still in front, and never for people who want less motion.
+    expect(at(cardFor(9), 300).pieces).toBe(0);
+    expect(most(9, true)).toBe(0);
+  });
+
+  it("stands still with the result for people who want less motion", () => {
+    const card = cardFor(9, PLACES.small, true);
+    expect(at(card, 0).words).toContain("+10 points");
+    for (const time of [16, 500, card.duration - 1]) expect(at(card, time).log).toEqual(at(card, 0).log);
+  });
+
+  it("says something true for every result and rank", () => {
+    const back = (runs: number, now: number | null, before: number | null) =>
+      sidesOf(called(runs), { now, before })[1].texts;
+    expect(back(12, 4, 4)).toEqual(["12 runs (11+)", "+3 points", "Rank 4"]);
+    expect(back(0, 9, null)).toEqual(["0 runs (0–5)", "+3 points", "Rank 9"]);
+    expect(back(1, null, null)[0]).toBe("1 run (0–5)");
+    expect(back(1, null, null)[2]).toBe("Over 7");
+    const missed = { ...called(3), bucket: "11+" as const, points: 0 };
+    expect(sidesOf(missed, { now: 6, before: 5 })[1].texts).toEqual([
+      "3 runs (0–5)",
+      "No points",
+      "Rank 5 → 6",
+    ]);
   });
 });
 

@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { ChatMessage, Waves } from "@krikbuzz/shared";
+import {
+  BUCKETS,
+  scorePrediction,
+  type ChatMessage,
+  type LeaderboardEntry,
+  type Prediction,
+  type Waves,
+} from "@krikbuzz/shared";
 import { backoffDelay } from "../src/lib/backoff";
 import { emptyFeed, lastSeqOf, reduceFeed, sumUpMissed, type Feed } from "../src/lib/feed";
-import { applyResult, nextPredictableOver } from "../src/lib/match";
+import { decide, nextPredictableOver, ranksOf } from "../src/lib/match";
 import { script } from "./script";
 
 const { balls, states } = script(300);
@@ -100,26 +107,81 @@ describe("predictions", () => {
     expect(nextPredictableOver(finished.state)).toBeNull();
   });
 
-  it("scores only the matching prediction", () => {
-    const base = {
-      id: "a",
-      round: 1,
-      innings: 1 as const,
-      bucket: "6-10" as const,
-      status: "pending" as const,
-      points: null,
-      actualRuns: null,
-      createdAt: "",
-    };
-    const [first, second] = applyResult(
-      [
-        { ...base, over: 3 },
-        { ...base, over: 4 },
-      ],
-      { type: "prediction_result", matchId: "demo", round: 1, innings: 1, over: 3, runs: 12, bucket: "11+" },
+  const waiting = (values: Partial<Prediction>): Prediction => ({
+    id: "a",
+    round: 1,
+    innings: 1,
+    over: 1,
+    bucket: "6-10",
+    status: "pending",
+    points: null,
+    actualRuns: null,
+    createdAt: "",
+    ...values,
+  });
+  /** The state right after the last ball of an over of the first innings. */
+  const afterOver = (over: number) =>
+    states.find(({ state }) => state.innings[0]!.overs.some((each) => each.over === over && each.complete))!;
+
+  it("scores only the prediction whose over has ended", () => {
+    const { overs } = afterOver(3).state.innings[0]!;
+    const [first, second] = decide([waiting({ over: 3 }), waiting({ over: 4 })], afterOver(3));
+    const runs = overs[2]!.runs;
+    expect(first).toMatchObject({
+      status: "settled",
+      points: scorePrediction("6-10", runs),
+      actualRuns: runs,
+    });
+    expect(second).toEqual(waiting({ over: 4 }));
+    // Not before its last ball, and not in another round of the match.
+    const oneBallEarlier = states[afterOver(3).lastSeq - 1]!;
+    expect(decide([waiting({ over: 3 })], oneBallEarlier)).toEqual([waiting({ over: 3 })]);
+    expect(decide([waiting({ over: 3, round: 2 })], afterOver(3))[0]!.status).toBe("pending");
+  });
+
+  it("keeps earlier results when later overs and the next match come", () => {
+    const calls = [waiting({ over: 3 }), waiting({ over: 4 }), waiting({ innings: 2, over: 1 })];
+    const decided = states.reduce(decide, calls);
+    expect(decided.map((each) => each.status)).toEqual(["settled", "settled", "settled"]);
+    expect(states.at(-1)!.round).toBeGreaterThan(1);
+  });
+
+  it("decides every over of a match as the server does, whatever a fan called", () => {
+    const last = states.findLast(({ round, state }) => round === 1 && state.status === "complete")!;
+    const calls = last.state.innings.flatMap((innings) =>
+      Array.from({ length: 20 }, (_, index) => index + 1).flatMap((over) =>
+        BUCKETS.map((bucket) => waiting({ innings: innings.number, over, bucket })),
+      ),
     );
-    expect(first).toMatchObject({ status: "settled", points: 3, actualRuns: 12 });
-    expect(second).toMatchObject({ status: "pending" });
+    // A phone that saw every ball, and one that was away until the end.
+    const watched = states.filter(({ round }) => round === 1).reduce(decide, calls);
+    expect(decide(calls, last)).toEqual(watched);
+    for (const each of watched) {
+      const { overs } = last.state.innings[each.innings - 1]!;
+      const over = overs.find((one) => one.over === each.over);
+      expect(each).toMatchObject(
+        over
+          ? { status: "settled", actualRuns: over.runs, points: scorePrediction(each.bucket, over.runs) }
+          : { status: "void", points: null },
+      );
+    }
+    expect(watched.some((each) => each.status === "void")).toBe(true);
+  });
+
+  it("knows how many places a fan has moved", () => {
+    const board = (...ids: string[]) => ({
+      type: "leaderboard" as const,
+      matchId: "demo",
+      leaderboard: ids.map((userId, index): LeaderboardEntry => {
+        return { rank: index + 1, userId, name: userId, points: 0, correct: 0 };
+      }),
+    });
+    let feed = reduceFeed(emptyFeed, board("a", "b", "c"));
+    expect(ranksOf(feed, "c")).toEqual({ now: 3, before: null });
+    feed = reduceFeed(feed, board("c", "a", "b", "d"));
+    expect(ranksOf(feed, "c")).toEqual({ now: 1, before: 3 });
+    expect(ranksOf(feed, "d")).toEqual({ now: 4, before: null });
+    expect(ranksOf(feed, undefined)).toEqual({ now: null, before: null });
   });
 });
 

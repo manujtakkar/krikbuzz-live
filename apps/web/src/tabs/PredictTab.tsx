@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  bucketForRuns,
   BUCKETS,
   currentInnings,
   getTeam,
@@ -8,104 +7,64 @@ import {
   type LeaderboardEntry,
   type MatchState,
   type Prediction,
+  type StateMessage,
 } from "@krikbuzz/shared";
 import { FormError, Notice, useRequestError } from "../components/Notice";
+import { useGlide } from "../effects/glide";
 import { api } from "../lib/api";
 import { MATCH } from "../lib/currentMatch";
-import { applyResult, nextPredictableOver } from "../lib/match";
+import type { Feed } from "../lib/feed";
+import { bandOf, bandText, findPrediction, nextPredictableOver, ranksOf } from "../lib/match";
 import type { FeedView } from "../lib/matchFeed";
-import { matchFeed } from "../lib/matchFeed";
+import { loadLeaderboard, myPredictions } from "../lib/predictions";
 import { requireLogin, sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 
 export function PredictTab({ view }: { view: FeedView }) {
   const session = useStore(sessionStore);
-  const { snapshot, leaderboard, lastResult } = view.feed;
-  const { predictions, add, error, reload } = useMyPredictions(session?.token, lastResult);
+  const { list, error } = useStore(myPredictions);
+  const { snapshot } = view.feed;
+  useEffect(() => {
+    void loadLeaderboard();
+    void myPredictions.load(); // The fan may have predicted on another device.
+  }, []);
 
   if (!snapshot) return <Notice>Loading the match…</Notice>;
-  const { state, round } = snapshot;
-  const thisRound = predictions?.filter((each) => each.round === round) ?? [];
 
   return (
     <div className="grid gap-6">
-      <NextOver
-        state={state}
-        predictions={thisRound}
-        onPredicted={add}
-        isOffline={view.status === "offline"}
-      />
-      <CurrentOver state={state} predictions={thisRound} />
+      <NextOver snapshot={snapshot} list={list} isOffline={view.status === "offline"} />
+      <LatestOver snapshot={snapshot} list={list} />
       <section aria-labelledby="leaderboard-title">
         <h2 id="leaderboard-title" className="mb-2 text-2xl">
           Leaderboard
         </h2>
-        <Leaderboard entries={leaderboard} myId={session?.user.id} />
+        <Leaderboard feed={view.feed} myId={session?.user.id} />
       </section>
       {session && (
         <section aria-labelledby="history-title">
           <h2 id="history-title" className="mb-2 text-2xl">
             Your predictions
           </h2>
-          {error ? <Notice onRetry={reload}>{error}</Notice> : <History predictions={predictions} />}
+          {error ? (
+            <Notice onRetry={() => void myPredictions.load()}>{error}</Notice>
+          ) : (
+            <History predictions={list} />
+          )}
         </section>
       )}
     </div>
   );
 }
 
-/** Loads this fan's predictions, then keeps them current from the broadcast results. */
-function useMyPredictions(token: string | undefined, lastResult: FeedView["feed"]["lastResult"]) {
-  const [loaded, setLoaded] = useState<{ token: string; list: Prediction[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const reload = useCallback(() => {
-    if (!token) return;
-    api
-      .myPredictions()
-      .then(({ predictions }) => {
-        setLoaded({ token, list: predictions });
-        setError(null);
-      })
-      .catch((problem: Error) => setError(problem.message));
-  }, [token]);
-
-  useEffect(reload, [reload]);
-  useEffect(() => {
-    if (matchFeed.get().feed.leaderboard) return;
-    api
-      .leaderboard()
-      .then(({ leaderboard }) =>
-        matchFeed.update((view) => ({ ...view, feed: { ...view.feed, leaderboard } })),
-      )
-      .catch(() => {}); // The next settled over broadcasts it anyway.
-  }, []);
-
-  // Ignore a list that belongs to an account that has logged out.
-  const list = loaded && loaded.token === token ? loaded.list : null;
-  return {
-    predictions: list && lastResult ? applyResult(list, lastResult) : list,
-    error,
-    reload,
-    add: (prediction: Prediction) =>
-      setLoaded((current) =>
-        token ? { token, list: [prediction, ...(current?.token === token ? current.list : [])] } : null,
-      ),
-  };
+interface OverProps {
+  snapshot: StateMessage;
+  /** This fan's predictions, when they are known. */
+  list: Prediction[] | null;
 }
 
-const bandText = (bucket: Bucket) => bucket.replace("-", "–");
-
-const find = (predictions: Prediction[], innings: number, over: number) =>
-  predictions.find((each) => each.innings === innings && each.over === over);
-
-function NextOver(props: {
-  state: MatchState;
-  predictions: Prediction[];
-  onPredicted(prediction: Prediction): void;
-  isOffline: boolean;
-}) {
-  const { state, predictions, onPredicted, isOffline } = props;
+function NextOver({ snapshot, list, isOffline }: OverProps & { isOffline: boolean }) {
+  const { state, round } = snapshot;
   const next = nextPredictableOver(state);
   const error = useRequestError();
   const [isBusy, setIsBusy] = useState(false);
@@ -121,7 +80,7 @@ function NextOver(props: {
     );
   }
 
-  const mine = find(predictions, next.innings, next.over);
+  const mine = findPrediction(list, { round, ...next });
   const batting = getTeam(next.innings === 2 ? secondBattingTeam(state) : state.innings[0]!.battingTeamId);
 
   async function choose(bucket: Bucket) {
@@ -129,7 +88,7 @@ function NextOver(props: {
     setIsBusy(true);
     error.clear();
     try {
-      onPredicted((await api.predict({ ...next!, bucket })).prediction);
+      myPredictions.add((await api.predict({ ...next!, bucket })).prediction);
     } catch (problem) {
       error.show(problem);
     } finally {
@@ -171,22 +130,26 @@ function secondBattingTeam(state: MatchState): string {
   return state.innings[0]!.bowlingTeamId;
 }
 
-/** The over in progress is locked. Shows how the fan's call is going. */
-function CurrentOver({ state, predictions }: { state: MatchState; predictions: Prediction[] }) {
-  const innings = currentInnings(state);
+/** The over in progress is locked. Shows how the fan's call is going, and how it went until the next over begins. */
+function LatestOver({ snapshot, list }: OverProps) {
+  const innings = currentInnings(snapshot.state);
   const over = innings.overs.at(-1);
-  if (!over || over.complete || innings.complete) return null;
-  const mine = find(predictions, innings.number, over.over);
+  if (!over) return null;
+  const hasEnded = over.complete || innings.complete;
+  const mine = findPrediction(list, { round: snapshot.round, innings: innings.number, over: over.over });
   return (
-    <section className="rounded-lg bg-pitch p-4 ring-1 ring-line" aria-labelledby="current-over-title">
-      <h2 id="current-over-title" className="text-xl">
-        Over {over.over} is locked
+    <section className="rounded-lg bg-pitch p-4 ring-1 ring-line" aria-labelledby="latest-over-title">
+      <h2 id="latest-over-title" className="text-xl">
+        Over {over.over} {hasEnded ? "has ended" : "is locked"}
       </h2>
       <p className="numeric text-dust">
-        {over.runs} {over.runs === 1 ? "run" : "runs"} so far, in the {bandText(bucketForRuns(over.runs))}{" "}
-        band.{" "}
+        {over.runs} {over.runs === 1 ? "run" : "runs"}
+        {hasEnded ? "" : " so far"}, in the {bandOf(over.runs)} band.{" "}
         {mine ? (
-          <b className="font-semibold text-chalk">You called {bandText(mine.bucket)}.</b>
+          <b className="font-semibold text-chalk">
+            You called {bandText(mine.bucket)}
+            {mine.points !== null && `: +${mine.points}`}.
+          </b>
         ) : (
           "You did not predict it."
         )}
@@ -195,46 +158,85 @@ function CurrentOver({ state, predictions }: { state: MatchState; predictions: P
   );
 }
 
-function Leaderboard({ entries, myId }: { entries: LeaderboardEntry[] | null; myId: string | undefined }) {
-  if (!entries) return <Notice>Loading the leaderboard…</Notice>;
-  if (entries.length === 0) return <Notice>Nobody has predicted yet. Be the first on the board.</Notice>;
+function Leaderboard({ feed, myId }: { feed: Feed; myId: string | undefined }) {
+  if (!feed.leaderboard) return <Notice>Loading the leaderboard…</Notice>;
+  if (feed.leaderboard.length === 0) {
+    return <Notice>Nobody has predicted yet. Be the first on the board.</Notice>;
+  }
+  const ranks = ranksOf(feed, myId);
   return (
     <table className="numeric w-full text-left">
       <thead className="text-sm text-dust">
         <tr>
-          <th scope="col" className="w-10 py-1 font-medium">
+          <th scope="col" className="min-w-10 py-1 font-medium">
             <abbr title="Rank" className="no-underline">
               #
             </abbr>
           </th>
-          <th scope="col" className="font-medium">
+          <th scope="col" className="w-full font-medium">
             Fan
           </th>
-          <th scope="col" className="text-right font-medium">
+          <th scope="col" className="pl-3 text-right font-medium">
             Exact
           </th>
-          <th scope="col" className="text-right font-medium">
+          <th scope="col" className="pl-5 text-right font-medium">
             Points
           </th>
         </tr>
       </thead>
-      <tbody>
-        {entries.slice(0, 20).map((entry) => (
+      <Rows
+        // The best 20, and this fan further down.
+        entries={feed.leaderboard.filter(({ rank, userId }) => rank <= 20 || userId === myId)}
+        myId={myId}
+        gained={ranks.now && ranks.before ? ranks.before - ranks.now : 0}
+      />
+    </table>
+  );
+}
+
+function Rows(props: { entries: LeaderboardEntry[]; myId: string | undefined; gained: number }) {
+  const { entries, myId, gained } = props;
+  const body = useGlide(entries.map((entry) => entry.userId));
+  return (
+    <tbody ref={body}>
+      {entries.map((entry) => {
+        const isMe = entry.userId === myId;
+        return (
           <tr
             key={entry.userId}
-            className={`border-t border-line/60 ${entry.userId === myId ? "text-lamp" : ""}`}
+            data-row={entry.userId}
+            // My own row lies on top of the others while they change places.
+            className={`border-t border-line/60 ${isMe ? "relative z-10 bg-night text-lamp" : ""}`}
           >
-            <td className="py-2 font-board text-lg font-bold">{entry.rank}</td>
-            <td className="max-w-0 truncate">
-              {entry.name}
-              {entry.userId === myId && " (you)"}
+            <td className="min-w-10 py-2 font-board text-lg font-bold">{entry.rank}</td>
+            <td className="max-w-0">
+              <span className="flex gap-2">
+                <span className="truncate">
+                  {entry.name}
+                  {isMe && " (you)"}
+                </span>
+                {isMe && gained !== 0 && <PlacesGained count={gained} />}
+              </span>
             </td>
             <td className="text-right">{entry.correct}</td>
             <td className="text-right font-semibold">{entry.points}</td>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        );
+      })}
+    </tbody>
+  );
+}
+
+function PlacesGained({ count }: { count: number }) {
+  return (
+    <span className="shrink-0 font-semibold">
+      <span aria-hidden="true">
+        {count > 0 ? "▲" : "▼"} {Math.abs(count)}
+      </span>
+      <span className="sr-only">
+        {count > 0 ? "up" : "down"} {Math.abs(count)} with the last over
+      </span>
+    </span>
   );
 }
 

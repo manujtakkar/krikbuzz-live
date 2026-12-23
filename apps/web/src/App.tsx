@@ -8,6 +8,7 @@ import { Scoreboard } from "./components/Scoreboard";
 import { Stadium } from "./components/Stadium";
 import { matchFeed } from "./lib/matchFeed";
 import { TWO_COLUMNS, useMedia } from "./lib/media";
+import { myPredictions } from "./lib/predictions";
 import { replay } from "./lib/replay";
 import { useStore } from "./lib/store";
 import { AskTab } from "./tabs/AskTab";
@@ -35,6 +36,7 @@ export function App() {
   const scroller = useRef<HTMLDivElement>(null);
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   useEffect(() => matchFeed.start(), []);
+  useEffect(() => myPredictions.start(), []);
   useScoreInTitle(view.feed.snapshot);
 
   // The badge on the Chat tab counts what was written since the fan last looked at the chat.
@@ -89,7 +91,7 @@ export function App() {
         </main>
       </div>
       <EffectsLayer isSmall={QUIET_TABS.includes(tab)} />
-      <Announcer balls={view.feed.balls} />
+      <Announcer feed={view.feed} />
       <LoginDialog />
     </div>
   );

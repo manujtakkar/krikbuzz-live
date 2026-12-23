@@ -152,7 +152,9 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
 - [x] 8. Glass break on a six: an optional stored `direction` with 8 zones (straight, long-off, cover, point, third man, fine leg, square leg, long-on), from a separate seeded random stream so results and cached commentary don't change. The ball flies to that side of the screen, cracks spread from the impact, shards fall, "SIX" appears. Older balls use straight.
 - [x] 9. Wicket: stumps shatter, slight scoreboard shake, short vibration where supported.
 - [x] 10. Live crowd: 4 reactions (fire, shocked, clap, heartbreak) sent over the WebSocket without login, limited to 5 per second per connection. Broadcast combined totals at most once per second as type `reactions` with no `seq`. Share across instances through Redis, don't store them, and skip them for slow connections. Floating emojis capped at 25, plus a crowd noise meter.
-- [ ] 11. Prediction moment: the card flips to show the runs, bucket and points. Confetti only for 10 points. Animate the fan's leaderboard move and announce the result once.
+- [x] 11. Prediction moment: the card flips to show the runs, bucket and points. Confetti only for 10 points. Animate the fan's leaderboard move and announce the result once.
+      Done: the card says "Your call 6–10", turns over and says "9 runs (6–10), +10 points, Rank 13 → 2", in 1.9 s. Big over the ground, small on the line of the over in the scoreboard on Chat, Predict and Ask, and standing still with reduced motion. 60 frames per second on a CPU slowed down 6 times (117 frames, the longest 16.8 ms). Rows of the leaderboard glide, and the fan's own row shows the places it moved.
+      Fixed on the way: an earlier result went back to "Waiting" when the next one came, predictions for overs that were never bowled kept waiting until a reload, and long lists hid a fan below place 20.
 - [ ] 12. Rerun the 50-client test locally with every client sending reactions.
 
 ### Part C: Bonuses and evidence

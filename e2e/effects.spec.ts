@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { adminHeaders, openLive, openTab, seqs, status } from "./helpers";
 
 // One after another, because every test sees the balls that the others bowl.
@@ -249,4 +250,130 @@ test("a wild crowd shows at most 25 emojis, and fewer on the tabs where fans typ
   expect(await most()).toBeLessThanOrEqual(8);
   clearInterval(taps);
   fans.forEach((fan) => fan.close());
+});
+
+/** A fan with an account, who has called this over of the match. */
+async function fanWithCall(
+  request: APIRequestContext,
+  name: string,
+  call: { innings: number; over: number; bucket: string },
+) {
+  const account = { name, email: `${randomUUID()}@example.com`, password: "correct-horse" };
+  const session = await (await request.post("/api/auth/signup", { data: account })).json();
+  const headers = { authorization: `Bearer ${session.token}` };
+  const answer = await request.post("/api/matches/demo/predictions", { headers, data: call });
+  expect(answer.status()).toBe(201);
+  return session as { token: string; user: { id: string } };
+}
+
+/** The over after the next one, so there is time to call it. Near the end of an innings it waits for the next. */
+async function overToCall(request: APIRequestContext) {
+  for (;;) {
+    const { state } = (await (await request.get("/api/matches/demo")).json()).snapshot;
+    const innings = state.innings.at(-1);
+    const over = innings.overs.at(-1)?.over ?? 0;
+    if (over <= 17 && innings.wickets < 8 && !innings.complete) {
+      return { innings: innings.number, over: over + 2 };
+    }
+    await bowl(request, "1");
+  }
+}
+
+/** Opens the app as this fan, and notes everything that an effect draws, moves or says. */
+async function openAs(browser: Browser, session: object, tab: string, { withEffects = true } = {}) {
+  const page = await (await browser.newContext()).newPage();
+  await page.addInitScript(
+    ([saved, isOn]) => {
+      localStorage.setItem("krikbuzz.session", saved);
+      localStorage.setItem("krikbuzz.effects", isOn);
+      const seen = Object.assign(window, { drawn: [""], confetti: 0, climbed: 0, said: [""] });
+      const { fillText, fillRect } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (...text) {
+        if (!seen.drawn.includes(text[0])) seen.drawn.push(text[0]);
+        return fillText.apply(this, text);
+      };
+      CanvasRenderingContext2D.prototype.fillRect = function (...area) {
+        seen.confetti++;
+        return fillRect.apply(this, area);
+      };
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...values: Parameters<typeof animate>) {
+        if (this.matches("tr[data-row]") && this.textContent!.includes("(you)")) {
+          const [from] = (values[0] as { transform: string[] }).transform;
+          seen.climbed = Math.max(seen.climbed, parseFloat(from!.replace("translateY(", "")));
+        }
+        return animate.apply(this, values);
+      };
+      new MutationObserver(() => {
+        const text = document.querySelector('[data-testid="my-result"]')?.textContent ?? "";
+        if (text && text !== seen.said.at(-1)) seen.said.push(text);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    },
+    [JSON.stringify(session), withEffects ? "on" : "off"] as const,
+  );
+  await page.goto("/");
+  await expect(status(page)).toHaveText("Live");
+  await openTab(page, tab);
+  const seen = () =>
+    page.evaluate(() => {
+      const { drawn, confetti, climbed, said } = window as unknown as {
+        drawn: string[];
+        confetti: number;
+        climbed: number;
+        said: string[];
+      };
+      return { drawn: drawn.slice(1), confetti, climbed, said: said.slice(1) };
+    });
+  return { page, seen };
+}
+
+test("a decided prediction turns over its card, is said once, and lifts the fan on the leaderboard", async ({
+  browser,
+  request,
+}) => {
+  const call = await overToCall(request);
+  // Whatever the over brings, one of these two gets fewer points than this fan, who calls the middle.
+  await fanWithCall(request, "Low", { ...call, bucket: "0-5" });
+  await fanWithCall(request, "High", { ...call, bucket: "11+" });
+  const me = await fanWithCall(request, "Middle", { ...call, bucket: "6-10" });
+  const [live, predict, quiet] = await Promise.all([
+    openAs(browser, me, "Live"),
+    openAs(browser, me, "Predict"),
+    openAs(browser, me, "Chat", { withEffects: false }),
+  ]);
+  const { page } = predict;
+  const mine = page.getByRole("listitem").filter({ hasText: `innings ${call.innings}, over ${call.over}:` });
+  await expect(mine).toContainText("Waiting");
+  expect((await live.seen()).said).toEqual([]);
+
+  while ((await predict.seen()).said.length === 0) await bowl(request, "1");
+  await expect(mine).toContainText(/\d+ runs, \+\d+$/);
+  const outcome = await mine.locator("span").last().textContent();
+  const [, runs, points] = outcome!.match(/^(\d+) runs, \+(\d+)$/)!;
+
+  for (const each of [live, predict]) {
+    await expect.poll(async () => (await each.seen()).drawn).toContain(`+${points} points`);
+    const { drawn, confetti } = await each.seen();
+    const at = (text: string) => drawn.findIndex((one) => one.startsWith(text));
+    // My call comes first, and then what the over brought.
+    expect(at("Your call")).toBeGreaterThanOrEqual(0);
+    expect(at("6–10")).toBeLessThan(at(`+${points} points`));
+    expect(at(`${runs} runs (`)).toBeGreaterThan(at("Your call"));
+    expect(at("Rank")).toBeGreaterThanOrEqual(0);
+    expect(confetti > 0).toBe(points === "10");
+  }
+  // The row of this fan came from further down.
+  expect((await predict.seen()).climbed).toBeGreaterThan(20);
+
+  // Without effects nothing is drawn, but the result is still told.
+  await openTab(quiet.page, "Predict");
+  await expect(quiet.page.getByText(`${runs} runs, +${points}`).first()).toBeVisible();
+  expect(await quiet.seen()).toMatchObject({ drawn: [], confetti: 0, climbed: 0 });
+  for (const each of [live, predict, quiet]) {
+    const { said } = await each.seen();
+    expect(said).toEqual([
+      `Your prediction for over ${call.over}: you said 6 to 10, it was ${runs}. You get ${points} points.`,
+    ]);
+    await each.page.context().close();
+  }
 });

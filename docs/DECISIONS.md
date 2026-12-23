@@ -31,7 +31,7 @@ Choices made where the brief left room, and what each one costs.
 - **Reactions never get in the way of a ball.** They have no place in the queue of the balls, and they go out to 500 fans at a time, so a ball that comes meanwhile goes first. A fan who is catching up or has a slow connection goes without them.
 - **A server turns new sockets away above 25,000** (`MAX_SOCKETS`). With 512 MB of memory, one server held 30,000 fans, and at 40,000 the system killed it, which dropped everyone. The refused fan is told to try again, and the app does so with growing pauses.
 - **The server measures its own delivery time** and shows it at `/api/status`, from the start of the database write until the last socket has the ball. A claim that anyone can check is worth more than one in a README.
-- **`prediction_result` is one message per over, not one per fan.** Each browser scores its own prediction with the same shared function the server uses. The database is still what counts.
+- **`prediction_result` is one message per over, not one per fan.** Each browser decides its own predictions from the overs it has seen, with the same shared function the server uses. So the end of an over does not send every fan to the server at once, and an over that ended during a lost connection counts too. The database is still what counts.
 
 ## Ball timer
 
@@ -147,6 +147,10 @@ Choices made where the brief left room, and what each one costs.
 - **On the tabs where fans read and type, only the glass of the scoreboard breaks.** It is in view on every tab, and nothing there can be tapped.
 - **A six is stored with one of eight directions.** It comes from random numbers of its own, so no result and no stored commentary changed. It always lies next to the zone that the commentary names. No scripted six goes to third man, because no scripted stroke hits one there. Older balls and the real matches have no direction and count as straight.
 - **The stumps are cut into their pieces before the ball hits.** The pieces fit together exactly, so they stand there like whole stumps and only have to let go. Cracks and splinters come from the number of the ball, so every fan sees the same ones.
+- **The card of a prediction comes after the last ball,** not over it. A six or a wicket on that ball is shown first. The card says what the fan had called, turns over, and says the runs, the band, the points and the new rank, all in under 2 seconds. The small one turns over in the scoreboard, on the line of the over that it is about.
+- **Only an exact call gets confetti.** Three points get a white card, and a miss gets a dark one.
+- **The rows of the leaderboard glide to their new places,** and the fan's own row stays on top and shows how many places it has moved. The page keeps the leaderboard from before the over, so the server sends nothing extra.
+- **A result is said once** to screen readers, in a live region of its own. That does not depend on the effects setting, and neither does the list of predictions.
 - **A phone vibrates only when it can and may.** iPhones have no vibration for web pages, and other browsers allow it only after the first tap.
 - **At most 25 emojis float at once,** and 8 on the tabs where fans type. A bigger crowd keeps its mix: with nine flames for each broken heart, about nine in ten emojis are flames. My own tap floats at once, and is taken off the next total so that it is not shown twice.
 - **The noise meter compares the reactions of a second with the number of fans,** so ten fans can be as loud as ten thousand.

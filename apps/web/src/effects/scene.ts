@@ -1,7 +1,7 @@
 import type { Box, Point, Scene } from "./draw";
 
 /** The place of a part of the page on the screen. Null when it is not there. */
-function boxOf(name: "score" | "digits" | "stats" | "ground" | "batter"): Box | null {
+function boxOf(name: "score" | "digits" | "stats" | "over" | "ground" | "batter"): Box | null {
   const box = document.querySelector(`[data-part="${name}"]`)?.getBoundingClientRect();
   return box && box.width > 0 ? box : null;
 }
@@ -55,4 +55,22 @@ export function findScene(isSmall: boolean): Scene | null {
     },
     bat: batter ? middleOf(batter) : { x: stage.width / 2, y: stage.height },
   };
+}
+
+/**
+ * Where the card of a prediction turns over. The big one does it over the ground. The small one does it in the
+ * scoreboard, on the line of the over that it is about.
+ */
+export function findCardPlace(isSmall: boolean): { stage: Box; card: Box } | null {
+  const scene = findScene(isSmall);
+  const over = boxOf("over");
+  if (!scene || !over) return null;
+  const { stage, word } = scene;
+  if (isSmall) {
+    const card = { x: over.x - 4, y: over.y - 6, width: over.width + 8, height: over.height + 12 };
+    return { stage, card };
+  }
+  const width = Math.min(stage.width * 0.66, stage.height * 0.42, 340);
+  const height = width * 0.6;
+  return { stage, card: { x: word.x - width / 2, y: word.y - height / 2, width, height } };
 }

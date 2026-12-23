@@ -32,6 +32,8 @@ export interface Feed {
   chat: ChatMessage[];
   /** Null until loaded. */
   leaderboard: LeaderboardEntry[] | null;
+  /** The one before the last over, which shows who has moved. */
+  oldLeaderboard: LeaderboardEntry[] | null;
   /** Newest first. */
   summaries: InningsSummaryMessage[];
   lastResult: PredictionResultMessage | null;
@@ -47,6 +49,7 @@ export const emptyFeed: Feed = {
   balls: [],
   chat: [],
   leaderboard: null,
+  oldLeaderboard: null,
   summaries: [],
   lastResult: null,
   crowd: null,
@@ -100,7 +103,7 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
     case "chat_removed":
       return { ...feed, chat: feed.chat.filter((each) => each.id !== message.id) };
     case "leaderboard":
-      return { ...feed, leaderboard: message.leaderboard };
+      return { ...feed, leaderboard: message.leaderboard, oldLeaderboard: feed.leaderboard };
     case "prediction_result":
       return { ...feed, lastResult: message };
     case "innings_summary":

@@ -71,7 +71,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
 
 function ThisOver({ over }: { over: OverSummary | undefined }) {
   return (
-    <div className="mt-2 flex items-center gap-1.5 lg:mt-3">
+    <div data-part="over" className="mt-2 flex items-center gap-1.5 lg:mt-3">
       <span className="shrink-0 text-xs text-dust lg:text-sm">Over {over?.over ?? 1}</span>
       {/* The newest ball always shows. Older ones without room wrap onto a second line, which is cut off. */}
       <ol
