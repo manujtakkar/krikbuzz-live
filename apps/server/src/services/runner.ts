@@ -2,11 +2,13 @@ import type { Lease } from "../infra/lease";
 import type { Logger } from "../logger";
 import type { NotDueYet } from "./bowling";
 
-/** How often the loop wakes to renew the lease, or to try to take it over. */
+/** How often the loop wakes to renew the lease, or to take it over. */
 const HEARTBEAT_MS = 500;
 /** A stalled Redis must not hold up the next ball. */
 const LEASE_CHECK_LIMIT_MS = 300;
 const RETRY_AFTER_ERROR_MS = 500;
+/** When the leader dies, its lease still has up to 2 seconds to run. A ball that is this late does not wait. */
+const STAND_IN_AFTER_MS = 300;
 
 /**
  * Bowls a ball every `intervalMs`, for ever. The schedule is based on the time of the last ball in
@@ -48,9 +50,9 @@ export class MatchRunner {
   /** Does one step and returns how long to wait. It never throws, so the loop cannot stop. */
   private async tick(): Promise<number> {
     try {
-      if (!(await this.holdsLease())) return HEARTBEAT_MS;
+      const isLeader = await this.holdsLease();
       if (Date.now() >= this.nextBallAt) {
-        const result = await this.bowl(this.intervalMs);
+        const result = await this.bowl(this.intervalMs + (isLeader ? 0 : STAND_IN_AFTER_MS));
         this.nextBallAt = "ball" in result ? result.ball.ts + this.intervalMs : Date.now() + result.waitMs;
       }
       return Math.min(HEARTBEAT_MS, Math.max(0, this.nextBallAt - Date.now()));
@@ -61,8 +63,8 @@ export class MatchRunner {
   }
 
   /**
-   * If Redis is down or slow, carry on as if we hold the lease. That is safe: the minimum gap is checked
-   * inside the locked transaction, so two runners still cannot bowl two balls at once.
+   * If Redis is down or slow, carry on as if we hold the lease. That is as safe as standing in: the minimum
+   * gap is checked inside the locked transaction, so two runners cannot bowl two balls at once.
    */
   private async holdsLease(): Promise<boolean> {
     let limit: NodeJS.Timeout | undefined;

@@ -4,7 +4,9 @@
  *   npm run loadtest -- --url http://localhost:3000 --clients 50 --seconds 60 [--churn 5] [--match demo]
  *
  * --churn makes that many clients disconnect and reconnect with `since` during the run.
- * Exits with code 1 if a ball is lost, duplicated or out of order, or if the slowest takes over 1 s.
+ * --gap is the longest time allowed between two balls, in ms.
+ * Exits with code 1 if a ball is lost, duplicated or out of order, if the slowest takes over 1 s, or if
+ * the match pauses for longer than allowed.
  */
 import { parseArgs } from "node:util";
 import WebSocket from "ws";
@@ -18,6 +20,7 @@ const { values } = parseArgs({
     seconds: { type: "string", default: "60" },
     churn: { type: "string", default: "0" },
     match: { type: "string", default: "demo" },
+    gap: { type: "string", default: "3000" },
   },
 });
 const clientCount = Number(values.clients);
@@ -153,6 +156,11 @@ for (const client of clients) {
   for (let seq = client.startSeq + 1; seq <= lastSeq; seq++) if (!seen.has(seq)) missing += 1;
 }
 
+/** Time from each ball to the next: when the server wrote them, and when the first client got them. */
+const written = new Map(clients.flatMap(({ receipts }) => receipts.map(({ seq, ts }) => [seq, ts])));
+const longestGap = (times: Map<number, number>) =>
+  Math.max(0, ...[...times].map(([seq, at]) => at - (times.get(seq - 1) ?? at)));
+
 const ballCount = firstArrival.size;
 console.log(`\nBalls bowled: ${ballCount}   Deliveries: ${deliveries}   Reconnects: ${churnCount}`);
 console.log(`Missing: ${missing}   Duplicate: ${duplicates}   Out of order: ${outOfOrder}`);
@@ -160,10 +168,16 @@ console.log(`Unexpected disconnects: ${clients.reduce((sum, client) => sum + cli
 const slowest = describe("After the first client", afterFirst);
 const slowestTs = describe("After the server wrote it", afterServer);
 
+const gap = longestGap(written);
+console.log(
+  `Longest time between two balls: ${gap} ms at the server, ${longestGap(firstArrival)} ms on arrival`,
+);
+
 // Server time is only comparable when both clocks are the same machine's.
 const isLocal = /\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(base);
 if (!isLocal) console.log("(The second line includes any difference between the two clocks.)");
 const tooSlow = slowest > LIMIT_MS || (isLocal && slowestTs > LIMIT_MS);
-const failed = ballCount === 0 || missing + duplicates + outOfOrder > 0 || tooSlow;
+const isPaused = gap > Number(values.gap);
+const failed = ballCount === 0 || missing + duplicates + outOfOrder > 0 || tooSlow || isPaused;
 console.log(failed ? "\nFAIL" : "\nPASS: every ball reached every client within 1 s");
 process.exit(failed ? 1 : 0);

@@ -135,6 +135,35 @@ describe("runner", () => {
     expect(Math.max(...gaps)).toBeLessThan(900);
   });
 
+  it("stands in for a leader that died, before its lease has run out", async () => {
+    let lastBallAt = Date.now();
+    const gaps: number[] = [];
+    // The same rule as in bowlNextBall, which every instance has to follow.
+    const bowl = async (minGapMs: number) => {
+      const gap = Date.now() - lastBallAt;
+      if (gap < minGapMs) return { waitMs: minGapMs - gap };
+      gaps.push(gap);
+      lastBallAt = Date.now();
+      return { ball: { ts: lastBallAt } };
+    };
+    const silent = { info() {}, warn() {}, error() {} };
+    const never = { hold: async () => false, release: async () => {} };
+    const leader = new MatchRunner("demo", bowl, new LocalLease(), 200, silent);
+    const standIn = new MatchRunner("demo", bowl, never, 200, silent);
+    leader.start();
+    standIn.start();
+    await waitFor(() => gaps.length >= 5);
+    // While the leader is there, the other one never bowls.
+    expect(Math.max(...gaps)).toBeLessThan(500);
+    await leader.stop();
+    const before = gaps.length;
+    await waitFor(() => gaps.length >= before + 2);
+    await standIn.stop();
+    const late = gaps.slice(before);
+    expect(Math.min(...late)).toBeGreaterThanOrEqual(500);
+    expect(Math.max(...late)).toBeLessThan(900);
+  });
+
   it("resumes from the database after a restart, without resetting seq", async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), "krikbuzz-"));
     try {

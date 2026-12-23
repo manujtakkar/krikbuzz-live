@@ -24,7 +24,7 @@ Choices made where the brief left room, and what each one costs.
 - **Plain `ws`, one shared JSON string per message.** Each ball is serialised once, and compression is off because the messages are small.
 - **The bus may lose messages.** Redis pub/sub does not promise delivery, so the hub repairs gaps from Postgres. This is simpler than Redis Streams, and the database is needed for old balls anyway.
 - **An instance delivers its own messages directly** and skips the copy that comes back from Redis. When Redis fails, fans on the instance that bowls see no difference.
-- **When the bus goes quiet for 2.75 seconds, the hub reads the database** four times a second until the bus is back. This costs very little and keeps every ball under a second.
+- **When a ball is a quarter of a second late, the hub reads the database** four times a second until the bus is back. This costs very little and keeps every ball under a second.
 - **`state` uses `lastSeq`, not `seq`,** so that only balls have a `seq`.
 - **The crowd costs one message a second at most,** however many cards fans hold up. Each server adds up its own, and Redis carries the totals.
 - **A server turns new sockets away above 25,000** (`MAX_SOCKETS`). With 512 MB of memory, one server held 30,000 fans, and at 40,000 the system killed it, which dropped everyone. The refused fan is told to try again, and the app does so with growing pauses.
@@ -36,9 +36,11 @@ Choices made where the brief left room, and what each one costs.
 - **Advisory locks instead of row locks.** With `FOR SHARE` and `FOR UPDATE` on the match row, new predictions kept joining the shared lock in front of a waiting ball. With 40 fans predicting nonstop on Postgres, the ball waited up to 2.3 seconds. Advisory locks let nobody pass whoever is waiting, and the ball waited 5 ms at most.
 - **The balls have database connections of their own,** one for each match. With one shared pool and a slowed-down database, 3,000 predictions at once made it queue for a connection, and it came 4.1 seconds after the last one. Now it is 2.6 seconds, where 2.5 is normal.
 
+- **A ball every 2.2 seconds,** not 2.5 as in the brief. The limit is 3, and this leaves room for a slow database or a server that dies.
 - **The schedule comes from the time of the last ball in the database,** not from a local timer. A restart or a takeover carries on at the right moment.
 - **The Redis lease saves work; it is not what keeps balls correct.** The minimum gap is checked inside the locked transaction. If two instances both think they are the leader, one ball is still bowled. That is why a runner may carry on when Redis is down.
-- **The lease lasts 2 seconds and the check is limited to 300 ms.** In a drill with two instances, killing the leader left a longest gap of 2.5 s between balls, and freezing Redis for 9 s left one of 2.8 s. With the first version, which waited 2 s for Redis, the gap was 3.6 s.
+- **An instance without the lease bowls a ball that is 0.3 seconds late.** Before, it waited until the lease of a dead leader ran out. When we killed the leader just before a ball was due, that made a gap of 4.1 to 4.4 s. Now it is 2.5 s, in 5 of 5 tries. Our earlier drill had missed this, because it killed the leader at a lucky moment.
+- **The lease lasts 2 seconds and the check is limited to 300 ms.** Freezing Redis for 9 s under two instances left a longest gap of 2.5 s.
 
 ## Accounts
 

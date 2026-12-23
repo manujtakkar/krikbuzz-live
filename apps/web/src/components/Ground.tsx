@@ -163,7 +163,7 @@ const RING = { four: 1, six: 1.14 };
 const RING_ORIGIN = `${project(BAT).x}px ${project(BAT).y}px`;
 
 /** When the bowler runs in again, so that they arrive as the next ball is due. Real matches go slower. */
-const RUN_IN_AT = MATCH.record ? 4_600 : 1_800;
+const RUN_IN_AT = MATCH.record ? 4_600 : 1_500;
 
 const BATTER: Place = { x: -0.03, z: PITCH_END - 0.04, h: 0 };
 const PARTNER: Place = { x: 0.045, z: -PITCH_END + 0.04, h: 0 };
@@ -216,7 +216,7 @@ function animate(root: SVGGElement, play: Play): Animation[] {
     move("bowler", RUN_IN_AT + 700, [
       { at: 0, place: BOWLER },
       { at: 500, place: BOWLER },
-      { at: 1_500, place: BOWLER_MARK },
+      { at: 1_300, place: BOWLER_MARK },
       { at: RUN_IN_AT, place: BOWLER_MARK },
       { at: RUN_IN_AT + 700, place: BOWLER },
     ]),

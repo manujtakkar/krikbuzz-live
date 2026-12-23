@@ -4,7 +4,7 @@ Study notes for explaining Krikbuzz Live. Each part gives the idea first and the
 
 ## The app in one minute
 
-There are four matches, and each has its own timer. In the demo match a ball is bowled every 2.5 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
+There are four matches, and each has its own timer. In the demo match a ball is bowled every 2.2 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
 
 Follow one ball through the code:
 
@@ -147,10 +147,10 @@ With 50 fans polling each second, that is 50 requests a second to learn mostly n
 The ball, the score and the prediction points are in one transaction, so either all are saved or none. Fans are told only after it is saved. After a restart, the match continues from the database.
 
 **3. What if two servers bowl at the same time?**
-The match is locked, so the second one waits. Then it sees that a ball was just bowled and does nothing. A Redis lease normally makes sure that only one tries.
+The match is locked, so the second one waits. Then it sees that a ball was just bowled and does nothing. A Redis lease normally makes sure that only one tries. The other one steps in when a ball is 0.3 seconds late, so if the first server dies, nobody waits for its lease to run out.
 
 **4. What happens if Redis goes down?**
-The match goes on. We froze Redis for 9 seconds with two servers running. The longest gap between balls was 2.8 seconds, and no ball was lost.
+The match goes on. We froze Redis for 9 seconds with two servers running. The longest gap between balls was 2.5 seconds, and no ball was lost.
 
 **5. Can someone make themselves an admin?**
 No. Signup ignores any `role` that is sent and always creates a fan. The role is read from the database for every request, not from the token.

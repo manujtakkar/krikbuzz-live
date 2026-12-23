@@ -23,7 +23,7 @@ const envSchema = z
     MAX_SOCKETS: z.coerce.number().int().min(1).default(25_000),
     /** The matches run for ever and the disk does not grow. For each match, this is 4 days or more, or 60 MB. */
     KEEP_BALLS: z.coerce.number().int().min(2_000).default(150_000),
-    BALL_INTERVAL_MS: z.coerce.number().int().min(200).max(3000).default(2500),
+    BALL_INTERVAL_MS: z.coerce.number().int().min(200).max(3000).default(2200),
     /** Real matches are played again more slowly, because fans know the players and want to read. */
     REPLAY_INTERVAL_MS: z.coerce.number().int().min(200).max(60_000).default(5_000),
     GEMINI_API_KEY: optionalText,

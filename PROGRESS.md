@@ -134,7 +134,7 @@ Real AI requests used today: 0 of 25.
 
 ### Part A: Protect the score
 
-- [ ] 1. Bowl every 2.2 seconds. On the live link, no gap may exceed 2.8 seconds over 5 minutes.
+- [ ] 1. Bowl every 2.2 seconds. On the live link, no gap may exceed 2.8 seconds over 5 minutes. (Local: done, also when the server that bowls is killed. The live check follows the push.)
 - [ ] 2. Load 250,000 balls locally. Test `GET balls?since=0` and a WebSocket with `since=0`, 10 clients at once, while 50 others watch live. Return every ball after `since`, stay under 450 MB of memory, and deliver live balls within 1 second. Use chunking, streaming and backpressure if needed.
 - [ ] 3. Use Groq when Gemini fails or reaches its limit. Test with a fake failure. It must also work with no `GROQ_API_KEY` set.
 - [ ] 4. Write 40 Ask tests: 20 answerable, 20 to refuse, including invented players, winner predictions, false claims, Hinglish and prompt injection. Run at most 15 against the real AI. Fix every wrong answer.

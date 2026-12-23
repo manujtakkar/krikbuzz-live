@@ -269,7 +269,7 @@ export class Hub {
     private readonly log: Logger,
     options: HubOptions = {},
   ) {
-    const { pingMs = 25_000, sweepMs = 250, quietMs = () => 2_750, crowdMs = 1_000 } = options;
+    const { pingMs = 25_000, sweepMs = 250, quietMs = () => 2_450, crowdMs = 1_000 } = options;
     this.maxSockets = options.maxSockets ?? Infinity;
     this.scoresMs = options.scoresMs ?? 5_000;
     this.timers = [

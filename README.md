@@ -8,7 +8,7 @@ A live cricket match centre for the phone, with several matches at once. Every b
 
 ## Try this first
 
-1. **Open the match on a phone.** Two invented teams play for ever, one ball every 2.5 seconds. Tap an older ball in the list to see it again on the ground.
+1. **Open the match on a phone.** Two invented teams play for ever, one ball every 2.2 seconds. Tap an older ball in the list to see it again on the ground.
 2. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
 3. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
 4. **Press हिन्दी, then Listen.** The line above the ground changes at once. The commentary comes in two languages, and as radio with the sound of the crowd.
@@ -36,8 +36,8 @@ A live cricket match centre for the phone, with several matches at once. Every b
 | Live link, back after 8 seconds without network                 | All missed balls in order, 31 ms after the connection opened                                                    |
 | One server with 1 CPU and 512 MB of memory                      | 25,000 fans at once. The last one had each ball after 223 ms                                                    |
 | 3,000 fans predict at the same time                             | 1,100 predictions a second, and never more than 2.6 seconds between two balls                                   |
-| Redis is frozen for 9 seconds                                   | The match goes on, with 2.8 seconds between two balls at most and none lost                                     |
-| The server that runs the match is killed                        | Another one takes over, with 2.5 seconds between two balls at most                                              |
+| Redis is frozen for 9 seconds                                   | The match goes on, with 2.5 seconds between two balls at most and none lost                                     |
+| The server that runs the match is killed just before a ball     | Another one bowls it, with 2.5 seconds between two balls at most in 5 tries                                     |
 
 [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) says how, and what would break first with 100,000 fans.
 
@@ -71,7 +71,7 @@ flowchart LR
   UI -- REST --> API
   UI -- "WebSocket /ws?since=seq" --> Hub
   subgraph Node["One Node process (run one or several)"]
-    Runner[A runner for each match<br/>demo: every 2.5 s] --> Bowl
+    Runner[A runner for each match<br/>demo: every 2.2 s] --> Bowl
     API[Fastify routes] -- simulate --> Bowl[bowlNextBall<br/>one transaction]
     Bowl --> After[After the ball:<br/>commentary, summary, push]
     Hub[Realtime hub<br/>replay, then live]
@@ -129,7 +129,7 @@ Everything is optional in development. An empty value counts as not set.
 | `JWT_SECRET`                                             | none           | **Required in production**, at least 32 characters                                                         |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                          | none           | The admin account, created or updated at startup                                                           |
 | `TRUST_PROXY`                                            | `false`        | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                   |
-| `BALL_INTERVAL_MS`                                       | `2500`         | Time between balls, 200 to 3000                                                                            |
+| `BALL_INTERVAL_MS`                                       | `2200`         | Time between balls, 200 to 3000                                                                            |
 | `REPLAY_INTERVAL_MS`                                     | `5000`         | Time between two balls of a real match that is played again                                                |
 | `MAX_SOCKETS`                                            | `25000`        | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
 | `KEEP_BALLS`                                             | `150000`       | Older balls of a match are deleted, so the disk never fills up. This is 4 days or more                     |
