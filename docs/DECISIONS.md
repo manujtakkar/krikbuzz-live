@@ -27,6 +27,8 @@ Choices made where the brief left room, and what each one costs.
 - **When a ball is a quarter of a second late, the hub reads the database** four times a second until the bus is back. This costs very little and keeps every ball under a second.
 - **`state` uses `lastSeq`, not `seq`,** so that only balls have a `seq`.
 - **The crowd costs one message a second at most,** however many cards fans hold up. Each server adds up its own, and Redis carries the totals.
+- **Reactions are added up twice.** Each server sends its own sum to the others once a second, and tells its fans the sum of all servers, also at most once a second. So a fan gets one message a second at most, with one server or with ten.
+- **Reactions never get in the way of a ball.** They have no place in the queue of the balls, and they go out to 500 fans at a time, so a ball that comes meanwhile goes first. A fan who is catching up or has a slow connection goes without them.
 - **A server turns new sockets away above 25,000** (`MAX_SOCKETS`). With 512 MB of memory, one server held 30,000 fans, and at 40,000 the system killed it, which dropped everyone. The refused fan is told to try again, and the app does so with growing pauses.
 - **The server measures its own delivery time** and shows it at `/api/status`, from the start of the database write until the last socket has the ball. A claim that anyone can check is worth more than one in a README.
 - **`prediction_result` is one message per over, not one per fan.** Each browser scores its own prediction with the same shared function the server uses. The database is still what counts.
@@ -146,6 +148,9 @@ Choices made where the brief left room, and what each one costs.
 - **A six is stored with one of eight directions.** It comes from random numbers of its own, so no result and no stored commentary changed. It always lies next to the zone that the commentary names. No scripted six goes to third man, because no scripted stroke hits one there. Older balls and the real matches have no direction and count as straight.
 - **The stumps are cut into their pieces before the ball hits.** The pieces fit together exactly, so they stand there like whole stumps and only have to let go. Cracks and splinters come from the number of the ball, so every fan sees the same ones.
 - **A phone vibrates only when it can and may.** iPhones have no vibration for web pages, and other browsers allow it only after the first tap.
+- **At most 25 emojis float at once,** and 8 on the tabs where fans type. A bigger crowd keeps its mix: with nine flames for each broken heart, about nine in ten emojis are flames. My own tap floats at once, and is taken off the next total so that it is not shown twice.
+- **The noise meter compares the reactions of a second with the number of fans,** so ten fans can be as loud as ten thousand.
+- **The clap moved from the cards to the reactions,** because one row cannot hold two. The server still takes the old card.
 - **Nothing blinks.** The boards around the ground used to blink four times in 0.7 seconds. Now they light up once, because fast blinking can hurt people with photosensitive epilepsy.
 
 ## Deployment

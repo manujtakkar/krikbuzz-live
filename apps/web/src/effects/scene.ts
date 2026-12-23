@@ -8,6 +8,24 @@ function boxOf(name: "score" | "digits" | "stats" | "ground" | "batter"): Box | 
 
 const middleOf = ({ x, y, width, height }: Box): Point => ({ x: x + width / 2, y: y + height / 2 });
 
+/** The ground, or null when the fan is on another tab or has scrolled it away. */
+function groundInView(score: Box): Box | null {
+  const ground = boxOf("ground");
+  return ground && middleOf(ground).y > score.y + score.height ? ground : null;
+}
+
+/** Emojis rise over the ground. Without the ground there are fewer and smaller ones, over the scoreboard. */
+export function findEmojiPlace(): { box: Box; size: number; most: number } | null {
+  const score = boxOf("score");
+  if (!score) return null;
+  const ground = groundInView(score);
+  if (!ground) return { box: score, size: 18, most: 8 };
+  // On a phone the ground is low, so they go on over the score.
+  const height = Math.max(ground.height, 220);
+  const box = { x: ground.x, y: ground.y + ground.height - height, width: ground.width, height };
+  return { box, size: ground.width > 600 ? 38 : 28, most: 25 };
+}
+
 /**
  * Where an effect plays. The big version uses the whole screen, with the word over the ground. The small
  * one stays inside the scoreboard, which is in view on every tab, with the word beside the runs.
@@ -26,14 +44,12 @@ export function findScene(isSmall: boolean): Scene | null {
     };
   }
   const stage = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
-  const ground = boxOf("ground");
-  // On a phone the ground moves away when the fan scrolls down through the balls.
-  const isInView = ground !== null && middleOf(ground).y > score.y + score.height;
-  const batter = isInView ? boxOf("batter") : null;
+  const ground = groundInView(score);
+  const batter = ground && boxOf("batter");
   return {
     stage,
     word: {
-      ...(isInView ? middleOf(ground) : middleOf(stage)),
+      ...middleOf(ground ?? stage),
       size: Math.min(stage.width * 0.5, stage.height * 0.34),
       maxWidth: stage.width * 0.86,
     },

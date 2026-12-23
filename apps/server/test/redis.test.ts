@@ -4,7 +4,7 @@ import { AiQuota, quotaDay } from "../src/ai/quota";
 import { openDatabase } from "../src/db/client";
 import { RedisLease } from "../src/infra/lease";
 import { RedisRateLimiter } from "../src/infra/rateLimiter";
-import { range, startTestApp, waitFor, type TestApp } from "./helpers";
+import { range, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
 /**
@@ -35,6 +35,29 @@ describe.skipIf(!canRun)("two instances on Postgres and Redis", () => {
       expect(socket.seqs).toEqual(range(1, 20));
       socket.close();
     }
+  });
+
+  it("adds up the reactions of both, and tells each fan at most once a second", async () => {
+    const matchId = await one.newMatch();
+    const sockets = [await TestSocket.open(one, matchId), await TestSocket.open(two, matchId)];
+    const arrivals = sockets.map((socket) => {
+      const times: number[] = [];
+      socket.ws.on("message", (data) => {
+        if (String(data).startsWith('{"type":"reactions"')) times.push(Date.now());
+      });
+      return times;
+    });
+    for (const _ of range(1, 3)) {
+      for (const socket of sockets) socket.ws.send('{"type":"reaction","reaction":"clap"}');
+      await sleep(700);
+    }
+    const claps = (socket: TestSocket) =>
+      socket.ofType("reactions").reduce((sum, { counts }) => sum + (counts.clap ?? 0), 0);
+    for (const socket of sockets) await waitFor(() => claps(socket) === 6);
+    for (const times of arrivals) {
+      times.slice(1).forEach((at, index) => expect(at - times[index]!).toBeGreaterThan(950));
+    }
+    sockets.forEach((socket) => socket.close());
   });
 });
 

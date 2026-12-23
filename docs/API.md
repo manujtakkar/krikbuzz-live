@@ -396,7 +396,19 @@ How many fans are watching over all servers, and the cards they held up since th
 { "type": "crowd", "matchId": "demo", "watching": 12, "waves": { "4": 3, "👏": 1 } }
 ```
 
-A client can hold up a card by sending `{ "type": "wave", "placard": "6" }`. The cards are `4`, `6`, `OUT`, `👏` and `🥁`. One client can wave about six times a second, and anything else it sends is ignored.
+A client can hold up a card by sending `{ "type": "wave", "placard": "6" }`. The cards are `4`, `6`, `OUT`, `👏` and `🥁`. One client can wave about six times a second.
+
+### `reactions`
+
+How many fans on all servers sent each reaction since the last such message. It comes at most once a second, and only when somebody reacted.
+
+```json
+{ "type": "reactions", "matchId": "demo", "counts": { "fire": 12, "clap": 3 } }
+```
+
+It has no `seq`, and it is never stored or replayed. A client that is still catching up, or that has unread messages waiting on a slow connection, does not get it.
+
+A client reacts by sending `{ "type": "reaction", "reaction": "fire" }`, without an account. The reactions are `fire`, `shocked`, `clap` and `heartbreak`. The server counts at most five from one connection in any second. It ignores the rest, and everything else that a client sends.
 
 ### `chat`
 

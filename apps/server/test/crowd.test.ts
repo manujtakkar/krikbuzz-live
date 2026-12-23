@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrowdMessage } from "@krikbuzz/shared";
-import { Crowd, readWave, type CrowdPart } from "../src/realtime/crowd";
+import { Crowd, type CrowdPart } from "../src/realtime/crowd";
 import { DeliveryTimes } from "../src/realtime/deliveryTimes";
+import { readFanMessage } from "../src/realtime/fanMessages";
 import { range, request, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
@@ -44,8 +45,12 @@ describe("counting over several instances", () => {
   });
 });
 
-it("reads only a proper wave from a client", () => {
-  expect(readWave('{"type":"wave","placard":"6"}')).toBe("6");
+it("reads only a proper wave or reaction from a client", () => {
+  expect(readFanMessage('{"type":"wave","placard":"6"}')).toEqual({ type: "wave", placard: "6" });
+  expect(readFanMessage('{"type":"reaction","reaction":"fire"}')).toEqual({
+    type: "reaction",
+    reaction: "fire",
+  });
   for (const raw of [
     "",
     "null",
@@ -54,8 +59,11 @@ it("reads only a proper wave from a client", () => {
     '{"type":"wave","placard":"<b>"}',
     '{"type":"ball","seq":1}',
     '["wave","6"]',
+    '{"type":"reaction","reaction":"🔥"}',
+    '{"type":"reaction","placard":"6"}',
+    '{"type":"reactions","counts":{"fire":1000}}',
   ]) {
-    expect([raw, readWave(raw)]).toEqual([raw, null]);
+    expect([raw, readFanMessage(raw)]).toEqual([raw, null]);
   }
 });
 

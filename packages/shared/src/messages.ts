@@ -148,7 +148,7 @@ export const PLACARDS = ["4", "6", "OUT", "👏", "🥁"] as const;
 export type Placard = (typeof PLACARDS)[number];
 export type Waves = Partial<Record<Placard, number>>;
 
-/** The only message a client may send over the WebSocket. */
+/** What a client may send over the WebSocket, besides a reaction. */
 export interface WaveMessage {
   type: "wave";
   placard: Placard;
@@ -160,6 +160,25 @@ export interface CrowdMessage {
   matchId: string;
   watching: number;
   waves: Waves;
+}
+
+/** What a fan can feel about a ball, one tap each. No account is needed, and nothing is stored. */
+export const REACTIONS = ["fire", "shocked", "clap", "heartbreak"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+export type ReactionCounts = Partial<Record<Reaction, number>>;
+/** The server ignores what one connection sends beyond this. */
+export const REACTIONS_PER_SECOND = 5;
+
+export interface ReactionMessage {
+  type: "reaction";
+  reaction: Reaction;
+}
+
+/** What fans on all servers sent since the last such message. At most one a second, without a `seq`. */
+export interface ReactionsMessage {
+  type: "reactions";
+  matchId: string;
+  counts: ReactionCounts;
 }
 
 /** Sent just before the server closes a socket that it cannot serve. */
@@ -178,7 +197,7 @@ export type BroadcastMessage =
   | PredictionResultMessage
   | InningsSummaryMessage
   | CrowdMessage;
-export type ServerMessage = BroadcastMessage | StateMessage | ScoresMessage | ErrorMessage;
+export type ServerMessage = BroadcastMessage | StateMessage | ScoresMessage | ReactionsMessage | ErrorMessage;
 
 /** Live numbers that anyone can ask for: `GET /api/status`. */
 export interface StatusReport {

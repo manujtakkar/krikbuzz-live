@@ -11,6 +11,7 @@ import { EffectsSwitch } from "./EffectsSwitch";
 import { Ground } from "./Ground";
 import { GroundControls } from "./GroundControls";
 import { CardButtons, MyCard, RaisedCards } from "./Placards";
+import { NoiseMeter, ReactionButtons } from "./Reactions";
 
 /** On a short screen it gives way, so that a phone shows everything from the score to the cards. */
 const GROUND_HEIGHT = "max-h-[clamp(8rem,100dvh-31.25rem,27dvh)] sideways:max-h-none lg:max-h-none";
@@ -43,6 +44,7 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
   const isMoving = !wantsLessMotion && (replay !== null || (hasNews && ball.seq !== firstSeq));
   const isOnTop = useStore(effects.ballOnTop) === ball.seq && replay === null;
   const { cards, crowd } = view.feed;
+  const watching = crowd?.watching ?? 1;
 
   function wave(placard: Placard) {
     matchFeed.wave(placard);
@@ -78,13 +80,17 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
         </p>
         <GroundControls />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 px-3 pt-2 pb-1 sideways:pt-1 sideways:pb-0 lg:px-0 lg:pb-0">
-        <CardButtons onWave={wave} isDisabled={!isLive} />
-        {/* On a line of its own on phones, beside the cards where there is room. */}
-        <div className="flex flex-1 items-center justify-between gap-5 lg:justify-end">
-          <p className="numeric text-sm whitespace-nowrap text-dust">
-            <b className="font-semibold text-chalk">{crowd?.watching ?? 1}</b> watching
+      <div className="px-3 pt-2 sideways:pt-1 lg:flex lg:gap-6 lg:px-0">
+        <div className="flex gap-1.5 lg:flex-1">
+          <CardButtons onWave={wave} isDisabled={!isLive} />
+          <ReactionButtons isDisabled={!isLive} />
+        </div>
+        {/* On a line of its own on phones, beside the buttons where there is room. */}
+        <div className="flex items-center justify-between gap-3 text-sm whitespace-nowrap text-dust lg:gap-6">
+          <p className="numeric">
+            <b className="font-semibold text-chalk">{watching}</b> watching
           </p>
+          <NoiseMeter watching={watching} />
           <EffectsSwitch />
         </div>
       </div>

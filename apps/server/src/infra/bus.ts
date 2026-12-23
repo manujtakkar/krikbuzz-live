@@ -3,8 +3,9 @@ import type { BroadcastMessage } from "@krikbuzz/shared";
 import type { Redis } from "ioredis";
 import type { Logger } from "../logger";
 import type { CrowdPart } from "../realtime/crowd";
+import type { ReactionsPart } from "../realtime/reactions";
 
-export type BusMessage = BroadcastMessage | CrowdPart;
+export type BusMessage = BroadcastMessage | CrowdPart | ReactionsPart;
 export type BusHandler = (message: BusMessage) => void;
 
 /** Carries messages from the instance that made them to every instance with sockets open. */

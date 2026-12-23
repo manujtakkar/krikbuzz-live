@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createRng, DIRECTIONS } from "@krikbuzz/shared";
 import type { Effect, Scene } from "../src/effects/draw";
 import { glassBreak, IMPACTS, planGlass } from "../src/effects/glass";
+import { FloatingEmojis } from "../src/effects/emojis";
 import { highlight } from "../src/effects/highlight";
 import { planStumps, stumpsShatter } from "../src/effects/stumps";
 import { HIT_AT } from "../src/lib/ground";
+import { loudness, withoutMine } from "../src/lib/reactions";
 
 const WORD = { text: "SIX", color: "#ffcf5c" };
 
@@ -131,6 +133,66 @@ describe("the shattering stumps", () => {
       });
     }
     expect(bits.filter((bit) => bit.kind === "bail")).toHaveLength(2);
+  });
+});
+
+describe("the floating emojis", () => {
+  const BOX = { x: 0, y: 100, width: 360, height: 220 };
+  /** How many of each are on the canvas at one moment. */
+  function drawnAt(emojis: FloatingEmojis, time: number) {
+    const { context, words } = paper();
+    emojis.draw(context, time);
+    return words;
+  }
+
+  it("shows never more than 25 at a time, however wild the crowd is", () => {
+    const emojis = new FloatingEmojis(BOX, 28, 25, createRng(1));
+    let most = 0;
+    for (let time = 0; time < 10_000; time += 50) {
+      if (time % 1_000 === 0) emojis.addCrowd({ fire: 4_000, clap: 1_000 }, time);
+      if (time % 200 === 0) emojis.addMine("heartbreak", { x: 50, y: 300 }, time);
+      most = Math.max(most, drawnAt(emojis, time).length);
+    }
+    expect(most).toBeGreaterThan(20);
+    expect(most).toBeLessThanOrEqual(25);
+  });
+
+  it("shows each reaction of a small crowd once, for less than 2 seconds", () => {
+    const emojis = new FloatingEmojis(BOX, 28, 25, createRng(1));
+    emojis.addCrowd({ fire: 2, clap: 1 }, 0);
+    expect(emojis.duration).toBeLessThan(2_000);
+    expect(drawnAt(emojis, 700)).toHaveLength(3);
+    expect(drawnAt(emojis, emojis.duration)).toHaveLength(0);
+    // Nothing to show is no effect at all.
+    const none = new FloatingEmojis(BOX, 28, 25, createRng(1));
+    none.addCrowd({ fire: 0 }, 0);
+    expect(none.duration).toBe(0);
+  });
+
+  it("keeps the mix of a crowd that is too big to show", () => {
+    const seen: string[] = [];
+    for (const seed of Array.from({ length: 60 }, (_, index) => index)) {
+      const emojis = new FloatingEmojis(BOX, 28, 25, createRng(seed));
+      emojis.addCrowd({ fire: 900, heartbreak: 100 }, 0);
+      seen.push(...drawnAt(emojis, 500));
+    }
+    const share = seen.filter((each) => each === "🔥").length / seen.length;
+    expect(share).toBeGreaterThan(0.82);
+    expect(share).toBeLessThan(0.98);
+  });
+
+  it("does not show my own taps a second time when the total comes", () => {
+    expect(withoutMine({ fire: 5, clap: 1 }, { fire: 2, clap: 1 })).toEqual({ fire: 3, clap: 0 });
+    // Taps that the server ignored must not hide the others.
+    expect(withoutMine({ fire: 1 }, { fire: 9, heartbreak: 1 })).toEqual({ fire: 0 });
+  });
+
+  it("measures the noise against the size of the crowd", () => {
+    expect(loudness({}, 50)).toBe(0);
+    expect(loudness({ fire: 1 }, 100)).toBeCloseTo(0.1);
+    expect(loudness({ fire: 10, clap: 15 }, 100)).toBeCloseTo(0.5);
+    expect(loudness({ fire: 5 }, 1)).toBe(1);
+    expect(loudness({ fire: 5 }, 0)).toBe(1);
   });
 });
 

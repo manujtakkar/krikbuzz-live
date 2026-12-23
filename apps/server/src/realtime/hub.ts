@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import type { WebSocket } from "ws";
 import {
+  Allowance,
+  REACTIONS_PER_SECOND,
   scoreOf,
   withCommentary,
   type BallMessage,
@@ -14,8 +17,10 @@ import type { BusMessage, EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
 import { toFrame, type BallHistory } from "../services/history";
 import { getBallsAfter, getMatch, listMatches, toStateMessage } from "../services/matches";
-import { Crowd, readWave } from "./crowd";
+import { Crowd } from "./crowd";
 import { DeliveryTimes } from "./deliveryTimes";
+import { readFanMessage } from "./fanMessages";
+import { Reactions } from "./reactions";
 
 /** Balls kept in memory per match, so a mass reconnect does not reach the database. */
 const RING_SIZE = 1_000;
@@ -23,8 +28,10 @@ const REPLAY_CHUNK = 200;
 /** A socket this far behind is dropped. It reconnects with `since` and misses nothing. */
 const MAX_BUFFERED_BYTES = 1_000_000;
 const MAX_BUFFERED_FRAMES = 5_000;
-/** One fan can wave about six placards a second. Faster ones are ignored without being read. */
+/** One fan can wave about six placards a second. */
 const MIN_WAVE_GAP_MS = 150;
+/** Reactions go out to this many fans at a time. Then a ball that has come meanwhile goes first. */
+const REACTIONS_PORTION = 500;
 
 export interface HubOptions {
   pingMs?: number;
@@ -32,7 +39,7 @@ export interface HubOptions {
   sweepMs?: number;
   /** Quiet time after which that check runs. A little more than the time between two balls. */
   quietMs?: (matchId: string) => number;
-  /** How often the size of the crowd and its placards are sent. */
+  /** How often the size of the crowd, its placards and its reactions are sent. */
   crowdMs?: number;
   /** How often every fan gets the scores of all matches. */
   scoresMs?: number;
@@ -53,13 +60,15 @@ interface Client {
   buffer: Frame[];
   lastSentSeq: number;
   isAlive: boolean;
-  lastWaveAt: number;
+  waves: Allowance;
+  reactions: Allowance;
 }
 
 /** All sockets on this instance that watch one match. */
 class Room {
   readonly clients = new Set<Client>();
   readonly crowd: Crowd;
+  readonly reactions: Reactions;
   readonly deliveryTimes = new DeliveryTimes();
   /** The newest balls, contiguous and oldest first. */
   private ring: Frame[] = [];
@@ -75,8 +84,10 @@ class Room {
     private readonly history: BallHistory,
     private readonly log: Logger,
     instanceId: string,
+    crowdMs: number,
   ) {
     this.crowd = new Crowd(matchId, instanceId);
+    this.reactions = new Reactions(matchId, (news) => void this.broadcastFun(JSON.stringify(news)), crowdMs);
   }
 
   /** Loads the newest balls. Runs after subscribing, so nothing is missed in between. */
@@ -87,6 +98,8 @@ class Room {
   }
 
   receive(message: BusMessage): void {
+    // Reactions never stand in the same queue as the balls.
+    if (message.type === "reactions_part") return this.reactions.merge(message);
     if (message.type === "ball") this.lastBusBallAt = Date.now();
     this.enqueue(async () => {
       if (message.type === "crowd_part") {
@@ -178,6 +191,19 @@ class Room {
     }
   }
 
+  /**
+   * For news that is only fun. A fan who is still catching up, or whose connection is slow, goes without
+   * it. It goes out in portions, so with many fans a ball never has to wait until all of them have it.
+   */
+  private async broadcastFun(json: string): Promise<void> {
+    let sent = 0;
+    for (const { mode, socket } of this.clients) {
+      if (mode !== "live" || socket.bufferedAmount > 0) continue;
+      socket.send(json);
+      if (++sent % REACTIONS_PORTION === 0) await nextTurn();
+    }
+  }
+
   private sendLive(client: Client, frame: Frame): void {
     if (client.socket.bufferedAmount > MAX_BUFFERED_BYTES) {
       client.socket.terminate();
@@ -253,6 +279,7 @@ export class Hub {
   private readonly rooms = new Map<string, Promise<Room>>();
   private readonly timers: NodeJS.Timeout[];
   private readonly maxSockets: number;
+  private readonly crowdMs: number;
   private readonly scoresMs: number;
   private connections = 0;
   /** The last scores that were read, as JSON. Null when the database did not answer. */
@@ -268,13 +295,14 @@ export class Hub {
     private readonly log: Logger,
     options: HubOptions = {},
   ) {
-    const { pingMs = 25_000, sweepMs = 250, quietMs = () => 2_450, crowdMs = 1_000 } = options;
+    const { pingMs = 25_000, sweepMs = 250, quietMs = () => 2_450 } = options;
     this.maxSockets = options.maxSockets ?? Infinity;
+    this.crowdMs = options.crowdMs ?? 1_000;
     this.scoresMs = options.scoresMs ?? 5_000;
     this.timers = [
       setInterval(() => void this.forEachRoom(pingClients), pingMs),
       setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs(room.matchId))), sweepMs),
-      setInterval(() => void this.forEachRoom((room) => this.shareCrowd(room)), crowdMs),
+      setInterval(() => void this.forEachRoom((room) => this.shareCrowd(room)), this.crowdMs),
       setInterval(() => void this.shareScores(), this.scoresMs),
     ];
   }
@@ -310,16 +338,11 @@ export class Hub {
       buffer: [],
       lastSentSeq: 0,
       isAlive: true,
-      lastWaveAt: 0,
+      waves: new Allowance(1, MIN_WAVE_GAP_MS),
+      reactions: new Allowance(REACTIONS_PER_SECOND, 1_000),
     };
     socket.on("pong", () => (client.isAlive = true));
-    socket.on("message", (data) => {
-      const now = Date.now();
-      if (now - client.lastWaveAt < MIN_WAVE_GAP_MS) return;
-      client.lastWaveAt = now;
-      const placard = readWave(String(data));
-      if (placard) room.crowd.wave(placard);
-    });
+    socket.on("message", (data) => receiveFrom(client, room, String(data)));
     socket.on("close", () => room.clients.delete(client));
     // Registering before reading anything is what makes the replay safe.
     room.clients.add(client);
@@ -375,9 +398,10 @@ export class Hub {
   }
 
   private shareCrowd(room: Room): void {
-    const part = room.crowd.takePart(room.clients.size);
-    // The crowd is a detail. If Redis is down, fans here still see their own crowd.
-    if (part) this.bus.publish(part.matchId, part).catch(() => {});
+    for (const part of [room.crowd.takePart(room.clients.size), room.reactions.takePart()]) {
+      // The crowd is a detail. If Redis is down, fans here still see their own crowd.
+      if (part) this.bus.publish(part.matchId, part).catch(() => {});
+    }
   }
 
   close(): void {
@@ -403,7 +427,7 @@ export class Hub {
 
   private async createRoom(matchId: string): Promise<Room> {
     await getMatch(this.db, matchId); // Throws a 404 before anything is allocated.
-    const room = new Room(matchId, this.db, this.history, this.log, this.instanceId);
+    const room = new Room(matchId, this.db, this.history, this.log, this.instanceId, this.crowdMs);
     const early: BusMessage[] = [];
     let isLoaded = false;
     await this.bus.subscribe(matchId, (message) => (isLoaded ? room.receive(message) : early.push(message)));
@@ -419,6 +443,19 @@ export class Hub {
       if (room) action(room);
     }
   }
+}
+
+/** A tap by one fan. What comes too fast is ignored, and when both allowances are used up, not even read. */
+function receiveFrom({ waves, reactions }: Client, room: Room, raw: string): void {
+  const now = Date.now();
+  const [mayWave, mayReact] = [waves.isLeft(now), reactions.isLeft(now)];
+  if (!mayWave && !mayReact) return;
+  const message = readFanMessage(raw);
+  if (message?.type === "wave" && mayWave) room.crowd.wave(message.placard);
+  if (message?.type === "reaction" && mayReact) room.reactions.add(message.reaction);
+  // Nonsense uses up both, so nobody can keep the server busy with it.
+  if (mayWave && message?.type !== "reaction") waves.use(now);
+  if (mayReact && message?.type !== "wave") reactions.use(now);
 }
 
 function pingClients(room: Room): void {

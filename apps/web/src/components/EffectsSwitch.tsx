@@ -9,7 +9,7 @@ export function EffectsSwitch() {
       role="switch"
       aria-checked={isOn}
       onClick={() => chooseEffects(!isOn)}
-      className="inline-flex min-h-9 items-center gap-2 text-sm font-medium whitespace-nowrap"
+      className="inline-flex min-h-9 items-center gap-2 text-sm font-medium whitespace-nowrap text-chalk sideways:min-h-7"
     >
       Match effects
       <span aria-hidden="true" className={`flex w-9 rounded-full p-0.5 ${isOn ? "bg-lamp" : "bg-line"}`}>

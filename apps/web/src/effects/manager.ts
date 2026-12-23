@@ -1,18 +1,26 @@
-import type { BallMessage, ServerMessage } from "@krikbuzz/shared";
+import {
+  createRng,
+  type BallMessage,
+  type Reaction,
+  type ReactionCounts,
+  type ServerMessage,
+} from "@krikbuzz/shared";
 import { lastSeqOf } from "../lib/feed";
 import { HIT_AT, SHOUTS } from "../lib/ground";
 import { languageStore } from "../lib/language";
 import { matchFeed } from "../lib/matchFeed";
 import { LESS_MOTION } from "../lib/media";
+import { withoutMine } from "../lib/reactions";
 import { Store } from "../lib/store";
-import type { Effect, Scene } from "./draw";
+import type { Box, Effect } from "./draw";
+import { FloatingEmojis } from "./emojis";
 import { glassBreak } from "./glass";
 import { highlight } from "./highlight";
-import { findScene } from "./scene";
+import { findEmojiPlace, findScene } from "./scene";
 import { stumpsShatter } from "./stumps";
 
 /** Only one effect of each kind plays at a time. A new one replaces the old one. */
-type Kind = "ball";
+type Kind = "ball" | "emojis";
 
 /**
  * Decides which live event gets an effect, and draws all effects on the one canvas over the page.
@@ -24,7 +32,10 @@ export class EffectsManager {
   /** True on the tabs where fans read and type. There an effect stays inside the scoreboard. */
   private isSmall = false;
   private context: CanvasRenderingContext2D | null = null;
-  private readonly running = new Map<Kind, { effect: Effect; scene: Scene; startedAt: number }>();
+  private readonly running = new Map<Kind, { effect: Effect; stage: Box | null; startedAt: number }>();
+  private emojis: FloatingEmojis | null = null;
+  /** My own taps since the last total. They were shown at once, and the total counts them again. */
+  private mine: ReactionCounts = {};
   private frame = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,6 +46,7 @@ export class EffectsManager {
     return () => {
       stopListening();
       this.clear();
+      this.context = null;
     };
   }
 
@@ -48,6 +60,31 @@ export class EffectsManager {
     // Nobody sees it, and the browser would play it late.
     if (document.hidden) return;
     if (message.type === "ball" && (message.boundary === 6 || message.wicket)) this.playBall(message);
+    if (message.type === "reactions") {
+      const others = withoutMine(message.counts, this.mine);
+      this.mine = {};
+      this.floatEmojis((emojis, time) => emojis.addCrowd(others, time));
+    }
+  }
+
+  /** My own reaction rises from the button at once, without waiting for the server. */
+  showMine(reaction: Reaction, button: HTMLElement): void {
+    this.mine[reaction] = (this.mine[reaction] ?? 0) + 1;
+    const { x, y, width } = button.getBoundingClientRect();
+    this.floatEmojis((emojis, time) => emojis.addMine(reaction, { x: x + width / 2, y }, time));
+  }
+
+  /** All emojis are one effect, which goes on for as long as fans react. */
+  private floatEmojis(add: (emojis: FloatingEmojis, time: number) => void): void {
+    if (!this.context || window.matchMedia(LESS_MOTION).matches) return;
+    const now = performance.now();
+    const current = this.running.get("emojis");
+    if (current && this.emojis) return add(this.emojis, now - current.startedAt);
+    const place = findEmojiPlace();
+    if (!place) return;
+    this.emojis = new FloatingEmojis(place.box, place.size, place.most, createRng(now));
+    add(this.emojis, 0);
+    if (this.emojis.duration > 0) this.play("emojis", this.emojis, null);
   }
 
   /** The score has changed already. The effect starts when the bat meets the ball on the ground. */
@@ -69,14 +106,15 @@ export class EffectsManager {
         : ball.wicket
           ? stumpsShatter(scene, word, ball.seq)
           : glassBreak(scene, ball.direction ?? "straight", word, ball.seq);
-      this.play("ball", effect, scene);
+      this.play("ball", effect, scene.stage);
       if (effect.joltsAt) this.timer = setTimeout(jolt, effect.joltsAt);
     }, HIT_AT);
   }
 
-  private play(kind: Kind, effect: Effect, scene: Scene): void {
+  /** Nothing is drawn outside the stage. Without one, the effect may use the whole screen. */
+  private play(kind: Kind, effect: Effect, stage: Box | null): void {
     if (this.running.size === 0) this.showCanvas();
-    this.running.set(kind, { effect, scene, startedAt: performance.now() });
+    this.running.set(kind, { effect, stage, startedAt: performance.now() });
     this.frame ||= requestAnimationFrame(this.draw);
   }
 
@@ -85,17 +123,18 @@ export class EffectsManager {
     if (!context) return;
     const { canvas } = context;
     context.clearRect(0, 0, canvas.width, canvas.height);
-    for (const [kind, { effect, scene, startedAt }] of this.running) {
+    for (const [kind, { effect, stage, startedAt }] of this.running) {
       const time = Math.max(0, now - startedAt);
       if (time >= effect.duration) {
         this.running.delete(kind);
         continue;
       }
-      const { x, y, width, height } = scene.stage;
       context.save();
-      context.beginPath();
-      context.rect(x, y, width, height);
-      context.clip();
+      if (stage) {
+        context.beginPath();
+        context.rect(stage.x, stage.y, stage.width, stage.height);
+        context.clip();
+      }
       effect.draw(context, time);
       context.restore();
     }
@@ -118,6 +157,7 @@ export class EffectsManager {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.running.clear();
+    this.mine = {};
     if (this.context) this.context.canvas.hidden = true;
     this.ballOnTop.set(null);
   }

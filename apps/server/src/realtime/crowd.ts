@@ -1,5 +1,4 @@
-import { PLACARDS, type CrowdMessage, type Placard, type Waves } from "@krikbuzz/shared";
-import { z } from "zod";
+import type { CrowdMessage, Placard, Waves } from "@krikbuzz/shared";
 
 /** An instance with fans speaks up at least this often, so the others know that it is still there. */
 const HEARTBEAT_MS = 5_000;
@@ -57,16 +56,5 @@ export class Crowd {
     if (watching === this.latest?.watching && Object.keys(part.waves).length === 0) return null;
     this.latest = { type: "crowd", matchId: this.matchId, watching, waves: {} };
     return { ...this.latest, waves: part.waves };
-  }
-}
-
-const waveMessage = z.object({ type: z.literal("wave"), placard: z.enum(PLACARDS) });
-
-/** Reads an untrusted client message. Null for anything but a wave. */
-export function readWave(raw: string): Placard | null {
-  try {
-    return waveMessage.parse(JSON.parse(raw)).placard;
-  } catch {
-    return null;
   }
 }

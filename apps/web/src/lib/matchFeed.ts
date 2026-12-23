@@ -1,4 +1,13 @@
-import type { BallMessage, Placard, ServerMessage, WaveMessage } from "@krikbuzz/shared";
+import {
+  Allowance,
+  REACTIONS_PER_SECOND,
+  type BallMessage,
+  type Placard,
+  type Reaction,
+  type ReactionMessage,
+  type ServerMessage,
+  type WaveMessage,
+} from "@krikbuzz/shared";
 import { api, feedUrl } from "./api";
 import { backoffDelay } from "./backoff";
 import {
@@ -47,6 +56,7 @@ export class MatchFeed extends Store<FeedView> {
   private hasLoaded = false;
   /** Balls replayed after a lost connection. Null when no connection was lost. */
   private replayed: BallMessage[] | null = null;
+  private readonly reactions = new Allowance(REACTIONS_PER_SECOND, 1_000);
   private readonly liveListeners = new Set<(message: ServerMessage) => void>();
 
   constructor() {
@@ -90,6 +100,15 @@ export class MatchFeed extends Store<FeedView> {
   wave(placard: Placard): void {
     if (this.socket?.readyState !== WebSocket.OPEN) return;
     this.socket.send(JSON.stringify({ type: "wave", placard } satisfies WaveMessage));
+  }
+
+  /** Sends a reaction to every fan. False when the network is down, or when the server would ignore it. */
+  react(reaction: Reaction): boolean {
+    const now = Date.now();
+    if (this.socket?.readyState !== WebSocket.OPEN || !this.reactions.isLeft(now)) return false;
+    this.reactions.use(now);
+    this.socket.send(JSON.stringify({ type: "reaction", reaction } satisfies ReactionMessage));
+    return true;
   }
 
   /** Tells what happens right now, once the page has it. Replayed balls and loaded ones stay out of it. */

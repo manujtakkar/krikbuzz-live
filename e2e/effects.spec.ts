@@ -191,3 +191,62 @@ test("a wicket shatters the stumps, shakes the scoreboard and makes a phone vibr
   // The page itself never gets wider, so it cannot start to scroll sideways.
   expect((await seen()).widest).toBe(360);
 });
+
+test("a tap without an account floats over every fan's ground and moves the noise meter", async ({
+  page,
+  browser,
+}) => {
+  const friend = await (await browser.newContext()).newPage();
+  await Promise.all([openLive(page), openLive(friend)]);
+  await waitForQuiet(page);
+  const noise = (which: Page) => which.getByTestId("noise").getAttribute("data-level").then(Number);
+  expect(await noise(friend)).toBe(0);
+  await expect(async () => {
+    await page.getByRole("button", { name: "Fire" }).click();
+    // My own tap shows at once, without waiting for the server.
+    await expect(canvas(page)).toBeVisible({ timeout: 300 });
+    await expect(canvas(friend)).toBeVisible({ timeout: 2_500 });
+    expect(await noise(friend)).toBeGreaterThan(0);
+  }).toPass();
+  await expect.poll(() => noise(friend)).toBe(0);
+  await friend.context().close();
+});
+
+test("a wild crowd shows at most 25 emojis, and fewer on the tabs where fans type", async ({
+  page,
+  baseURL,
+}) => {
+  await page.addInitScript(() => {
+    const seen = Object.assign(window, { drawn: 0, most: 0 });
+    const { clearRect, fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.clearRect = function (...area) {
+      seen.most = Math.max(seen.most, seen.drawn);
+      seen.drawn = 0;
+      return clearRect.apply(this, area);
+    };
+    CanvasRenderingContext2D.prototype.fillText = function (...text) {
+      if (/\p{Extended_Pictographic}/u.test(text[0])) seen.drawn++;
+      return fillText.apply(this, text);
+    };
+  });
+  await openLive(page);
+  const fans = Array.from(
+    { length: 20 },
+    () => new WebSocket(`${baseURL!.replace("http", "ws")}/ws?matchId=demo`),
+  );
+  await Promise.all(fans.map((fan) => new Promise((resolve) => (fan.onopen = resolve))));
+  const taps = setInterval(() => {
+    for (const fan of fans) fan.send(JSON.stringify({ type: "reaction", reaction: "clap" }));
+  }, 250);
+  const most = () => page.evaluate(() => (window as unknown as { most: number }).most);
+  await expect.poll(most).toBeGreaterThan(15);
+  await page.waitForTimeout(1_500);
+  expect(await most()).toBeLessThanOrEqual(25);
+  await openTab(page, "Chat");
+  await page.evaluate(() => Object.assign(window, { most: 0, drawn: 0 }));
+  await expect.poll(most).toBeGreaterThan(3);
+  await page.waitForTimeout(1_500);
+  expect(await most()).toBeLessThanOrEqual(8);
+  clearInterval(taps);
+  fans.forEach((fan) => fan.close());
+});

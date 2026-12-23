@@ -1,4 +1,4 @@
-import { createRng, PLACARDS, type Placard } from "@krikbuzz/shared";
+import { createRng, type Placard } from "@krikbuzz/shared";
 import type { RaisedCard } from "../lib/feed";
 import { project, VIEW } from "../lib/ground";
 import { seat } from "./GroundScenery";
@@ -53,16 +53,19 @@ function Card({ placard, className }: { placard: Placard; className: string }) {
   );
 }
 
+/** The clap is a reaction now. Other clients of the API may still hold up a card for it. */
+const CARDS: Placard[] = ["4", "6", "OUT", "🥁"];
+
 export function CardButtons({ onWave, isDisabled }: { onWave(placard: Placard): void; isDisabled: boolean }) {
   return (
-    <div role="group" aria-label="Hold up a card" className="flex gap-1.5">
-      {PLACARDS.map((placard) => (
+    <div role="group" aria-label="Hold up a card" className="contents">
+      {CARDS.map((placard) => (
         <button
           key={placard}
           disabled={isDisabled}
           aria-label={LOOK[placard].name}
           onClick={() => onWave(placard)}
-          className="grid h-10 min-w-10 place-items-center sideways:h-8 sideways:min-w-8 rounded-[3px] bg-[#fdf6e6] px-1.5 font-board text-xl leading-none font-extrabold shadow-[0_2px_0_#a9925f] transition-transform not-disabled:hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-50"
+          className="grid h-10 min-w-0 flex-1 place-items-center sideways:h-8 lg:max-w-12 rounded-[3px] bg-[#fdf6e6] font-board text-xl leading-none font-extrabold shadow-[0_2px_0_#a9925f] transition-transform not-disabled:hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-50"
           style={{ color: LOOK[placard].ink }}
         >
           <span aria-hidden="true">{LOOK[placard].text}</span>

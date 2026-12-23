@@ -109,7 +109,8 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
       return { ...feed, crowd: message, cards: raiseCards(feed.cards, message.waves) };
     case "scores":
       return { ...feed, scores: message.matches };
-    case "error":
+    default:
+      // Reactions are only for the effects. A newer server may also send something this page does not know.
       return feed;
   }
 }
