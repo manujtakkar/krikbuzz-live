@@ -26,6 +26,8 @@ import { Store } from "./store";
 export type ConnectionStatus = "loading" | "live" | "catching-up" | "delayed" | "reconnecting" | "offline";
 
 const INITIAL_BALLS = 30;
+/** After a while without a network, enough to add up four minutes. */
+const MORE_BALLS = 120;
 /** The scores come every 5 s in every match, so after this much silence a connection is dead, or will never open. */
 const SILENCE_LIMIT_MS = 10_000;
 /** After this many sockets in a row that did not open, the network probably blocks them. */
@@ -54,7 +56,7 @@ export class MatchFeed extends Store<FeedView> {
   /** Seq to reach before we stop saying "Catching up". */
   private catchUpTo = 0;
   private hasLoaded = false;
-  /** Balls replayed after a lost connection. Null when no connection was lost. */
+  /** Balls that came while this fan had no connection. Null when no connection was lost. */
   private replayed: BallMessage[] | null = null;
   private readonly reactions = new Allowance(REACTIONS_PER_SECOND, 1_000);
   private readonly liveListeners = new Set<(message: ServerMessage) => void>();
@@ -144,11 +146,16 @@ export class MatchFeed extends Store<FeedView> {
   }
 
   private async load(): Promise<void> {
+    const { feed, status } = this.get();
+    // The app was opened without a network. Until now this fan has seen the saved scorecard.
+    const seen = status === "loading" ? 0 : lastSeqOf(feed);
     // The snapshot comes second, so it is never older than the balls.
-    const { balls } = await api.recentBalls(INITIAL_BALLS);
+    const { balls } = await api.recentBalls(seen ? MORE_BALLS : INITIAL_BALLS);
     const [{ snapshot }, { summaries }] = await Promise.all([api.snapshot(), api.summaries()]);
     this.hasLoaded = true;
-    this.replayed = null; // Only the latest balls are loaded here, so there is nothing to add up.
+    // After a longer time these are not all of the missed balls, so there is nothing to add up.
+    const hasAll = seen > 0 && balls.length > 0 && balls[0]!.seq <= seen + 1;
+    this.replayed = hasAll ? balls.filter((ball) => ball.seq > seen) : null;
     this.update((view) => ({
       ...view,
       savedAt: null,

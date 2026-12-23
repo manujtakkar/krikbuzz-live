@@ -321,7 +321,11 @@ test("shows an older ball again on the ground, then goes back to live", async ({
   await expect(page.getByRole("img", { name: /The ground after ball/ })).toBeVisible();
 });
 
-test("opens offline with the last scorecard and the time it was saved", async ({ page, context }) => {
+test("opens offline with the last scorecard, and later says what was missed", async ({
+  page,
+  context,
+  request,
+}) => {
   await openLive(page);
   await installed(page);
   // Wait for a new ball, so the score has changed since the page was loaded.
@@ -331,12 +335,26 @@ test("opens offline with the last scorecard and the time it was saved", async ({
   await expect(status(page)).toHaveText("Offline");
   const overs = page.getByRole("region", { name: "Scoreboard" }).locator("dl");
   const lastSeen = await overs.innerText();
+  const lastSeq = Math.max(...(await seqs(page)));
   await page.reload();
   await expect(status(page)).toHaveText("Offline");
   await expect(page.getByText(/Saved scorecard from \d+/)).toBeVisible();
   expect(await overs.innerText(), "the saved score is older than the last one seen").toBe(lastSeen);
   await openTab(page, "Scorecard");
   await expect(page.getByRole("heading", { name: /batting/ })).toBeVisible();
+
+  // Back online, the card counts from the last ball that this fan has seen.
+  await openTab(page, "Live");
+  const newest = async () => (await (await request.get("/api/matches/demo")).json()).match.lastSeq;
+  await expect.poll(newest).toBeGreaterThan(lastSeq + 1);
+  await context.setOffline(false);
+  const card = page.getByText(/^You missed \d+ balls?$/);
+  await expect(card).toBeInViewport();
+  const missed = Number((await card.innerText()).match(/\d+/)![0]);
+  const balls = await seqs(page);
+  expect(balls, "the first missed ball is in the list").toContain(lastSeq + 1);
+  expect(missed).toBeGreaterThan(1);
+  expect(missed).toBeLessThanOrEqual(Math.max(...balls) - lastSeq);
 });
 
 test("keeps the reader's place when new balls arrive", async ({ page, request }) => {
