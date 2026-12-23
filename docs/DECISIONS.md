@@ -132,10 +132,13 @@ Choices made where the brief left room, and what each one costs.
 - **A small store instead of a state library.** `lib/store.ts` is about 30 lines on top of React's `useSyncExternalStore`.
 - **The feed keeps the newest 120 balls** instead of using a virtual list.
 - **After 10 minutes away, the app loads the latest balls again** instead of replaying hundreds.
+- **"You missed 4 balls" also works when the app was opened offline.** It then counts from the saved scorecard, which is the last thing the fan has seen.
+- **Each reason why speech fails has its own message.** Without Dictation, an iPhone refuses speech altogether, and "not heard clearly" would send a fan round in circles.
 - **When a network blocks WebSockets, the balls come over HTTP.** After three sockets that did not open, each new attempt first asks for the balls after the last one it has, and the status says "Delayed". This happens inside the normal retries with their random pauses, not on a timer of its own. Otherwise thousands of phones would flood a server that is just coming back.
 - **Wickets and sixes stand between the chat messages.** The browser adds them from the balls that it already has. So they cost no request, they are never stored as messages, and no fan can fake one.
 - **The chat shows the last two hours.** The match starts again every ten minutes or so, and nobody can follow talk about one that is long over. Older messages stay in the database.
 - **Alerts belong to a match.** A browser has one push address, and the database has one row for each match that it wants to hear about.
+- **On an iPhone, the Alerts button explains how to install the app.** Apple allows web alerts only for apps on the Home Screen. In Safari the button used to be missing, and that looked like a fault of ours.
 - **Alerts need no account,** because watching needs none. The server only accepts addresses of known browser push services, so it cannot be used to send requests elsewhere.
 
 ## Match effects

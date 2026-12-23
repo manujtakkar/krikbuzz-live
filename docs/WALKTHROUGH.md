@@ -2,6 +2,19 @@
 
 Study notes for explaining Krikbuzz Live. Each part gives the idea first and then the place in the code.
 
+## Three answers to know by heart
+
+Short enough to say from memory. Each has a longer part below.
+
+**How does a fan who reconnects get the missed balls?**
+Every ball has a number that goes up by one and never starts again. My phone remembers the last one it saw. When it comes back, it asks for everything after that number. The server first puts my phone on the list for new balls and holds those back. Then it sends the missed ones in order, and after them the ones it held back. So nothing is lost in between, and nothing comes twice. [More](#how-a-reconnecting-fan-gets-missed-balls)
+
+**How do you stop the AI from inventing stats?**
+The AI never gives us a number. When a fan asks something, it only picks which question was meant, from a list of 24. Our code counts in the database and writes the sentence. For commentary the AI does write the words, but a program checks every word and number against that one ball, and throws away a line with anything it does not know. If the data has no answer, such as who will win, we say so. [More](#how-the-ai-is-stopped-from-inventing-stats)
+
+**What breaks first at 100,000 fans?**
+Memory for open connections. One small server holds 25,000 fans, and then it asks the rest to try again instead of crashing. So we would run six of them. That already works, because Redis passes each ball to all servers. Next comes bandwidth, at 40 MB a second. The database is not the problem: it stores one ball every 2.2 seconds, however many fans watch. [More](#what-breaks-first-at-100000-fans)
+
 ## The app in one minute
 
 There are four matches, and each has its own timer. In the demo match a ball is bowled every 2.2 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
@@ -18,6 +31,7 @@ Follow one ball through the code:
 | Every socket gets it                                                | `Room.receive()` in [hub.ts](../apps/server/src/realtime/hub.ts)                                                                                       |
 | Commentary follows in its own message                               | `CommentaryService.onBall()` in [commentary.ts](../apps/server/src/services/commentary.ts)                                                             |
 | The phone turns the ball into a picture                             | `planPlay()` in [ground.ts](../apps/web/src/lib/ground.ts), drawn by [Ground.tsx](../apps/web/src/components/Ground.tsx)                               |
+| A six or a wicket gets its effect                                   | `EffectsManager` in [manager.ts](../apps/web/src/effects/manager.ts)                                                                                   |
 
 ## How several matches run at once
 
@@ -81,6 +95,18 @@ Anyone can try to fool it: on `/proof`, "Be the AI" takes a line about the lates
 
 **The win chance is not AI either.** It is worked out backwards from the last ball, with the same odds the simulator uses (`winChance()` in [winChance.ts](../packages/shared/src/winChance.ts)). Over 4,000 simulated matches, sides that it gave 75% won 76% of the time. Ask still refuses to say who will win, because that answer is not in the match data.
 
+## How the match effects work
+
+**One manager, one canvas.** `EffectsManager` in [manager.ts](../apps/web/src/effects/manager.ts) decides which event gets an effect, how big, and when to leave it out. The canvas lies over the page and lets every tap through. It is hidden while nothing plays.
+
+**An effect is a function of time.** `draw(context, time)` paints one moment of it: the ball on its way, the cracks, the falling pieces. There is no animation library. Random numbers come from the number of the ball, so every fan sees the same cracks, and a test can look at any moment.
+
+**Only live balls.** The feed tells the manager about a ball only when it happens (`MatchFeed.onLive`). A replayed ball, a page load or an older ball that a fan taps never breaks the glass.
+
+**The side is data.** A six is stored with one of eight directions ([simulator.ts](../packages/shared/src/simulator.ts)). They come from random numbers of their own, so adding them changed no result and no stored commentary.
+
+**Reactions can never delay a ball.** Each server adds up its own reactions and sends one sum a second to the others, and one a second to its fans. They are not stored and have no number. A fan who is catching up or has a slow connection goes without them. See [reactions.ts](../apps/server/src/realtime/reactions.ts).
+
 ## How predictions are locked
 
 **The risk.** A fan sees the first ball of the over go for six, and a slow request with "11+" arrives at the same moment. It must not count.
@@ -114,7 +140,7 @@ We measured it instead of guessing. One server was limited to 1 CPU and 512 MB, 
 **The plan, in order:**
 
 1. **Run more servers.** 100,000 fans need at least 4 of these small ones; 6 leave room for one to fail. This already works: Redis carries each ball to all of them, and we tested two, also when one was killed.
-2. **Watch the bandwidth.** A fan gets about 1 KB per ball, so 100,000 fans need 40 MB a second, or 144 GB an hour. Shorter messages come next, since most fields can be derived. Chat goes to everyone too, so a busy chat has to be sampled.
+2. **Watch the bandwidth.** A fan gets about 1 KB per ball, so 100,000 fans need 40 MB a second, or 144 GB an hour. Shorter messages come next, since most fields can be derived. Chat goes to everyone too, so a busy chat has to be sampled. Reactions are cheap, because they are added up: one short message a second for each fan, however many react. We let 3,000 fans send 15,000 a second to one small server. Every ball still came within 60 ms, and it used a third of its CPU.
 3. **Protect the first load.** Put a CDN in front of the web files, and cache the snapshot and recent balls for one second. A rush of fans then becomes one database read a second.
 4. **Batch the predictions.** One small server took about 1,100 predictions a second from 3,000 fans at once, and the longest gap between two balls was 2.6 seconds. If 20,000 fans predict in the last ten seconds before an over, that has to be spread over servers, and Postgres should get them in groups.
 5. **Use a dedicated service.** Beyond that, a managed WebSocket or edge service can do the sending, with Postgres still as the source of truth.
@@ -144,26 +170,38 @@ These steps need a real phone, a finger and a voice, so no test can do them for 
 4. For voice, Dictation has to be on: Settings → General → Keyboard → Enable Dictation. Some versions of iOS allow speech only in Safari and not in an app on the Home Screen. Then the app says so, and the same question works in Safari.
 5. iPhones do not let web apps vibrate. The stumps break without it.
 
-## 3-minute demo
+## 2-minute demo with two phones
 
-Before you start: open the site on a phone and a laptop. Log in as a fan on the phone and as the admin on the laptop. Turn the sound of the laptop up. Run through it once, so you know what to expect.
+**Before you start**
 
-| Time | Do                                                            | Say                                                                                                                                             |
-| ---- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00 | Show the match on the laptop. Bowl a six from the admin panel | "Every ball you see is a stored ball. The stroke, the direction and the runs come from the database, not from a video. This match never stops." |
-| 0:20 | Tap "T20 World Cup final 2024" at the top, then go back       | "Four matches at once. Three are real, played again ball by ball. Our final scorecard is the published one, down to each bowler."               |
-| 0:35 | Turn on "Listen", then switch to हिन्दी                        | "Radio commentary in two languages. Where the AI wrote the line, a program has checked every word of it against the ball."                      |
-| 0:50 | On the phone, predict the next over. Hold up a card           | "One guess, and it locks with the first ball. And my card is in the stands on your screen too."                                                 |
-| 1:05 | Put the phone in flight mode for 10 seconds, then turn it off | "It tells me what I missed, and every ball is there, once and in order."                                                                        |
-| 1:30 | Ask "Which over had the most runs?", then "Who will win?"     | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so."                          |
-| 1:50 | Send a friendly chat message, then a rude one                 | "Two layers, a local filter and an AI check. If the AI is down, chat still works."                                                              |
-| 2:05 | Open "Test it yourself". Press the 50 fans button and go on   | "Please do not believe us. This opens 50 connections from this laptop to the live server and checks every ball."                                |
-| 2:25 | Under "Be the AI", type "Kohli hits his third six in a row!"  | "This is the check that stands between the model and the fans. Try to get an invented fact past it."                                            |
-| 2:45 | Point at "250 of 250", then give a judge the phone            | "The page works on yours too."                                                                                                                  |
+- Phone A is a fan. Use the installed app, log in, and stay on the Live tab.
+- Phone B is the admin. Log in with the admin account. The buttons "Bowl a ball now" are below the scoreboard.
+- Put both phones next to each other, with the screens bright and other notifications off.
+- Start while an innings is between over 2 and over 16. Near its end there is no next over to predict.
+- Go through it once before, so that you know what comes.
 
-The 50 fans need about half a minute: a browser lets them in one by one, and then they watch 5 balls. The result is there when you are done with "Be the AI".
+| Time | Do                                                                         | Say                                                                                                                                                                   |
+| ---- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00 | Show both phones. On B, tap "6"                                            | "Two phones, one live match, a ball every 2.2 seconds. That six broke the glass on the side where it was hit, because the server stores the direction with the ball." |
+| 0:15 | On A, tap 🔥 a few times. Point at B                                       | "The crowd is live too. Reactions are added up once a second, so they can never delay a ball."                                                                        |
+| 0:25 | On A, open Predict and choose a band                                       | "One call for each over. It locks with the first ball, and the database allows only one."                                                                             |
+| 0:35 | On A, open Ask: "Which over had the most runs?", then "Who will win?"      | "The AI only picks which question I mean. Our code counts in the database. For the second one the data has no answer, so it says so instead of guessing."             |
+| 0:50 | The card turns over in the scoreboard of A                                 | "There is my result, with the points and my new rank. Nobody had to reload."                                                                                          |
+| 1:00 | On A, turn on flight mode, close the app and open it again. Keep B in view | "This phone has no network now, and the app still opens. It shows the last scorecard and says from when. The match goes on over there."                               |
+| 1:15 | Turn flight mode off and wait for the yellow card                          | "The phone knows the last ball it had. It got every ball after that, once and in order, and it says what I missed."                                                   |
+| 1:35 | On B, send "What a shot!" in Chat. Then send something rude                | "The first one is on both phones. The second one was stopped before anybody saw it: first by our own filter, then by AI."                                             |
+| 1:50 | Give a judge the link to `/proof`                                          | "Please do not believe us. This page tests the live server from your own phone. Send in 50 fans, or try to get a lie past our AI check."                              |
 
-If the internet fails, the same demo works on a laptop with `npm run dev`. The Scorecard tab also opens in flight mode.
+The card at 0:50 can come up to half a minute after the prediction, because first the current over has to end and then the predicted one. If it is late, wait for it before you turn on flight mode: the effects play only for live balls.
+
+**With three more minutes, and a laptop**
+
+- On `/proof`, press "Send in 50 fans". It takes about half a minute: a browser lets them in one by one, and then they watch 5 balls. Meanwhile type "Kohli hits his third six in a row!" under "Be the AI".
+- Open "T20 World Cup final 2024" in the list at the top: "Three of these matches are real, played again ball by ball. Our final scorecard is the published one, down to each bowler."
+- Tap हिन्दी and "Listen": "Radio in two languages. Where the AI wrote the line, a program has checked every word."
+- Lock phone A with alerts on, and tap "Wicket" on B.
+
+**If the internet fails:** connect the phones and a laptop to one Wi-Fi network, such as the hotspot of a phone. On the laptop, start the app [as in production](../README.md#run-it-locally) and open `http://<address of the laptop>:3000` on the phones. We tried this: the match, login, predictions and Ask work. Alerts, voice and the installed app need HTTPS.
 
 ## Ten likely questions
 
@@ -209,7 +247,7 @@ Real. The server stores a stroke and a direction with each ball. The path of the
 We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts). For real matches we did the same with 551 internationals, and there it was too sure of itself: "80 to 90%" came true 71% of the time. `realWinChance()` corrects that with two numbers from older matches, and now it is 82%. [checkWinChance.ts](../scripts/checkWinChance.ts) repeats the test.
 
 **What did you find when you tested your own claims?**
-Nine things that all tests had missed. Each one is fixed and has a test now:
+Eleven things that all tests had missed. Each one is fixed and has a test now:
 
 - The next ball was starving when many fans predicted at once.
 - One server died at 40,000 fans.
@@ -220,3 +258,5 @@ Nine things that all tests had missed. Each one is fixed and has a test now:
 - A connection that hung without an answer was never given up. The app watched only connections that were open.
 - On common phones the first line of commentary was below the edge of the screen, so हिन्दी seemed to do nothing. Our test asked whether the line was "visible", and to a browser test that only means that it exists.
 - The win chance was too sure of itself in real matches.
+- Our rules for Ask got 17 of 40 tricky questions wrong. They answered although they did not know every word of the question.
+- When one server died just before a ball, the next ball came 4 seconds later, not 3. Our first test had killed it at a lucky moment.

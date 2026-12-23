@@ -322,14 +322,14 @@ Alerts are kept for each match separately. Each one holds `{ "title", "body", "m
 
 Connect to `/ws?matchId=demo&since=<seq>`. No token is needed.
 
-| `since`                    | What you get                               |
-| -------------------------- | ------------------------------------------ |
-| not given                  | Live balls only                            |
-| `0`                        | The previous match and this one, then live |
-| `N`                        | Every ball after `N`, then live            |
-| later than the newest ball | Live balls only                            |
+| `since`                    | What you get                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| not given                  | Live balls only                                                                |
+| `0`                        | Every stored ball, then live. For a first load, `GET /balls?last=30` is faster |
+| `N`                        | Every ball after `N`, then live                                                |
+| later than the newest ball | Live balls only                                                                |
 
-To reconnect, use the `seq` of the last ball you received. Each missed ball arrives once, in order, before any live one.
+To reconnect, use the `seq` of the last ball you received. Each missed ball arrives once, in order, before any live one. A long history is sent in chunks of 200 balls. The next chunk follows only when the last one has left the server, so a slow client cannot fill its memory.
 
 The first message is always `state`. Only `ball` messages have a `seq`. New message types may be added, so ignore the ones you do not know.
 
