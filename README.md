@@ -30,14 +30,14 @@ A live cricket match centre for the phone, with several matches at once. Every b
 
 ## What we measured
 
-| Test                                            | Result                                                                                                          |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Live link, 50 clients for 60 seconds            | All 1,200 deliveries, in order, at most 40 ms after the first client and 178 ms after the server wrote the ball |
-| Live link, back after 8 seconds without network | All missed balls in order, 31 ms after the connection opened                                                    |
-| One server with 1 CPU and 512 MB of memory      | 25,000 fans at once. The last one had each ball after 223 ms                                                    |
-| 3,000 fans predict at the same time             | 1,100 predictions a second, and never more than 2.6 seconds between two balls                                   |
-| Redis is frozen for 9 seconds                   | The match goes on, with 2.8 seconds between two balls at most and none lost                                     |
-| The server that runs the match is killed        | Another one takes over, with 2.5 seconds between two balls at most                                              |
+| Test                                                            | Result                                                                                                          |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Live link, 50 clients for 60 seconds, with four matches running | All 1,200 deliveries, in order, at most 62 ms after the first client and 234 ms after the server wrote the ball |
+| Live link, back after 8 seconds without network                 | All missed balls in order, 31 ms after the connection opened                                                    |
+| One server with 1 CPU and 512 MB of memory                      | 25,000 fans at once. The last one had each ball after 223 ms                                                    |
+| 3,000 fans predict at the same time                             | 1,100 predictions a second, and never more than 2.6 seconds between two balls                                   |
+| Redis is frozen for 9 seconds                                   | The match goes on, with 2.8 seconds between two balls at most and none lost                                     |
+| The server that runs the match is killed                        | Another one takes over, with 2.5 seconds between two balls at most                                              |
 
 [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) says how, and what would break first with 100,000 fans.
 

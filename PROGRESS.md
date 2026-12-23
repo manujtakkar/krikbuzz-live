@@ -112,6 +112,7 @@ The owner asked: "can we go with any real live matches and can show multiple liv
 - [x] Three real matches from Cricsheet, played again ball by ball. Their final scorecards equal the published ones
 - [x] Names in English and Hindi, Ask for real players, and the scores of all matches in one message
 - [x] Web: the list of matches at the top, a page for each match, and the credit for the data. Browser tests cover the list, a wrong address, a saved scorecard and alerts for each match, and accessibility on four screen sizes
+- [x] Live link again, with four matches: 50 clients for 60 s got all 1,200 deliveries in order, at most 62 ms after the first client. At the same time 8 fans on each match missed nothing
 - [x] The win chance for real matches, tested on 551 internationals and corrected with two numbers from the 508 before them. The average distance to what came true fell from 5.9 to 2.8 points
 - [x] Found on the way: "back to top" stopped halfway when a ball landed at that moment. Fixed, with a test that failed 8 times out of 8 before
 - [x] Found on the way: the newest ball of a long over was cut off on small screens. A test now bowls an over of 12 balls or more and looks for it
