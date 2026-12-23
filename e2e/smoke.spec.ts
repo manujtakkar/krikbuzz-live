@@ -175,6 +175,7 @@ for (const [name, fates] of [
 
     // The fan is told what was missed, and the number is the number of balls that were replayed.
     const card = page.getByText(/You missed \d+ balls/);
+    await expect(card, "the fan has to scroll to see it").toBeInViewport({ ratio: 1 });
     const missed = Number((await card.innerText()).match(/\d+/)![0]);
     expect(missed).toBeGreaterThanOrEqual(5);
     expect(shown).toContain(before + missed);
@@ -231,8 +232,12 @@ test("a fan holds up a card, and another fan sees it in the stands", async ({ pa
   await other.context().close();
 });
 
-test("reads the commentary in Hindi, and remembers the choice", async ({ page }) => {
+test("shows the last ball in words without scrolling, in Hindi too, and remembers the choice", async ({
+  page,
+}) => {
   await openLive(page);
+  const caption = page.getByTestId("caption");
+  await expect(caption).toHaveText(/^[A-Z]/);
   const [english, hindi] = ["English", "Hindi"].map((name) =>
     page.getByRole("button", { name: `Show commentary in ${name}` }),
   ) as [Locator, Locator];
@@ -241,6 +246,17 @@ test("reads the commentary in Hindi, and remembers the choice", async ({ page })
   await expect(hindi).toHaveAttribute("aria-pressed", "true");
   await expect(english).toHaveAttribute("aria-pressed", "false");
   await expect(rows(page).first().locator('[lang="hi"]')).toHaveText(/[\u0900-\u097F]/);
+  await expect(caption).toHaveText(/[\u0900-\u097F]/);
+  // The room that common phones have left between the bars of their browsers.
+  for (const [width, height] of [
+    [375, 553],
+    [360, 640],
+    [390, 664],
+    [412, 785],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(caption, `at ${width} by ${height}`).toBeInViewport({ ratio: 1 });
+  }
   await page.reload();
   await expect(rows(page).first().locator('[lang="hi"]')).toBeVisible();
   await english.click();

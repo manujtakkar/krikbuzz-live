@@ -101,6 +101,7 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] CI workflow. Its steps were run in a Linux container
 - [x] Hindi, tested for real and fixed: the switch shows which language is on, the radio finds the Hindi voice from the first line, and every ball has a lively Hindi line without AI too
 - [x] The AI budget reaches Hindi now. Small live calls had used all of it on English lines
+- [x] The last ball in words above the ground. On common phones the first line of commentary was below the edge of the screen, in both languages, and so was the card about missed balls. The browser tests now use the height that a phone has left inside its browser, and check what is in view, not only what exists
 - [ ] AI commentary for all 1,708 different balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 
 ## Phase 11: Real matches, and several at the same time
@@ -112,6 +113,7 @@ The owner asked: "can we go with any real live matches and can show multiple liv
 - [x] Names in English and Hindi, Ask for real players, and the scores of all matches in one message
 - [x] Web: the list of matches at the top, a page for each match, and the credit for the data. Browser tests cover the list, a wrong address, a saved scorecard and alerts for each match, and accessibility on four screen sizes
 - [x] Found on the way: "back to top" stopped halfway when a ball landed at that moment. Fixed, with a test that failed 8 times out of 8 before
+- [x] Found on the way: the newest ball of a long over was cut off on small screens. A test now bowls an over of 12 balls or more and looks for it
 - [ ] Real live scores. This needs a key from a data provider, and only the owner can get one
 
 ## Not verified

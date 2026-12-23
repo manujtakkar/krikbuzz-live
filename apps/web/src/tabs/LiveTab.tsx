@@ -3,12 +3,13 @@ import { getTeam, type BallMessage } from "@krikbuzz/shared";
 import { AdminPanel } from "../components/AdminPanel";
 import { BallChip, spokenLabel } from "../components/BallChip";
 import { CatchUpCard } from "../components/CatchUpCard";
+import { Commentary } from "../components/Commentary";
 import { Notice } from "../components/Notice";
 import { ReplayNote } from "../components/ReplayNote";
 import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
 import { MATCH } from "../lib/currentMatch";
-import { languageStore, lineOf, type Language } from "../lib/language";
+import { languageStore, type Language } from "../lib/language";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
 import { TWO_COLUMNS, useMedia } from "../lib/media";
 import { replay } from "../lib/replay";
@@ -44,8 +45,7 @@ export function LiveTab({ view }: { view: FeedView }) {
           {newBalls} new {newBalls === 1 ? "ball" : "balls"}, back to top
         </button>
       )}
-      {!hasTwoColumns && <Stadium view={view} className="-mx-3 -mt-3 mb-1" />}
-      {MATCH.record && <ReplayNote record={MATCH.record} />}
+      {/* Before the ground, because on a phone what follows the ground is out of view. */}
       {missed && (
         <CatchUpCard
           missed={missed}
@@ -53,6 +53,8 @@ export function LiveTab({ view }: { view: FeedView }) {
           onClose={() => matchFeed.dismissMissed()}
         />
       )}
+      {!hasTwoColumns && <Stadium view={view} className={`-mx-3 mb-1 ${missed ? "mt-3" : "-mt-3"}`} />}
+      {MATCH.record && <ReplayNote record={MATCH.record} />}
       {latestSummary && (
         // Open while the end of the innings is fresh. The key makes a new summary start open again.
         <div key={`${latestSummary.round}-${latestSummary.innings}`} className="mb-3">
@@ -102,7 +104,6 @@ function BallRow(props: {
   onReplay(): void;
 }) {
   const { ball, language, isOverStart, wasMissed, onReplay } = props;
-  const line = lineOf(ball, language);
   return (
     <li>
       {isOverStart && (
@@ -134,30 +135,12 @@ function BallRow(props: {
             {ball.freeHit && <span className="font-semibold text-lamp"> (free hit)</span>}
           </p>
           <p className="leading-snug">
-            {line ? (
-              <span lang={line.language}>{line.text}</span>
-            ) : (
-              <span className="text-dust">{plainResult(ball)}</span>
-            )}
-            {line?.source === "ai" && (
-              <abbr
-                title="Written by AI from the ball data, and checked against it"
-                className="ml-1.5 rounded-sm border border-line px-1 align-middle text-xs text-dust no-underline"
-              >
-                AI
-              </abbr>
-            )}
+            <Commentary ball={ball} language={language} />
           </p>
         </div>
       </article>
     </li>
   );
-}
-
-/** Shown for the moment before commentary arrives. */
-function plainResult(ball: BallMessage): string {
-  if (ball.wicket) return `Wicket. ${ball.playerOut} is out.`;
-  return ball.runs === 0 ? "No run." : `${ball.runs} ${ball.runs === 1 ? "run" : "runs"}.`;
 }
 
 /**

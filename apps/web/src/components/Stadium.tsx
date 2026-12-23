@@ -1,14 +1,19 @@
 import { useState } from "react";
 import type { BallMessage, Placard } from "@krikbuzz/shared";
+import { languageStore } from "../lib/language";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
 import { LESS_MOTION, useMedia } from "../lib/media";
 import { replayStore } from "../lib/replay";
 import { useStore } from "../lib/store";
+import { Commentary } from "./Commentary";
 import { Ground } from "./Ground";
 import { GroundControls } from "./GroundControls";
 import { CardButtons, MyCard, RaisedCards } from "./Placards";
 
-/** The live ground, with the crowd around it and the cards to wave below it. */
+/** On a short screen it gives way, so that a phone shows everything from the score to the cards. */
+const GROUND_HEIGHT = "max-h-[clamp(8rem,100dvh-31rem,27dvh)] sideways:max-h-none lg:max-h-none";
+
+/** The live ground: the ball in words above it, the crowd around it, and the cards to wave below it. */
 export function Stadium({ view, className = "" }: { view: FeedView; className?: string }) {
   const latest = view.feed.balls.at(-1);
   return (
@@ -16,7 +21,7 @@ export function Stadium({ view, className = "" }: { view: FeedView; className?: 
       {latest ? (
         <LiveGround view={view} latest={latest} />
       ) : (
-        <div className="aspect-[8/5] max-h-[27dvh] w-full bg-pitch sideways:max-h-none lg:max-h-none lg:rounded-lg" />
+        <div className={`mt-12 aspect-[8/5] w-full bg-pitch lg:rounded-lg ${GROUND_HEIGHT}`} />
       )}
     </section>
   );
@@ -28,6 +33,7 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
   const [myCard, setMyCard] = useState<{ id: number; placard: Placard } | null>(null);
   const replay = useStore(replayStore);
   const wantsLessMotion = useMedia(LESS_MOTION);
+  const language = useStore(languageStore);
 
   const isLive = view.status === "live";
   const hasNews = isLive || view.status === "delayed";
@@ -42,7 +48,19 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
 
   return (
     <>
-      <div className="relative aspect-[8/5] max-h-[27dvh] w-full overflow-hidden bg-night sideways:aspect-auto sideways:max-h-none sideways:min-h-0 sideways:flex-1 lg:aspect-auto lg:max-h-none lg:min-h-0 lg:flex-1 lg:rounded-lg">
+      {/* In view on every screen. Screen readers hear each ball already, so they skip this copy. */}
+      <p
+        aria-hidden="true"
+        data-testid="caption"
+        className="flex h-12 shrink-0 items-center bg-board-dark px-3 leading-snug sideways:h-7 sideways:text-sm lg:rounded-t-lg lg:px-4 lg:text-lg"
+      >
+        <span key={ball.seq} className="drop-in line-clamp-2 sideways:line-clamp-1">
+          <Commentary ball={ball} language={language} />
+        </span>
+      </p>
+      <div
+        className={`relative aspect-[8/5] w-full overflow-hidden bg-night sideways:aspect-auto sideways:min-h-0 sideways:flex-1 lg:aspect-auto lg:min-h-0 lg:flex-1 lg:rounded-b-lg ${GROUND_HEIGHT}`}
+      >
         <Ground ball={ball} isMoving={isMoving}>
           <RaisedCards cards={wantsLessMotion ? cards.slice(-5) : cards} />
           {myCard && !wantsLessMotion && <MyCard key={myCard.id} placard={myCard.placard} />}

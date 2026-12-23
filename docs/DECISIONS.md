@@ -113,6 +113,7 @@ Choices made where the brief left room, and what each one costs.
 - **Radio uses the voice of the device and a crowd made of filtered noise.** There are no audio files to load. It starts only when someone presses Listen.
 - **Team colours were tested for colour blindness** with a script, and every chart also has text or a table.
 - **A phone held sideways has its own layout.** The ground stands beside the tabs, as on a big screen. Below the scoreboard, less than half of it could be seen.
+- **The last ball stands in words above the ground.** Each ball had its Hindi line, and still Hindi seemed broken. Inside the browser of a common phone the list began below the edge of the screen, so a tap on हिन्दी changed nothing that a fan could see. Now the score, the line, the ground and the cards share one screen, and the ground gives way when it is short. The card "You missed 4 balls" had the same problem and stands at the top now.
 - **On phones the connection status stands under the name.** "Reconnecting" did not fit beside it, and that is the word a fan most needs to read at that moment.
 - **`/proof` is loaded only when it is opened,** so it costs other visitors nothing.
 - **The 50 test fans on `/proof` come in one by one.** By the WebSocket standard, a browser may open only one connection to a server at a time. With 90 ms of latency, fan 50 got in after 18 seconds, and the first version of the test gave up after 15. So the page now shows them arriving and waits up to a minute. `npm run loadtest` opens all 50 at once, because Node has no such rule.

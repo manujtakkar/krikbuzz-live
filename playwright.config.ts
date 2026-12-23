@@ -12,7 +12,8 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     // Uses the installed Chrome, so there is no browser to download. CI installs its own Chromium.
     channel: process.env.CI ? "chromium" : "chrome",
-    viewport: { width: 360, height: 740 },
+    // What a small phone has left between the bars of its browser.
+    viewport: { width: 360, height: 640 },
   },
   webServer: {
     command: "node apps/server/dist/index.js",

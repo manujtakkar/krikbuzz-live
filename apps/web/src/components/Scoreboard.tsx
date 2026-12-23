@@ -52,7 +52,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
           {state.result
             ? `${state.result.text}. ${MATCH.record ? "The replay starts again soon." : "Next match starting."}`
             : chase
-              ? `Need ${chase.runs} from ${chase.balls} balls at ${chase.rate.toFixed(2)} an over`
+              ? `Need ${chase.runs} from ${chase.balls} ${chase.balls === 1 ? "ball" : "balls"} at ${chase.rate.toFixed(2)} an over`
               : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
         </p>
         <WinMeter state={state} />
