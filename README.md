@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+[![CI](https://github.com/manujtakkar/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/manujtakkar/krikbuzz-live/actions/workflows/ci.yml)
+
 A live cricket match centre for the phone, with several matches at once. Every ball reaches every fan within a second, a fan who loses the network misses nothing, and the AI cannot make up a fact.
 
 **[Watch the match](https://krikbuzz-live-production-ffdae962.up.railway.app)** or **[test our claims yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)**. Watching needs no account.
