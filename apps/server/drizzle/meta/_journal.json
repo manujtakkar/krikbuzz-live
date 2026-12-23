@@ -36,6 +36,13 @@
       "when": 1798047069476,
       "tag": "0004_ai_usage_per_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798048627340,
+      "tag": "0005_six_direction",
+      "breakpoints": true
     }
   ]
 }

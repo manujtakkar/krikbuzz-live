@@ -1,6 +1,6 @@
 import { currentInnings, nextBallPosition } from "./engine";
 import { createRng, pick, pickWeighted, type Rng } from "./random";
-import { chooseShot } from "./shots";
+import { chooseDirection, chooseShot } from "./shots";
 import { getTeam } from "./matches";
 import {
   BALLS_PER_OVER,
@@ -79,14 +79,14 @@ export function nextDelivery(state: MatchState, seed: number, forced?: ForcedOut
     shot: null,
   };
   const ball = playOutcome(base, forced ?? chooseOutcome(innings, position.over, rng), innings, rng);
-  return {
-    ...ball,
-    shot: chooseShot(ball, keeperOf(innings.bowlingTeamId), createRng(ballSeed ^ SHOT_SALT)),
-  };
+  const shot = chooseShot(ball, keeperOf(innings.bowlingTeamId), createRng(ballSeed ^ SHOT_SALT));
+  if (ball.boundary !== 6 || !shot?.zone) return { ...ball, shot };
+  return { ...ball, shot, direction: chooseDirection(shot.zone, createRng(ballSeed ^ DIRECTION_SALT)) };
 }
 
-/** Gives shots their own random numbers. */
+/** Shots and directions have random numbers of their own, so they can never change a score. */
 const SHOT_SALT = 0x5bd1e995;
+const DIRECTION_SALT = 0x1b873593;
 
 const keeperOf = (teamId: string) => getTeam(teamId).players.find((player) => player.role === "keeper")!.id;
 

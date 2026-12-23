@@ -7,10 +7,12 @@ import {
   nextDelivery,
   scriptForRound,
   DEMO_TEAMS,
+  DIRECTIONS,
   ZONES,
   type Delivery,
   type ForcedOutcome,
   type MatchState,
+  type Zone,
 } from "../src";
 
 function simulate(seed: number, battingFirst: string): { balls: Delivery[]; state: MatchState } {
@@ -97,6 +99,22 @@ describe("shots", () => {
         expect(shot!.zone === null).toBe(isBehind);
       }
     }
+  });
+
+  it("send a six, and only a six, in a direction next to the zone in the commentary", () => {
+    const near: Partial<Record<Zone, string[]>> = {
+      "long on": ["long-on", "straight"],
+      "long off": ["long-off", "straight"],
+      midwicket: ["square leg", "long-on"],
+      "square leg": ["square leg", "fine leg"],
+      cover: ["cover", "point"],
+    };
+    const sixes = balls.filter((ball) => ball.boundary === 6);
+    for (const { shot, direction } of sixes) expect(near[shot!.zone!]).toContain(direction);
+    expect(balls.filter((ball) => ball.direction)).toHaveLength(sixes.length);
+    // Nobody lofts the ball to third man, but a ball from elsewhere may name it.
+    const seen = new Set(sixes.map((ball) => ball.direction));
+    expect(DIRECTIONS.filter((direction) => !seen.has(direction))).toEqual(["third man"]);
   });
 
   it("use every direction and stroke", () => {

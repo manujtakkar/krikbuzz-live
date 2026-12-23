@@ -16,6 +16,7 @@ import {
 import type {
   Bucket,
   CommentarySource,
+  Direction,
   ExtraType,
   MatchState,
   Stroke,
@@ -77,6 +78,8 @@ export const balls = pgTable(
     /** What the batter did. Null for a wide, and for balls bowled before this was recorded. */
     stroke: text("stroke").$type<Stroke>(),
     zone: text("zone").$type<Zone>(),
+    /** Only for a six. Null for balls bowled before this was recorded. */
+    direction: text("direction").$type<Direction>(),
     commentary: text("commentary"),
     commentarySource: text("commentary_source").$type<CommentarySource>(),
     commentaryHi: text("commentary_hi"),

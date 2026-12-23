@@ -36,6 +36,19 @@ export interface Shot {
   zone: Zone | null;
 }
 
+/** Which side of the screen a six flies to. */
+export const DIRECTIONS = [
+  "straight",
+  "long-off",
+  "cover",
+  "point",
+  "third man",
+  "fine leg",
+  "square leg",
+  "long-on",
+] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
 /** What happened on one ball. This is the only input to the engine. */
 export interface Delivery {
   innings: InningsNumber;
@@ -61,6 +74,8 @@ export interface Delivery {
   wicket: Wicket | null;
   /** Null for a wide, and for balls stored before shots were recorded. */
   shot: Shot | null;
+  /** Only for a six. Absent when nobody recorded it, as in the real matches. Then it counts as straight. */
+  direction?: Direction;
 }
 
 export interface BatterCard {

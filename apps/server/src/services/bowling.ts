@@ -97,6 +97,7 @@ export function toBallRow(
     fielderId: wicket?.fielderId ?? null,
     stroke: shot?.stroke ?? null,
     zone: shot?.zone ?? null,
+    direction: delivery.direction ?? null,
     scoreRuns: innings.runs,
     scoreWickets: innings.wickets,
     scoreLegalBalls: innings.legalBalls,

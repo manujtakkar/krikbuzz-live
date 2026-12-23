@@ -1,5 +1,5 @@
 import { pick, pickWeighted, type Rng } from "./random";
-import type { Delivery, Shot, Stroke, Zone } from "./types";
+import type { Delivery, Direction, Shot, Stroke, Zone } from "./types";
 
 /** How often the ball goes to each part of the ground, and the strokes that send it there. */
 const ALONG_THE_GROUND: [Zone, number][] = [
@@ -54,3 +54,35 @@ export function chooseShot(ball: Omit<Delivery, "shot">, keeperId: string, rng: 
   const zone = pickWeighted(ALONG_THE_GROUND, rng);
   return { stroke: pick(STROKES[zone], rng), zone };
 }
+
+/**
+ * The direction of a six is the zone that the commentary names, or the one next to it. So the picture never
+ * contradicts the words. Midwicket is not one of the eight directions, so it always becomes a neighbour.
+ */
+const DIRECTION_OF: Record<Zone, [Direction, number][]> = {
+  "fine leg": [["fine leg", 1]],
+  "square leg": [
+    ["square leg", 2],
+    ["fine leg", 1],
+  ],
+  midwicket: [
+    ["square leg", 1],
+    ["long-on", 1],
+  ],
+  "long on": [
+    ["long-on", 2],
+    ["straight", 1],
+  ],
+  "long off": [
+    ["long-off", 2],
+    ["straight", 1],
+  ],
+  cover: [
+    ["cover", 2],
+    ["point", 1],
+  ],
+  point: [["point", 1]],
+  "third man": [["third man", 1]],
+};
+
+export const chooseDirection = (zone: Zone, rng: Rng): Direction => pickWeighted(DIRECTION_OF[zone], rng);

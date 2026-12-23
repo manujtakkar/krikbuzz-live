@@ -163,6 +163,7 @@ export function toBallMessage(row: BallRow): BallMessage {
       overs: formatOvers(row.scoreLegalBalls),
     },
     shot: row.stroke && { stroke: row.stroke, zone: row.zone },
+    ...(row.direction && { direction: row.direction }),
     commentary: row.commentary,
     commentarySource: row.commentarySource,
     commentaryHi: row.commentaryHi,

@@ -1,11 +1,20 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { get, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { applyBall, createMatchState, scriptForRound, type BallMessage } from "@krikbuzz/shared";
-import { matches } from "../src/db/schema";
+import {
+  applyBall,
+  createMatchState,
+  MATCH_SCRIPTS,
+  nextDelivery,
+  scriptForRound,
+  type BallMessage,
+  type Delivery,
+} from "@krikbuzz/shared";
+import { balls, matches } from "../src/db/schema";
 import { LocalLease } from "../src/infra/lease";
 import { forgetOldBalls, getBallsAfter, getMatch } from "../src/services/matches";
 import { MatchRunner } from "../src/services/runner";
@@ -49,6 +58,36 @@ describe("bowlNextBall", () => {
     const matchId = await app.newMatch();
     const results = await Promise.all(range(1, 5).map(() => app.bowl(matchId, { minGapMs: 60_000 })));
     expect(results.filter((result) => "ball" in result)).toHaveLength(1);
+  });
+
+  it("stores the direction of a six, and says nothing about it for other or older balls", async () => {
+    const matchId = await app.newMatch();
+    const { db } = app.database;
+    const six = await app.bowlBall(matchId, { outcome: "6" });
+    const four = await app.bowlBall(matchId, { outcome: "4" });
+    expect(six.direction).toBeTypeOf("string");
+    expect(four).not.toHaveProperty("direction");
+    expect(await getBallsAfter(db, matchId, 0)).toEqual([six, four]);
+    // A six from before directions were stored
+    await db
+      .update(balls)
+      .set({ direction: null })
+      .where(and(eq(balls.matchId, matchId), eq(balls.seq, six.seq)));
+    expect((await getBallsAfter(db, matchId, 0))[0]).not.toHaveProperty("direction");
+  });
+
+  it("bowls the same scripted balls as before a six had a direction", () => {
+    const prints = MATCH_SCRIPTS.map(({ seed, battingFirstTeamId }) => {
+      const deliveries: Delivery[] = [];
+      let state = createMatchState(battingFirstTeamId);
+      while (state.status === "live") {
+        const { direction: _, ...delivery } = nextDelivery(state, seed);
+        deliveries.push(delivery);
+        state = applyBall(state, delivery);
+      }
+      return createHash("sha256").update(JSON.stringify(deliveries)).digest("hex").slice(0, 16);
+    });
+    expect(prints).toEqual(["224cb62c35b92ed0", "c05c62db256d4701", "6d436b0e97cb0b0a", "a55d3d104dd57246"]);
   });
 
   it("applies a forced outcome", async () => {
