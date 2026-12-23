@@ -1,11 +1,11 @@
-import { ALL_PLAYERS, currentInnings, TEAMS, type InningsState, type MatchState } from "@krikbuzz/shared";
+import { currentInnings, type InningsState, type MatchState } from "@krikbuzz/shared";
 import type { AskFunctionName } from "./askFunctions";
-import { findPlayers, findTeam, inningsOf } from "./askWords";
+import { findPlayers, findTeam, inningsOf, nameWords } from "./askWords";
 
 /** A function with its arguments, a refusal, or null when these rules do not know. */
 export type Route = { name: AskFunctionName; args?: Record<string, unknown> } | "refuse" | null;
 
-/** Predictions, other matches, things we do not store, explanations, and real teams and players. */
+/** Predictions, other matches, things we do not store, and explanations. */
 const OUT_OF_SCOPE = [
   /\bwho (will|is going to|is gonna)\b|\b(will|can|could|might|should|would|do you think)\b.*\b(win|lose)\b/,
   /\bwho('?s| is)? (wins|win)\b/,
@@ -16,6 +16,9 @@ const OUT_OF_SCOPE = [
   /\bhow (fast|far|long|old|tall)\b|\b(speed|kph|mph|met(re|er)s)\b/,
   /\b(dropped|longest|fastest (ball|delivery|bowler))\b/,
   /^what('s| is| are) (a|an) |^(explain|define|what does) (an? |the )?[\w-]+( mean)?\??$/,
+];
+/** Well-known teams and players. A question about one that is not in this match is about another match. */
+const ELSEWHERE = [
   /\b(ipl|bcci|icc|psl|bbl|world cup|test match|odi|ashes|india|pakistan|australia|england|new zealand|south africa|sri lanka|bangladesh|afghanistan|west indies|csk|rcb|kkr|srh|chennai|mumbai|bangalore|bengaluru|kolkata|delhi|hyderabad|rajasthan|punjab|gujarat|lucknow)\b/,
   /\b(kohli|virat|rohit|dhoni|sachin|tendulkar|bumrah|jadeja|ashwin|pandya|rahul|gill|pant|siraj|shami|sehwag|ganguly|dravid|kapil|gavaskar|smriti|mandhana|harmanpreet|root|stokes|smith|warner|cummins|starc|maxwell|babar|afridi|rashid|williamson|boult|rabada|lara|warne|ponting|bradman|messi|ronaldo)\b/,
 ];
@@ -80,10 +83,13 @@ const ROUTES: [RegExp, AskFunctionName][] = [
 export function routeByKeyword(question: string, state: MatchState): Route {
   const text = simplify(question);
   if (OUT_OF_SCOPE.some((pattern) => pattern.test(text))) return "refuse";
+  const known = nameWords(state);
+  const others = text.replace(/[a-z]+/g, (word) => (known.has(word) ? "" : word));
+  if (ELSEWHERE.some((pattern) => pattern.test(others))) return "refuse";
 
   const args = readArguments(text, state);
   const { player, team, role, what, by, from } = args;
-  if (!player && mentionsUnknownName(question, text)) return null;
+  if (!player && mentionsUnknownName(question, text, known)) return null;
 
   // The scorecard has the runs and wickets of each over. Anything finer is counted on the balls.
   const isTotal = !player && !by && (!what || what === "runs" || what === "wickets");
@@ -100,8 +106,8 @@ export function routeByKeyword(question: string, state: MatchState): Route {
 
 /** Everything in a question that a function may want to know. Each function takes what its schema has. */
 function readArguments(text: string, state: MatchState) {
-  const players = findPlayers(text);
-  const team = findTeam(text)?.name;
+  const players = findPlayers(text, state);
+  const team = findTeam(text, state)?.name;
   const innings = /\b1st innings\b|\binnings 1\b/.test(text)
     ? 1
     : /\b2nd innings\b|\binnings 2\b/.test(text)
@@ -259,12 +265,10 @@ const NOT_A_NAME = new Set(
   left remaining needed required anyone anybody someone somebody one powerplay score scores runs wicket wickets
   ball balls boundary boundaries fours sixes target partnership rate`.split(/\s+/),
 );
-const TEAM_WORDS = new Set(TEAMS.flatMap((team) => `${team.name} ${team.code}`.toLowerCase().split(" ")));
-const NAME_PARTS = new Set(ALL_PLAYERS.flatMap((each) => each.name.toLowerCase().split(" ")));
 
 /** "How many runs has Smith made?" must not be answered with the team score. */
-function mentionsUnknownName(question: string, text: string): boolean {
-  const isKnown = (word: string) => TEAM_WORDS.has(word) || NAME_PARTS.has(word) || NOT_A_NAME.has(word);
+function mentionsUnknownName(question: string, text: string, names: Set<string>): boolean {
+  const isKnown = (word: string) => names.has(word) || NOT_A_NAME.has(word);
   const subject =
     /\b(?:runs?|wickets?|balls?|overs?|score|fours|sixes)\b.*?\b(?:has|have|had|did|by|of|for)\s+([a-z]+)/.exec(
       text,

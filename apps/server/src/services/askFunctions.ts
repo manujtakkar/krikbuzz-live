@@ -11,7 +11,6 @@ import {
   OVERS_PER_INNINGS,
   runRate,
   strikeRate,
-  TEAMS,
   totalExtras,
   type BallMessage,
   type InningsState,
@@ -22,6 +21,7 @@ import type { Db } from "../db/client";
 import { countForm, countOnBalls } from "./askCount";
 import {
   findPlayers,
+  findTeam,
   inningsOf,
   listOf,
   NOT_YET,
@@ -29,6 +29,7 @@ import {
   playerName,
   plural,
   scope,
+  teamsOf,
   type Context,
   type Scope,
 } from "./askWords";
@@ -167,7 +168,7 @@ export const ASK_FUNCTIONS = {
     description: "Runs, balls, fours, sixes, strike rate and dismissal of one or more players",
     args: z.object({ player: playerName }),
     run: ({ state }, { player }) =>
-      findPlayers(player)
+      findPlayers(player, state)
         .map(({ id, name }) => {
           const innings = state.innings.find((each) => each.batters.some((card) => card.playerId === id));
           const card = innings?.batters.find((each) => each.playerId === id);
@@ -184,7 +185,7 @@ export const ASK_FUNCTIONS = {
     description: "Overs, maidens, runs, wickets and economy of one or more players",
     args: z.object({ player: playerName }),
     run: ({ state }, { player }) =>
-      findPlayers(player)
+      findPlayers(player, state)
         .map(({ id, name }) => {
           const cards = state.innings.flatMap((innings) => innings.bowlers);
           const card = cards.find((each) => each.playerId === id);
@@ -349,7 +350,7 @@ export const ASK_FUNCTIONS = {
       const openers = state.innings.map(
         (innings) => `${listOf(innings.batters.slice(0, 2).map(withScore))} opened for ${teamName(innings)}.`,
       );
-      return `${listOf(TEAMS.map((team) => team.name))} are playing. ${teamName(state.innings[0]!)} batted first. ${openers.join(" ")}`;
+      return `${listOf(teamsOf(state).map((team) => team.name))} are playing. ${teamName(state.innings[0]!)} batted first. ${openers.join(" ")}`;
     },
   }),
 };
@@ -367,8 +368,14 @@ export async function runAskFunction(
   const source = name as AskFunctionName;
   const definition = ASK_FUNCTIONS[source] as AskFunction<z.ZodType>;
   const parsed = definition.args.safeParse(args ?? {});
-  if (!parsed.success) return null;
+  if (!parsed.success || !namesOnlyThisMatch(parsed.data, match.state)) return null;
   return { answer: await definition.run({ db, match, state: match.state }, parsed.data), source };
+}
+
+/** A model may come up with a player or a team who is not in this match. */
+function namesOnlyThisMatch(args: unknown, state: MatchState): boolean {
+  const { player, team } = args as { player?: string; team?: string };
+  return (!player || findPlayers(player, state).length > 0) && (!team || findTeam(team, state) !== null);
 }
 
 // ---------------------------------------------------------------------------

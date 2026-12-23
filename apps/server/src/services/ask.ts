@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { ALL_PLAYERS, currentInnings, TEAMS, type MatchState } from "@krikbuzz/shared";
+import { currentInnings, type MatchState } from "@krikbuzz/shared";
 import { parseJsonReply, type Llm } from "../ai/llm";
 import type { Db } from "../db/client";
 import type { Logger } from "../logger";
 import { ASK_FUNCTIONS, runAskFunction, type AskFunctionName } from "./askFunctions";
 import { routeByKeyword, type Route } from "./askRouter";
+import { teamsOf } from "./askWords";
 import { getMatch } from "./matches";
 
 const TIMEOUT_MS = 6_000;
@@ -45,7 +46,9 @@ export async function answerQuestion(
 // Model router
 // ---------------------------------------------------------------------------
 
-const SYSTEM_PROMPT = `You route a fan's question about one live cricket match to one function.
+const systemPrompt = (
+  state: MatchState,
+) => `You route a fan's question about one live cricket match to one function.
 You never answer the question and never state any fact, number or opinion.
 
 Functions, each with its arguments as a JSON schema. Leave out what the question does not mention.
@@ -56,8 +59,9 @@ ${Object.entries(ASK_FUNCTIONS)
   })
   .join("\n")}
 
-Teams: ${TEAMS.map((team) => team.name).join(", ")}.
-Players: ${ALL_PLAYERS.map((each) => each.name).join(", ")}.
+${teamsOf(state)
+  .map(({ name, players }) => `${name}: ${players.map((each) => each.name).join(", ")}.`)
+  .join("\n")}
 
 Choose "none" when no function answers the question, including: who will win or any other prediction,
 other matches, players not listed above, past or future matches, and anything that is not about this match.
@@ -78,7 +82,7 @@ async function routeByModel(
   try {
     const answer = await llm.complete({
       purpose: "ask",
-      system: SYSTEM_PROMPT,
+      system: systemPrompt(state),
       user: JSON.stringify({ question, now }),
       maxTokens: 150,
       timeoutMs: TIMEOUT_MS,

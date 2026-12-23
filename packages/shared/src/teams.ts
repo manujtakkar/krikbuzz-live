@@ -1,9 +1,7 @@
-/** Two invented teams. Every first name and surname is unique so text can be checked against them. */
-
 export interface Player {
   id: string;
   name: string;
-  /** Surname, used where space is tight. */
+  /** What a commentator says, and what fits in a small space. No two players of a match share it. */
   shortName: string;
   role: "batter" | "keeper" | "allrounder" | "bowler";
 }
@@ -24,8 +22,11 @@ function squad(prefix: string, names: [string, Player["role"]][]): Player[] {
   }));
 }
 
-/** Batting order is array order. Players 6 to 11 bowl, which gives six bowlers with four overs each. */
-export const TEAMS: readonly [Team, Team] = [
+/**
+ * The two invented teams of the demo match. Batting order is array order. Players 6 to 11 bowl, which
+ * gives six bowlers with four overs each.
+ */
+export const DEMO_TEAMS: readonly [Team, Team] = [
   {
     id: "lcl",
     name: "Lantern City Lynx",
@@ -63,22 +64,3 @@ export const TEAMS: readonly [Team, Team] = [
     ]),
   },
 ];
-
-export const ALL_PLAYERS: readonly Player[] = TEAMS.flatMap((team) => team.players);
-const playersById = new Map(ALL_PLAYERS.map((player) => [player.id, player]));
-
-export function getPlayer(id: string): Player {
-  const player = playersById.get(id);
-  if (!player) throw new Error(`Unknown player: ${id}`);
-  return player;
-}
-
-export function getTeam(id: string): Team {
-  const team = TEAMS.find((candidate) => candidate.id === id);
-  if (!team) throw new Error(`Unknown team: ${id}`);
-  return team;
-}
-
-export function otherTeam(id: string): Team {
-  return TEAMS[0].id === id ? TEAMS[1] : TEAMS[0];
-}

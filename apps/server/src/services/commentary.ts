@@ -1,15 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { and, eq } from "drizzle-orm";
-import {
-  applyBall,
-  createMatchState,
-  MATCH_SCRIPTS,
-  nextDelivery,
-  type BallMessage,
-  type CommentaryMessage,
-  type CommentarySource,
-  type MatchScript,
-} from "@krikbuzz/shared";
+import { applyBall, type BallMessage, type CommentaryMessage, type CommentarySource } from "@krikbuzz/shared";
 import { ballFacts, factsKey, olderKeys, surname, type BallFacts } from "../ai/ballFacts";
 import type { AiCache } from "../ai/cache";
 import {
@@ -29,6 +20,7 @@ import type { Db } from "../db/client";
 import { balls } from "../db/schema";
 import type { Lease } from "../infra/lease";
 import type { Logger } from "../logger";
+import type { Round } from "./ballSources";
 import { inningsFacts, storedSummary, writeSummary } from "./inningsSummary";
 
 /** Balls that may wait for a live call. More than this get a template at once. */
@@ -174,40 +166,52 @@ export class CommentaryService {
   }
 
   /**
-   * Prepares the lines and summaries for all four scripts. The one being played comes first, in both
-   * languages. It skips what is stored and still passes the check, and stops early when the budget
-   * runs out. Returns how many lines are stored, out of how many.
+   * Prepares the lines and summaries for these rounds, in both languages. It skips what is stored and
+   * still passes the check, and stops early when the budget runs out. Returns how many balls have a line
+   * in the latest style, out of how many.
    */
-  async warm(options: WarmOptions = {}): Promise<{ total: number; stored: number }> {
-    const first = options.firstScript ?? 0;
-    const scripts = [...MATCH_SCRIPTS.slice(first), ...MATCH_SCRIPTS.slice(0, first)];
-    const plan = scripts.flatMap((script) =>
-      [HINDI, ENGLISH].map((voice) => ({ script, voice, balls: scriptedFacts(voice.language, script) })),
+  async warm(rounds: Round[], options: WarmOptions = {}): Promise<{ total: number; stored: number }> {
+    const plan = rounds.flatMap((round) =>
+      [HINDI, ENGLISH].map((voice) => ({ round, voice, balls: roundFacts(voice.language, round) })),
     );
     for (const { balls } of plan) for (const key of balls.keys()) this.scripted.add(key);
 
+    // A ball without any AI line is more urgent than one whose line is only in an older style.
+    for (const { round, voice, balls } of plan) {
+      await this.warmLines(voice, balls, options, olderKeys);
+      if (voice === ENGLISH) await this.warmSummaries(round, options);
+    }
     const progress = { total: 0, stored: 0 };
-    for (const { script, voice, balls } of plan) {
+    for (const { voice, balls } of plan) {
       progress.total += balls.size;
       progress.stored += await this.warmLines(voice, balls, options);
-      if (voice === ENGLISH) await this.warmSummaries(script, options);
-      options.onProgress?.(progress.stored, progress.total);
     }
     return progress;
   }
 
   /**
-   * Writes the missing lines of one script in one language, 20 per call. A refused line goes back to
+   * Writes the missing lines of one round in one language, 20 per call. A refused line goes back to
    * the end of the queue with the reason, so every call is a full one and the model learns why.
-   * Returns how many lines are stored now.
+   * `alsoGood` names other places where a line may be stored. Returns how many lines are stored now.
    */
-  private async warmLines(voice: Voice, all: Map<string, BallFacts>, options: WarmOptions): Promise<number> {
-    const known = await this.deps.cache.getMany([...all.keys()]);
-    const missing = [...all].filter(([key, facts]) => !isGoodLine(known.get(key), voice, facts));
-    const queue = missing.flatMap(([, facts]): Job[] =>
+  private async warmLines(
+    voice: Voice,
+    all: Map<string, BallFacts>,
+    options: WarmOptions,
+    alsoGood: typeof olderKeys = () => [],
+  ): Promise<number> {
+    const places = [...all].map(([key, facts]) => ({
+      facts,
+      keys: [key, ...alsoGood(voice.language, facts)],
+    }));
+    const known = await this.deps.cache.getMany(places.flatMap(({ keys }) => keys));
+    const missing = places.filter(
+      ({ keys, facts }) => !keys.some((key) => isGoodLine(known.get(key), voice, facts)),
+    );
+    const queue = missing.flatMap(({ facts }): Job[] =>
       this.isWorthAsking(voice, facts) ? [{ facts }] : [],
     );
-    let stored = all.size - missing.length;
+    let written = 0;
     while (queue.length > 0 && (await this.mayContinue(options))) {
       const batch = queue.splice(0, BATCH_SIZE);
       let results: Result[];
@@ -221,7 +225,7 @@ export class CommentaryService {
         const { facts } = batch[index]!;
         if ("line" in result) {
           await this.store(voice, facts, result.line);
-          stored += 1;
+          written += 1;
           continue;
         }
         this.countFailure(voice, facts);
@@ -229,11 +233,13 @@ export class CommentaryService {
       }
       await rest(options);
     }
-    return stored;
+    if (written > 0)
+      this.deps.log.info({ language: voice.language, written }, "Commentary was written by AI");
+    return all.size - missing.length + written;
   }
 
-  private async warmSummaries(script: MatchScript, options: WarmOptions): Promise<void> {
-    for (const { innings, state } of playScript(script)) {
+  private async warmSummaries(round: Round, options: WarmOptions): Promise<void> {
+    for (const { innings, state } of playRound(round)) {
       if (!innings.complete) continue;
       const facts = inningsFacts(innings, state);
       if (await storedSummary(this.deps.cache, facts)) continue;
@@ -251,13 +257,10 @@ export class CommentaryService {
 }
 
 interface WarmOptions {
-  /** Index of the script being played now, so its balls are covered first. */
-  firstScript?: number;
   /** Rest between calls, to stay inside free-tier limits. */
   pauseMs?: number;
   /** Lets only one instance do this work. */
   lease?: Lease;
-  onProgress?: (stored: number, total: number) => void;
 }
 
 const rest = ({ pauseMs }: WarmOptions) => sleep(pauseMs ?? 0, undefined, { ref: false });
@@ -269,18 +272,18 @@ const isGoodLine = (stored: unknown, voice: Voice, facts: BallFacts): stored is 
 const describe = ({ ball, batter, bowler, outcome }: BallFacts) =>
   `${ball} ${surname(bowler)} to ${surname(batter)}: ${outcome}`;
 
-/** Plays one script to the end. Yields every ball and the state after it. */
-function* playScript({ seed, battingFirstTeamId }: MatchScript) {
-  let state = createMatchState(battingFirstTeamId);
+/** Plays one round to the end. Yields every ball and the state after it. */
+function* playRound({ source, number }: Round) {
+  let state = source.firstState(number);
   while (state.status === "live") {
-    const ball = nextDelivery(state, seed);
+    const ball = source.nextBall(state, number);
     state = applyBall(state, ball);
     yield { ball, state, innings: state.innings[ball.innings - 1]! };
   }
 }
 
-/** The facts for every ball of one script, by cache key. */
-export function scriptedFacts(language: Voice["language"], script: MatchScript): Map<string, BallFacts> {
-  const facts = [...playScript(script)].map(({ ball }) => ballFacts(ball));
+/** The facts for every ball of one round, by cache key. */
+export function roundFacts(language: Voice["language"], round: Round): Map<string, BallFacts> {
+  const facts = [...playRound(round)].map(({ ball }) => ballFacts(ball));
   return new Map(facts.map((value) => [factsKey(language, value), value]));
 }

@@ -1,9 +1,11 @@
-/** Writes AI commentary for all four scripts into the cache. Safe to run again: it only fills gaps. */
+/** Writes AI commentary for every round of every match into the cache. Safe to run again: it only fills gaps. */
+import { MATCHES } from "@krikbuzz/shared";
 import { createLlm } from "../ai";
 import { WARM_PAUSE_MS } from "../app";
 import { MemoryRateLimiter } from "../infra/rateLimiter";
 import { AiCache } from "../ai/cache";
 import { GuardLog } from "../ai/guardLog";
+import { everyRound } from "../services/ballSources";
 import { CommentaryService } from "../services/commentary";
 import { consoleLog, setUpCli } from "./setup";
 
@@ -22,10 +24,8 @@ if (!llm.isAvailable("commentary")) {
     log: consoleLog,
     publish: async () => {},
   });
-  const result = await service.warm({
-    pauseMs: WARM_PAUSE_MS,
-    onProgress: (stored, total) => console.log(`${stored} of ${total} lines so far`),
-  });
+  const rounds = everyRound(MATCHES.map(({ id }) => ({ id, round: 1 })));
+  const result = await service.warm(rounds, { pauseMs: WARM_PAUSE_MS });
   console.log(`Finished: ${result.stored} of ${result.total} lines are written by AI.`);
   if (result.stored < result.total) console.log("Run it again later to fill the rest.");
 }

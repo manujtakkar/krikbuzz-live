@@ -1,10 +1,7 @@
 import { eq } from "drizzle-orm";
 import {
   applyBall,
-  createMatchState,
   currentInnings,
-  nextDelivery,
-  scriptForRound,
   type BallMessage,
   type ForcedOutcome,
   type InningsState,
@@ -15,11 +12,12 @@ import type { Db } from "../db/client";
 import { takeMatch } from "../db/locks";
 import { balls, matches } from "../db/schema";
 import { matchNotFound } from "../errors";
+import { sourceOf } from "./ballSources";
 import { toBallMessage } from "./matches";
 import { settlePredictions } from "./predictions";
 
 export interface BowlOptions {
-  /** Admin-chosen outcome. Without it the script decides. */
+  /** Chosen by an admin. Without it the source of the balls decides. */
   outcome?: ForcedOutcome;
   /** Timer only: do nothing if another ball was bowled more recently than this. */
   minGapMs?: number;
@@ -64,10 +62,10 @@ export async function bowlNextBall(
     // A finished match rolls straight into the next round, so the feed never pauses.
     const isNewRound = match.state.status === "complete";
     const round = isNewRound ? match.round + 1 : match.round;
-    const script = scriptForRound(round);
-    const before = isNewRound ? createMatchState(script.battingFirstTeamId) : match.state;
+    const source = sourceOf(matchId);
+    const before = isNewRound ? source.firstState(round) : match.state;
 
-    const delivery = nextDelivery(before, script.seed, options.outcome);
+    const delivery = source.nextBall(before, round, options.outcome);
     const state = applyBall(before, delivery);
     const innings = state.innings[delivery.innings - 1]!;
     const seq = match.lastSeq + 1;

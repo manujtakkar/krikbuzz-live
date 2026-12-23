@@ -6,7 +6,7 @@ import { TestSocket } from "./wsClient";
 
 let app: TestApp;
 beforeAll(async () => {
-  app = await startTestApp({ hub: { pingMs: 200, sweepMs: 50, quietMs: 300 } });
+  app = await startTestApp({ hub: { pingMs: 200, sweepMs: 50, quietMs: () => 300 } });
 });
 afterAll(() => app.close());
 

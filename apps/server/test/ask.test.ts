@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlayer, suggestQuestions, TEAMS, type InningsState } from "@krikbuzz/shared";
+import { getPlayer, getTeam, suggestQuestions, type InningsState } from "@krikbuzz/shared";
 import { balls } from "../src/db/schema";
 import { ASK_FUNCTIONS, runAskFunction, type AskFunctionName } from "../src/services/askFunctions";
 import { routeByKeyword } from "../src/services/askRouter";
@@ -274,7 +274,7 @@ describe("answers from the scorecard match the balls too", () => {
     );
     // Somebody who has not batted has faced no ball, stood at the other end of none, and is not out.
     const seen = new Set(chase.flatMap((row) => [row.strikerId, row.nonStrikerId, row.playerOutId]));
-    const { players } = TEAMS.find((team) => team.id === chase[0]!.battingTeamId)!;
+    const { players } = getTeam(chase[0]!.battingTeamId);
     const [, waiting] = left.body.answer.split("Still to bat: ");
     for (const { id, name } of players) if (seen.has(id)) expect(waiting).not.toContain(name);
     expect(waiting.split(/, | and /)).toHaveLength(9 - lost);

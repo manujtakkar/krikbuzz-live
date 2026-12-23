@@ -1,19 +1,20 @@
-import type {
-  BallMessage,
-  Bucket,
-  ChatMessage,
-  ForcedOutcome,
-  InningsNumber,
-  InningsSummaryMessage,
-  LeaderboardEntry,
-  LineVerdict,
-  Prediction,
-  StateMessage,
-  StatusReport,
+import {
+  DEMO_MATCH,
+  type BallMessage,
+  type Bucket,
+  type ChatMessage,
+  type ForcedOutcome,
+  type InningsNumber,
+  type InningsSummaryMessage,
+  type LeaderboardEntry,
+  type LineVerdict,
+  type Prediction,
+  type StateMessage,
+  type StatusReport,
 } from "@krikbuzz/shared";
 import { loginPrompt, saveSession, sessionStore, type Session } from "./session";
 
-export const MATCH_ID = "demo";
+export const MATCH_ID = DEMO_MATCH.id;
 
 /** Where to listen for the match. `since` is the last ball this client already has. */
 export function feedUrl(since: number): string {

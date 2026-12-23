@@ -1,7 +1,7 @@
 import { pipeline, Readable } from "node:stream";
 import { createGzip } from "node:zlib";
 import type { FastifyInstance } from "fastify";
-import { formatOvers, getTeam, otherTeam, TEAMS } from "@krikbuzz/shared";
+import { formatOvers, matchOfTeam, otherTeam } from "@krikbuzz/shared";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { parse } from "../http";
@@ -81,16 +81,17 @@ async function* streamBalls(db: Db, matchId: string, since: number): AsyncGenera
 
 function toMatchSummary(match: MatchRow) {
   const { state } = match;
+  const battingFirst = state.innings[0]!.battingTeamId;
   return {
     id: match.id,
     title: match.title,
-    // The demo loops, so it is live even in the moment between two rounds.
+    // Every match starts again after its last ball, so it is live even in the moment between two rounds.
     status: "live" as const,
     round: match.round,
     lastSeq: match.lastSeq,
-    teams: TEAMS.map(({ id, name, code }) => ({ id, name, code })),
-    battingFirst: getTeam(state.innings[0]!.battingTeamId).id,
-    bowlingFirst: otherTeam(state.innings[0]!.battingTeamId).id,
+    teams: matchOfTeam(battingFirst).teams.map(({ id, name, code }) => ({ id, name, code })),
+    battingFirst,
+    bowlingFirst: otherTeam(battingFirst).id,
     currentInnings: state.currentInnings,
     target: state.target,
     result: state.result?.text ?? null,

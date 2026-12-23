@@ -27,8 +27,8 @@ export interface HubOptions {
   pingMs?: number;
   /** How often to look in the database for balls the bus never delivered. */
   sweepMs?: number;
-  /** Quiet time after which that check runs. */
-  quietMs?: number;
+  /** Quiet time after which that check runs. A little more than the time between two balls. */
+  quietMs?: (matchId: string) => number;
   /** How often the size of the crowd and its placards are sent. */
   crowdMs?: number;
   /** Above this, new sockets are turned away, so a full server never fails the fans it has. */
@@ -65,7 +65,7 @@ class Room {
   private stateCache: { forSeq: number; value: Promise<{ json: string; lastSeq: number }> } | undefined;
 
   constructor(
-    private readonly matchId: string,
+    readonly matchId: string,
     private readonly db: Db,
     private readonly log: Logger,
     instanceId: string,
@@ -259,11 +259,11 @@ export class Hub {
     private readonly log: Logger,
     options: HubOptions = {},
   ) {
-    const { pingMs = 25_000, sweepMs = 250, quietMs = 2_750, crowdMs = 1_000 } = options;
+    const { pingMs = 25_000, sweepMs = 250, quietMs = () => 2_750, crowdMs = 1_000 } = options;
     this.maxSockets = options.maxSockets ?? Infinity;
     this.timers = [
       setInterval(() => void this.forEachRoom(pingClients), pingMs),
-      setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs)), sweepMs),
+      setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs(room.matchId))), sweepMs),
       setInterval(() => void this.forEachRoom((room) => this.shareCrowd(room)), crowdMs),
     ];
   }

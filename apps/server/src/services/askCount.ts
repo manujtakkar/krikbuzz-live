@@ -55,8 +55,8 @@ export async function countOnBalls(
   { db, match, state }: Context,
   { what, by, least, role, from, to, ...form }: z.output<typeof countForm>,
 ): Promise<string> {
-  const who = form.player ? findPlayers(form.player)[0]! : null;
-  const teamId = form.team && findTeam(form.team)?.id;
+  const who = form.player ? findPlayers(form.player, state)[0]! : null;
+  const teamId = form.team && findTeam(form.team, state)?.id;
   const isBowling = by === "bowler" || (role === "bowler" && by !== "batter");
   const teamOf = (ball: BallMessage) =>
     isBowling ? otherTeam(ball.battingTeamId) : getTeam(ball.battingTeamId);

@@ -1,11 +1,10 @@
 import { and, asc, desc, eq, gt, gte, lt, lte, min } from "drizzle-orm";
 import {
   ballLabel,
-  createMatchState,
   formatBallNumber,
   formatOvers,
   getPlayer,
-  scriptForRound,
+  MATCHES,
   type BallMessage,
   type InningsNumber,
   type StateMessage,
@@ -13,8 +12,8 @@ import {
 import type { Db, DbOrTx } from "../db/client";
 import { balls, matches } from "../db/schema";
 import { matchNotFound } from "../errors";
+import { sourceOf } from "./ballSources";
 
-export const DEMO_MATCH_ID = "demo";
 /** Balls read per query when streaming history. */
 export const PAGE_SIZE = 500;
 
@@ -23,7 +22,7 @@ export type BallRow = typeof balls.$inferSelect;
 
 /** Creates a match at ball zero. Does nothing if it already exists, so restarts resume. */
 export async function ensureMatch(db: Db, id: string, title: string): Promise<void> {
-  const state = createMatchState(scriptForRound(1).battingFirstTeamId);
+  const state = sourceOf(id).firstState(1);
   await db.insert(matches).values({ id, title, state }).onConflictDoNothing();
 }
 
@@ -39,8 +38,13 @@ export async function requireMatch(db: DbOrTx, id: string): Promise<void> {
   if (!match) throw matchNotFound();
 }
 
+/**
+ * The matches of this version of the app, in their fixed order. During a deployment, the next version may
+ * already have stored a match that this one does not know.
+ */
 export async function listMatches(db: Db): Promise<MatchRow[]> {
-  return db.select().from(matches).orderBy(asc(matches.id));
+  const rows = await db.select().from(matches);
+  return MATCHES.flatMap(({ id }) => rows.filter((row) => row.id === id));
 }
 
 /**

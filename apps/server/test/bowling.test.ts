@@ -96,6 +96,7 @@ describe("runner", () => {
     let calls = 0;
     const times: number[] = [];
     const runner = new MatchRunner(
+      "demo",
       async () => {
         calls += 1;
         if (calls === 2) throw new Error("database blip");
@@ -117,6 +118,7 @@ describe("runner", () => {
   it("keeps the pace when the lease check hangs, as with a stalled Redis", async () => {
     const times: number[] = [];
     const runner = new MatchRunner(
+      "demo",
       async () => {
         times.push(Date.now());
         return { ball: { ts: Date.now() } };

@@ -19,6 +19,7 @@ export class MatchRunner {
   private nextBallAt = 0;
 
   constructor(
+    private readonly matchId: string,
     private readonly bowl: (minGapMs: number) => Promise<{ ball: { ts: number } } | NotDueYet>,
     private readonly lease: Lease,
     private readonly intervalMs: number,
@@ -54,7 +55,7 @@ export class MatchRunner {
       }
       return Math.min(HEARTBEAT_MS, Math.max(0, this.nextBallAt - Date.now()));
     } catch (error) {
-      this.log.error({ err: error }, "Could not bowl a ball; trying again");
+      this.log.error({ err: error, matchId: this.matchId }, "Could not bowl a ball; trying again");
       return RETRY_AFTER_ERROR_MS;
     }
   }

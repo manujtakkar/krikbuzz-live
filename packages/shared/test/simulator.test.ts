@@ -6,7 +6,7 @@ import {
   MATCH_SCRIPTS,
   nextDelivery,
   scriptForRound,
-  TEAMS,
+  DEMO_TEAMS,
   ZONES,
   type Delivery,
   type ForcedOutcome,
@@ -85,7 +85,7 @@ describe("shots", () => {
   const balls = seeds.flatMap((seed) => simulate(seed, "lcl").balls);
 
   it("fit what happened on the ball", () => {
-    const keepers = TEAMS.map((team) => team.players.find((player) => player.role === "keeper")!.id);
+    const keepers = DEMO_TEAMS.map((team) => team.players.find((player) => player.role === "keeper")!.id);
     for (const { shot, extraType, batRuns, boundary, wicket } of balls) {
       if (extraType === "wide") expect(shot).toBeNull();
       if (batRuns > 0) expect(shot!.zone).not.toBeNull();

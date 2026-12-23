@@ -1,5 +1,6 @@
 export * from "./types";
 export * from "./teams";
+export * from "./matches";
 export * from "./engine";
 export * from "./random";
 export * from "./simulator";

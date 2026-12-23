@@ -1,13 +1,14 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { MATCH_SCRIPTS, type CommentaryMessage } from "@krikbuzz/shared";
+import type { CommentaryMessage } from "@krikbuzz/shared";
 import { olderKeys, surname, type BallFacts } from "../src/ai/ballFacts";
 import { AiCache } from "../src/ai/cache";
 import { GuardLog } from "../src/ai/guardLog";
 import type { LlmRequest } from "../src/ai/llm";
 import type { Db } from "../src/db/client";
 import { balls, inningsSummaries } from "../src/db/schema";
-import { CommentaryService, scriptedFacts } from "../src/services/commentary";
+import { everyRound, type Round } from "../src/services/ballSources";
+import { CommentaryService, roundFacts } from "../src/services/commentary";
 import {
   findSummaryProblem,
   inningsFacts,
@@ -48,17 +49,10 @@ describe("warming", () => {
       publish: async (message) => void published.push(message),
       liveGapMs: 0,
     });
-  /** Covers the first script in both languages, which is enough for most tests. Returns the English part. */
-  const warmOneScript = async (service: CommentaryService) => {
-    const progress: { stored: number; total: number }[] = [];
-    const onProgress = (stored: number, total: number) => {
-      progress.push({ stored, total });
-      if (progress.length === 2) service.stop();
-    };
-    await service.warm({ onProgress });
-    const [hindi, both] = progress as [{ stored: number; total: number }, { stored: number; total: number }];
-    return { stored: both.stored - hindi.stored, total: both.total - hindi.total };
-  };
+  /** All rounds of the demo match, while the given one is being played. */
+  const demoRounds = (playing = 1) => everyRound([{ id: "demo", round: playing }]);
+  /** One round is enough for most tests. */
+  const [firstRound] = demoRounds() as [Round];
   type Asked = { i: number; batter: string; bowler: string; wicket: object | null; refused?: string }[];
   const asked = (llm: FakeLlm) => llm.requests.filter((r) => r.purpose === "commentary");
   const ballsIn = (requests: LlmRequest[]) => requests.map((r) => JSON.parse(r.user) as Asked);
@@ -67,17 +61,17 @@ describe("warming", () => {
     const app = await startTestApp();
     const { db } = app.database;
     const llm = goodModel();
-    const perScript = MATCH_SCRIPTS.map((script) => scriptedFacts("en", script).size);
-    const total = 2 * perScript.reduce((sum, count) => sum + count, 0);
+    const perRound = demoRounds().map((round) => roundFacts("en", round).size);
+    const total = 2 * perRound.reduce((sum, count) => sum + count, 0);
     expect(total).toBeGreaterThan(1_800);
-    expect(await serviceWith(db, llm).warm()).toEqual({ total, stored: total });
-    const calls = 2 * perScript.reduce((sum, count) => sum + Math.ceil(count / 20), 0);
+    expect(await serviceWith(db, llm).warm(demoRounds())).toEqual({ total, stored: total });
+    const calls = 2 * perRound.reduce((sum, count) => sum + Math.ceil(count / 20), 0);
     expect(llm.count("commentary")).toBeLessThanOrEqual(calls);
     expect(llm.count("summary")).toBe(8); // Two innings in each of the four scripts.
 
     // After a restart nothing has to be written again.
     const second = goodModel();
-    expect(await serviceWith(db, second).warm({ firstScript: 2 })).toEqual({ total, stored: total });
+    expect(await serviceWith(db, second).warm(demoRounds(3))).toEqual({ total, stored: total });
     expect(second.requests).toHaveLength(0);
     await app.close();
   });
@@ -85,16 +79,38 @@ describe("warming", () => {
   it("starts with the match that is being played, in both languages, before it goes on to the next", async () => {
     const app = await startTestApp();
     const llm = goodModel();
-    await serviceWith(app.database.db, llm).warm({ firstScript: 2 });
-    const calls = Math.ceil(scriptedFacts("en", MATCH_SCRIPTS[2]!).size / 20);
+    const [playing] = demoRounds(3) as [Round];
+    await serviceWith(app.database.db, llm).warm(demoRounds(3));
+    const calls = Math.ceil(roundFacts("en", playing).size / 20);
     const order = asked(llm).map(isHindi);
     expect(order.slice(0, 2 * calls + 1)).toEqual([
       ...Array<boolean>(calls).fill(true),
       ...Array<boolean>(calls).fill(false),
       true,
     ]);
-    const [first] = scriptedFacts("en", MATCH_SCRIPTS[2]!).values();
+    const [first] = roundFacts("en", playing).values();
     expect(asked(llm).find((r) => !isHindi(r))!.user).toContain(surname(first!.batter));
+    await app.close();
+  });
+
+  it("writes for balls without any AI line first, and renews lines in an older style after that", async () => {
+    const app = await startTestApp();
+    const { db } = app.database;
+    const cache = new AiCache(db);
+    // As on the live app after a change of style: all of English is there in the old one, and no Hindi.
+    const english = [...roundFacts("en", firstRound).values()];
+    for (const facts of english) {
+      const line = facts.wicket ? "What a wicket that is!" : `${facts.batter} against ${facts.bowler}.`;
+      await cache.set(olderKeys("en", facts)[0]!, line);
+    }
+    const llm = goodModel();
+    const { total, stored } = await serviceWith(db, llm).warm([firstRound]);
+    expect(stored).toBe(total);
+    const calls = Math.ceil(english.length / 20);
+    expect(asked(llm).map(isHindi)).toEqual([
+      ...Array<boolean>(calls).fill(true),
+      ...Array<boolean>(calls).fill(false),
+    ]);
     await app.close();
   });
 
@@ -114,11 +130,12 @@ describe("warming", () => {
       }));
       return { lines };
     });
-    const { stored, total } = await warmOneScript(serviceWith(app.database.db, llm));
+    const { stored, total } = await serviceWith(app.database.db, llm).warm([firstRound]);
     expect(stored).toBe(total);
+    const english = roundFacts("en", firstRound).size;
     const calls = ballsIn(asked(llm).filter((r) => !isHindi(r)));
     // 20% more balls to write about, so 20% more calls. One retry per batch would have doubled them.
-    expect(calls.length).toBeLessThanOrEqual(Math.ceil((total * 1.2) / 20) + 1);
+    expect(calls.length).toBeLessThanOrEqual(Math.ceil((english * 1.2) / 20) + 1);
     const again = calls.flat().filter((ball) => ball.refused);
     expect(again.length).toBeGreaterThan(40);
     expect(again.every((ball) => ball.refused!.includes('"another" is not in the facts'))).toBe(true);
@@ -132,15 +149,15 @@ describe("warming", () => {
     const app = await startTestApp();
     const llm = new FakeLlm(reply);
     const service = serviceWith(app.database.db, llm);
-    expect((await service.warm()).stored).toBe(0);
-    // Two scripts can hold the same ball, which is asked about only once.
-    const scripts = (["en", "hi"] as const).flatMap((language) =>
-      MATCH_SCRIPTS.map((script) => scriptedFacts(language, script)),
+    expect((await service.warm(demoRounds())).stored).toBe(0);
+    // Two rounds can hold the same ball, which is asked about only once.
+    const rounds = (["en", "hi"] as const).flatMap((language) =>
+      demoRounds().map((round) => roundFacts(language, round)),
     );
-    const different = new Set(scripts.flatMap((facts) => [...facts.keys()]));
+    const different = new Set(rounds.flatMap((facts) => [...facts.keys()]));
     expect(ballsIn(asked(llm)).flat()).toHaveLength(3 * different.size);
     const calls = llm.count("commentary");
-    await service.warm();
+    await service.warm(demoRounds());
     expect(llm.count("commentary")).toBe(calls);
     await app.close();
   });
@@ -149,7 +166,7 @@ describe("warming", () => {
     const app = await startTestApp();
     const { db } = app.database;
     const service = serviceWith(db, new FakeLlm(() => '{"lines": [{"i": 0, "text": "तालेकर ने'));
-    await service.warm({ onProgress: () => service.stop() });
+    await service.warm([firstRound]);
     await waitFor(async () => (await new GuardLog(db, silent).report()).refused > 0);
     const { latest } = await new GuardLog(db, silent).report();
     expect(latest[0]).toMatchObject({
@@ -165,7 +182,7 @@ describe("warming", () => {
     const ball = await app.bowlBall(matchId, { outcome: "stumped" });
     const published: CommentaryMessage[] = [];
     const service = serviceWith(app.database.db, goodModel(), published);
-    const warming = service.warm({ pauseMs: 5 });
+    const warming = service.warm(demoRounds(), { pauseMs: 5 });
     await service.onBall(ball);
     expect(published.map((message) => message.source)).toEqual(["template", "ai"]);
     service.stop();
@@ -179,7 +196,7 @@ describe("warming", () => {
     const llm = goodModel();
     const service = serviceWith(app.database.db, llm);
     llm.available = false; // The app starts on a day when the budget is already used up.
-    await service.warm();
+    await service.warm(demoRounds());
     llm.available = true; // A new day begins, and warming will only look again in some minutes.
     for (const ball of await app.bowlMany(matchId, 3)) await service.onBall(ball);
     expect(llm.count("commentary")).toBe(0);
@@ -194,7 +211,7 @@ describe("warming", () => {
     const app = await startTestApp({ llm, commentaryGapMs: 0 });
     const { db } = app.database;
     const matchId = await app.newMatch();
-    const [[key, facts], [secondKey, secondFacts]] = [...scriptedFacts("en", MATCH_SCRIPTS[0]!)] as [
+    const [[key, facts], [secondKey, secondFacts]] = [...roundFacts("en", firstRound)] as [
       [string, BallFacts],
       [string, BallFacts],
     ];

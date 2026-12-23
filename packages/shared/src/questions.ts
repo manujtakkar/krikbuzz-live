@@ -1,5 +1,5 @@
 import { currentInnings } from "./engine";
-import { getPlayer } from "./teams";
+import { getPlayer } from "./matches";
 import type { MatchState } from "./types";
 
 /**

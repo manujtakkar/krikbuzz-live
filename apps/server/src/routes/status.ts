@@ -1,11 +1,11 @@
-import type { StatusReport } from "@krikbuzz/shared";
+import { DEMO_MATCH, type StatusReport } from "@krikbuzz/shared";
 import type { FastifyInstance } from "fastify";
 import type { GuardLog } from "../ai/guardLog";
 import { requestsToday } from "../ai/quota";
 import type { Db } from "../db/client";
 import type { Env } from "../env";
 import type { Hub } from "../realtime/hub";
-import { DEMO_MATCH_ID, getMatch } from "../services/matches";
+import { getMatch } from "../services/matches";
 
 /** Live numbers that anyone can check, so our claims do not have to be believed. No secrets here. */
 export function statusRoutes(
@@ -14,8 +14,8 @@ export function statusRoutes(
 ): void {
   app.get("/api/status", async (): Promise<StatusReport> => {
     const [match, live, requests, lines] = await Promise.all([
-      getMatch(db, DEMO_MATCH_ID),
-      hub.report(DEMO_MATCH_ID),
+      getMatch(db, DEMO_MATCH.id),
+      hub.report(DEMO_MATCH.id),
       requestsToday(db),
       guard.report(),
     ]);

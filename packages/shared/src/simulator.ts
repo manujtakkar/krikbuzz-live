@@ -1,7 +1,7 @@
 import { currentInnings, nextBallPosition } from "./engine";
 import { createRng, pick, pickWeighted, type Rng } from "./random";
 import { chooseShot } from "./shots";
-import { getTeam } from "./teams";
+import { getTeam } from "./matches";
 import {
   BALLS_PER_OVER,
   MAX_OVERS_PER_BOWLER,

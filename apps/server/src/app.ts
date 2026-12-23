@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Redis } from "ioredis";
-import { MATCH_SCRIPTS, type BroadcastMessage } from "@krikbuzz/shared";
+import { MATCHES, type BroadcastMessage } from "@krikbuzz/shared";
 import { createLlm } from "./ai";
 import { AiCache } from "./ai/cache";
 import { GuardLog } from "./ai/guardLog";
@@ -27,10 +27,11 @@ import { simulateRoutes } from "./routes/simulate";
 import { statusRoutes } from "./routes/status";
 import { webRoutes } from "./routes/web";
 import { AuthService } from "./services/auth";
+import { everyRound } from "./services/ballSources";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
 import { CommentaryService } from "./services/commentary";
 import { summariseInnings } from "./services/inningsSummary";
-import { DEMO_MATCH_ID, ensureMatch, forgetOldBalls, getMatch } from "./services/matches";
+import { ensureMatch, forgetOldBalls, listMatches } from "./services/matches";
 import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
@@ -41,7 +42,7 @@ const WARM_INTERVAL_MS = 10 * 60_000;
 export const WARM_PAUSE_MS = 20_000;
 
 export interface AppOptions {
-  /** Starts the timer that bowls the demo match. Tests turn it off and bowl by hand. */
+  /** Starts the timers that bowl the matches. Tests turn them off and bowl by hand. */
   autoBowl?: boolean;
   hub?: HubOptions;
   /** Replaces the providers chosen from the environment. Tests always pass a fake or none. */
@@ -76,8 +77,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   const redis: Redis[] = [];
   let bus: EventBus = new MemoryBus();
-  let lease: Lease = new LocalLease();
-  let warmLease: Lease = new LocalLease();
+  let leaseOn = (_job: string, _ttlMs: number): Lease => new LocalLease();
   let limiter: RateLimiter = new MemoryRateLimiter();
   if (env.REDIS_URL) {
     // A subscribed connection cannot run other commands, so pub/sub needs its own.
@@ -85,15 +85,15 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     const subscriber = connectRedis(env.REDIS_URL, log);
     redis.push(commands, subscriber);
     bus = new RedisBus(commands, subscriber, log);
-    lease = new RedisLease(commands, "krikbuzz:runner", 2_000);
-    warmLease = new RedisLease(commands, "krikbuzz:warm", 120_000);
+    leaseOn = (job, ttlMs) => new RedisLease(commands, `krikbuzz:${job}`, ttlMs);
     limiter = new RedisRateLimiter(commands, log);
   }
 
-  const hub = new Hub(db, bus, log, { maxSockets: env.MAX_SOCKETS, ...options.hub });
+  const quietMs = () => env.BALL_INTERVAL_MS + 250;
+  const hub = new Hub(db, bus, log, { maxSockets: env.MAX_SOCKETS, quietMs, ...options.hub });
   attachWebSocket(http.server, hub);
 
-  await ensureMatch(db, DEMO_MATCH_ID, "Floodlit T20: Lynx v Herons");
+  for (const { id, title } of MATCHES) await ensureMatch(db, id, title);
 
   /** Runs work that nothing waits for, and logs its errors. */
   function background(work: Promise<unknown>, failure: string): void {
@@ -151,12 +151,10 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     }
   }
 
-  const runner = new MatchRunner(
-    (minGapMs) => bowl(DEMO_MATCH_ID, { minGapMs }),
-    lease,
-    env.BALL_INTERVAL_MS,
-    log,
-  );
+  const runners = MATCHES.map(({ id }) => {
+    const lease = leaseOn(`runner:${id}`, 2_000);
+    return new MatchRunner(id, (minGapMs) => bowl(id, { minGapMs }), lease, env.BALL_INTERVAL_MS, log);
+  });
   const auth = new AuthService(db, limiter, env.JWT_SECRET);
   if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD) await auth.ensureAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
 
@@ -182,19 +180,16 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   // Start only when everything is ready, so the first ball finds every listener in place.
   let warmTimer: NodeJS.Timeout | undefined;
   if (options.autoBowl ?? true) {
-    runner.start();
+    for (const runner of runners) runner.start();
     if (env.COMMENTARY_WARMING) warmTimer = keepCommentaryWarm();
   }
 
   /** Fills the commentary cache now, and looks again later in case the budget ran out part-way. */
   function keepCommentaryWarm(): NodeJS.Timeout {
+    const lease = leaseOn("warm", 120_000);
     const run = async () => {
-      const { round } = await getMatch(db, DEMO_MATCH_ID);
-      const result = await commentary.warm({
-        firstScript: (round - 1) % MATCH_SCRIPTS.length,
-        pauseMs: WARM_PAUSE_MS,
-        lease: warmLease,
-      });
+      const rounds = everyRound(await listMatches(db));
+      const result = await commentary.warm(rounds, { pauseMs: WARM_PAUSE_MS, lease });
       log.info(result, "Commentary cache checked");
     };
     background(run(), "Warming the commentary cache failed");
@@ -210,7 +205,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     async close() {
       clearInterval(warmTimer);
       commentary.stop();
-      await runner.stop();
+      await Promise.all(runners.map((runner) => runner.stop()));
       hub.close();
       await http.close();
       await bus.close();

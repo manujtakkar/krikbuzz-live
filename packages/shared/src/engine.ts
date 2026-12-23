@@ -1,4 +1,4 @@
-import { getPlayer, getTeam, otherTeam } from "./teams";
+import { getPlayer, getTeam, otherTeam } from "./matches";
 import {
   BALLS_PER_OVER,
   MAX_OVERS_PER_BOWLER,
