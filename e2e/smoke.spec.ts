@@ -381,6 +381,32 @@ test("answers a question asked by voice", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Answers" })).toContainText(/is the top scorer with \d+/);
 });
 
+test("says so when speech does not work, for example on an iPhone without Dictation", async ({ page }) => {
+  await page.addInitScript(() => {
+    class NotAllowed {
+      onerror?: (event: { error: string }) => void;
+      onend?: () => void;
+      start() {
+        setTimeout(() => {
+          this.onerror?.({ error: "service-not-allowed" });
+          this.onend?.();
+        }, 100);
+      }
+      stop() {}
+    }
+    Object.assign(window, { SpeechRecognition: NotAllowed });
+  });
+  await openLive(page);
+  await signUp(page, "Kabir");
+  await openTab(page, "Ask");
+  await page.getByRole("button", { name: "Speak" }).click();
+  await expect(page.getByText("Speech does not work here.")).toBeInViewport();
+  // Typing still works.
+  await page.getByLabel("Your question").fill("who is the top scorer");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Answers" })).toContainText(/is the top scorer with \d+/);
+});
+
 test("the scorecard draws both innings and every scoring shot", async ({ page }) => {
   await openLive(page);
   await openTab(page, "Scorecard");

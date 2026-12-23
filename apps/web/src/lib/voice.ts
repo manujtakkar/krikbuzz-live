@@ -29,6 +29,13 @@ if (canSpeak) {
   load();
 }
 
+const PROBLEMS: Record<string, string> = {
+  "no-speech": "That was not heard clearly. Try again, or type your question.",
+  "not-allowed": "The microphone is blocked. Allow it in your browser settings, or type your question.",
+  // Some iPhones say this in an app on the Home Screen, and all do when Dictation is turned off.
+  "service-not-allowed": "Speech does not work here. Open the page in your browser, or type your question.",
+};
+
 /** Listens for one question. Returns a function that stops listening. */
 export function listen(handlers: {
   onText(text: string): void;
@@ -40,12 +47,7 @@ export function listen(handlers: {
   recognition.interimResults = false;
   recognition.onresult = (event) => handlers.onText(event.results[0]![0].transcript);
   recognition.onerror = ({ error }) => {
-    if (error === "aborted") return;
-    handlers.onError(
-      error === "not-allowed"
-        ? "The microphone is blocked. Allow it in your browser settings, or type your question."
-        : "That was not heard clearly. Try again, or type your question.",
-    );
+    if (error !== "aborted") handlers.onError(PROBLEMS[error] ?? PROBLEMS["no-speech"]!);
   };
   recognition.onend = handlers.onEnd;
   recognition.start();
