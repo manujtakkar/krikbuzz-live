@@ -572,6 +572,33 @@ test("a full server is never shown as live", async ({ page }) => {
   await expect(status(page)).toHaveText("Connecting");
 });
 
+test("the newest ball of a long over is in view at every size", async ({ page, request }) => {
+  await openLive(page);
+  const headers = await adminHeaders(request);
+  const balls = page.getByRole("list", { name: "Balls this over" }).getByRole("listitem");
+  // A wide is not one of the six, so an over can have any number of them.
+  const data = { count: 6, outcome: "wide" };
+  await expect
+    .poll(async () => {
+      await request.post("/api/matches/demo/simulate", { headers, data });
+      return balls.count();
+    })
+    .toBeGreaterThan(11);
+  // Without a network the page keeps this over, although the match goes on.
+  await page.context().setOffline(true);
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [1024, 768],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(balls.first()).toBeInViewport({ ratio: 1 });
+    await expect(balls.last()).not.toBeInViewport();
+    await expectAccessible(page, `a long over at ${width} by ${height}`);
+  }
+});
+
 for (const [name, viewport, path] of [
   ["small phone", { width: 320, height: 568 }, "/"],
   ["phone", { width: 360, height: 740 }, "/m/ind-sa-2024"],
