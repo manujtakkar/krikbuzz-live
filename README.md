@@ -35,6 +35,7 @@ A live cricket match centre for the phone, with several matches at once. Every b
 | Live link, 50 clients for 60 seconds, with four matches running | All 1,200 deliveries, in order, at most 62 ms after the first client and 234 ms after the server wrote the ball |
 | Live link, back after 8 seconds without network                 | All missed balls in order, 31 ms after the connection opened                                                    |
 | One server with 1 CPU and 512 MB of memory                      | 25,000 fans at once. The last one had each ball after 223 ms                                                    |
+| 20 clients read all of 250,000 balls while 50 fans watch        | All complete and in order. Live balls took 77 ms at most, and the server used 153 MB                            |
 | 3,000 fans predict at the same time                             | 1,100 predictions a second, and never more than 2.6 seconds between two balls                                   |
 | Redis is frozen for 9 seconds                                   | The match goes on, with 2.5 seconds between two balls at most and none lost                                     |
 | The server that runs the match is killed just before a ball     | Another one bowls it, with 2.5 seconds between two balls at most in 5 tries                                     |
@@ -46,7 +47,7 @@ A live cricket match centre for the phone, with several matches at once. Every b
 | Requirement                                                                 | See it                                                                                               | Tests                                                                                                     |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Accounts, with roles checked on the server                                  | Sign up. `/simulate` answers 403 to a fan                                                            | [auth](apps/server/test/auth.test.ts)                                                                     |
-| Every delivery stored with a number, and a correct scoreboard               | [The balls](https://krikbuzz-live-production-ffdae962.up.railway.app/api/matches/demo/balls?since=0) | [engine](packages/shared/test/engine.test.ts), [200 full matches](packages/shared/test/simulator.test.ts) |
+| Every delivery stored with a number, and a correct scoreboard               | [The balls](https://krikbuzz-live-production-ffdae962.up.railway.app/api/matches/demo/balls?last=30) | [engine](packages/shared/test/engine.test.ts), [200 full matches](packages/shared/test/simulator.test.ts) |
 | Every ball to every client within a second, and replay after a lost network | "Fill the ground" and "Lose the network"                                                             | [realtime](apps/server/test/realtime.test.ts), `npm run loadtest`                                         |
 | Predictions: locked at the start of the over, one per fan, live leaderboard | Predict, and "Tap ten times"                                                                         | [predictions](apps/server/test/predictions.test.ts)                                                       |
 | Chat: realtime, 5 messages in 10 seconds, moderated                         | Chat. A sixth message gets 429, a rude one 422                                                       | [chat](apps/server/test/chat.test.ts), [moderation](apps/server/test/moderation.test.ts)                  |
@@ -132,7 +133,7 @@ Everything is optional in development. An empty value counts as not set.
 | `BALL_INTERVAL_MS`                                       | `2200`         | Time between balls, 200 to 3000                                                                            |
 | `REPLAY_INTERVAL_MS`                                     | `5000`         | Time between two balls of a real match that is played again                                                |
 | `MAX_SOCKETS`                                            | `25000`        | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
-| `KEEP_BALLS`                                             | `150000`       | Older balls of a match are deleted, so the disk never fills up. This is 4 days or more                     |
+| `KEEP_DAYS`                                              | `7`            | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB         |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`                         | none           | AI providers. Gemini is tried first                                                                        |
 | `GEMINI_MODEL`, `GROQ_MODEL`                             | automatic      | Leave empty to pick from the provider's current model list                                                 |
 | `AI_PER_MINUTE`                                          | `12`           | Most AI requests per minute, shared by all features and instances                                          |
@@ -171,7 +172,7 @@ The live app runs on Railway with Postgres and Redis, and each push to `main` up
 
 - **No match here is being played right now.** The demo match is simulated from four scripts in a loop. The real matches are replays, and the app says so. Balls from a match in progress need a paid feed.
 - **Most AI commentary is written ahead.** The matches repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
-- **Balls are kept for 4 days or more.** `since=0` starts at the previous match, so that a new viewer does not have to load all of them.
+- **Balls are kept for a week.** Then they are deleted, so that the disk never fills up. `KEEP_DAYS` changes this.
 - **PGlite is for one instance.** Use Postgres in production.
 - **Without Redis, run one instance.** Two would each serve only their own balls quickly and would repair the rest from the database.
 - **One Redis per deployment.** Two deployments that share one Redis would compete for the same ball timer.

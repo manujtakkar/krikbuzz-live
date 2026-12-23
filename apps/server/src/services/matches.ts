@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, lt, lte, min } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, lte } from "drizzle-orm";
 import {
   ballLabel,
   formatBallNumber,
@@ -14,8 +14,8 @@ import { balls, matches } from "../db/schema";
 import { matchNotFound } from "../errors";
 import { sourceOf } from "./ballSources";
 
-/** Balls read per query when streaming history. */
-export const PAGE_SIZE = 500;
+/** Balls read per query when filling a gap. */
+const PAGE_SIZE = 500;
 
 export type MatchRow = typeof matches.$inferSelect;
 export type BallRow = typeof balls.$inferSelect;
@@ -45,20 +45,6 @@ export async function requireMatch(db: DbOrTx, id: string): Promise<void> {
 export async function listMatches(db: Db): Promise<MatchRow[]> {
   const rows = await db.select().from(matches);
   return MATCHES.flatMap(({ id }) => rows.filter((row) => row.id === id));
-}
-
-/**
- * Where `since=0` starts: just before the first ball of the previous match. A viewer who has nothing
- * gets one or two matches, not days of history. The start only moves when a new match begins, so
- * everyone who joins around the same time gets the same balls.
- */
-export async function startForNewViewer(db: DbOrTx, matchId: string): Promise<number> {
-  const { round } = await getMatch(db, matchId);
-  const [first] = await db
-    .select({ seq: min(balls.seq) })
-    .from(balls)
-    .where(and(eq(balls.matchId, matchId), gte(balls.round, round - 1)));
-  return (first?.seq ?? 1) - 1;
 }
 
 /** Every ball of one match, or of one innings of it, oldest first. */

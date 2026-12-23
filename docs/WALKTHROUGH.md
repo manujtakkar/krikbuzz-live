@@ -36,12 +36,14 @@ Every ball has a number, `seq`, that goes up by one and never resets. So "what d
 1. The phone loses its connection. `reconnectLater()` in [matchFeed.ts](../apps/web/src/lib/matchFeed.ts) waits a moment. The wait doubles each time and is random, so thousands of phones do not come back in the same instant (`backoffDelay()` in [backoff.ts](../apps/web/src/lib/backoff.ts)).
 2. It connects again with the last number it has: `/ws?matchId=demo&since=1234`.
 3. The server **first** adds the socket to the room, in "replay" mode. New balls for it now go into a buffer (`Hub.connect()` and `broadcast()` in [hub.ts](../apps/server/src/realtime/hub.ts)).
-4. The server sends every ball after 1234, in order, 200 at a time (`Room.replay()`). They come from memory if they are among the last 1000, and from Postgres otherwise (`ballsAfter()`).
+4. The server sends every ball after 1234, in order, 200 at a time (`Room.replay()`). They come from memory if they are among the last 1000, and from Postgres otherwise (`ballsAfter()`). The next 200 follow only when these have left the server.
 5. It sends the buffered balls, skipping any that were already sent (`flushBuffer()`).
 6. The socket switches to live.
 7. The app adds up what was missed and says it: "You missed 4 balls. 7 runs, 1 wicket." (`sumUpMissed()` in [feed.ts](../apps/web/src/lib/feed.ts)).
 
 **Why this order matters.** If we read the old balls first and registered afterwards, a ball bowled between the two steps would be lost. Registering first means it lands in the buffer.
+
+**What if someone asks for everything?** `since=0` returns every stored ball, which can be 275,000. All who read old balls share one reader (`BallHistory` in [history.ts](../apps/server/src/services/history.ts)). It reads one chunk at a time and lets the live match go first in between. We tested it with 250,000 balls: 20 clients read all of them at once on a server with 1 CPU and 512 MB, and the 50 fans who watched live had every ball within 77 ms.
 
 **A second safety net.** Redis can lose a message. The server remembers the last number it sent to each socket. If the next ball is not exactly one higher, it reads the missing ones from the database first. If the bus goes quiet altogether, `sweep()` looks in the database four times a second.
 

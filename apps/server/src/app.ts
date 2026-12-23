@@ -30,12 +30,14 @@ import { AuthService } from "./services/auth";
 import { everyRound } from "./services/ballSources";
 import { bowlNextBall, type BowledBall, type BowlOptions, type NotDueYet } from "./services/bowling";
 import { CommentaryService } from "./services/commentary";
+import { BallHistory } from "./services/history";
 import { summariseInnings } from "./services/inningsSummary";
-import { ensureMatch, forgetOldBalls, listMatches } from "./services/matches";
+import { ensureMatch, forgetOldBalls, getBallsAfter, listMatches } from "./services/matches";
 import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
 
+const DAY_MS = 24 * 60 * 60_000;
 /** When everything is stored, a run is only a few reads from the database. */
 const WARM_INTERVAL_MS = 10 * 60_000;
 /** At most 6 calls a minute, retries included. */
@@ -96,7 +98,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   }
 
   const quietMs = (matchId: string) => intervalOf(matchId) + 250;
-  const hub = new Hub(db, bus, log, { maxSockets: env.MAX_SOCKETS, quietMs, ...options.hub });
+  const history = new BallHistory((matchId, since, limit) => getBallsAfter(db, matchId, since, { limit }));
+  const hub = new Hub(db, history, bus, log, { maxSockets: env.MAX_SOCKETS, quietMs, ...options.hub });
   attachWebSocket(http.server, hub);
 
   for (const { id, title } of MATCHES) await ensureMatch(db, id, title);
@@ -147,7 +150,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     if (innings.complete) {
       const deps = { db, llm, cache, guard, log, publish };
       background(summariseInnings(deps, ball.matchId, ball.round, innings, state), "Innings summary failed");
-      const upTo = ball.seq - env.KEEP_BALLS;
+      const upTo = ball.seq - Math.ceil((env.KEEP_DAYS * DAY_MS) / intervalOf(ball.matchId));
       background(forgetOldBalls(db, ball.matchId, upTo), "Could not delete old balls");
     }
     if (settled) {
@@ -167,7 +170,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const guards = createGuards(http, auth);
   healthRoutes(http);
   authRoutes(http, auth, guards);
-  matchRoutes(http, db);
+  matchRoutes(http, db, history);
   predictionRoutes(http, db, guards);
   simulateRoutes(http, db, guards, async (matchId, outcome) => {
     const result = await bowl(matchId, { outcome });

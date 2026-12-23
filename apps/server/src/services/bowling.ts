@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import {
   applyBall,
-  currentInnings,
   type BallMessage,
+  type Delivery,
   type ForcedOutcome,
   type InningsState,
   type MatchState,
@@ -13,7 +13,7 @@ import { takeMatch } from "../db/locks";
 import { balls, matches } from "../db/schema";
 import { matchNotFound } from "../errors";
 import { sourceOf } from "./ballSources";
-import { toBallMessage } from "./matches";
+import { toBallMessage, type BallRow } from "./matches";
 import { settlePredictions } from "./predictions";
 
 export interface BowlOptions {
@@ -69,41 +69,40 @@ export async function bowlNextBall(
     const innings = state.innings[delivery.innings - 1]!;
     const seq = match.lastSeq + 1;
 
-    const [row] = await tx
-      .insert(balls)
-      .values({
-        matchId,
-        seq,
-        round,
-        innings: delivery.innings,
-        over: delivery.over,
-        ballInOver: delivery.ballInOver,
-        battingTeamId: currentInnings(before).battingTeamId,
-        strikerId: delivery.strikerId,
-        nonStrikerId: delivery.nonStrikerId,
-        bowlerId: delivery.bowlerId,
-        batRuns: delivery.batRuns,
-        boundary: delivery.boundary,
-        extraType: delivery.extraType,
-        extraRuns: delivery.extraRuns,
-        freeHit: delivery.freeHit,
-        wicketKind: delivery.wicket?.kind,
-        playerOutId: delivery.wicket?.playerOutId,
-        fielderId: delivery.wicket?.fielderId,
-        stroke: delivery.shot?.stroke,
-        zone: delivery.shot?.zone,
-        scoreRuns: innings.runs,
-        scoreWickets: innings.wickets,
-        scoreLegalBalls: innings.legalBalls,
-        ts: now,
-      })
-      .returning();
+    const row = toBallRow({ matchId, seq, round, ts: now }, delivery, innings);
+    await tx.insert(balls).values(row);
     const settled = await settlePredictions(tx, matchId, round, innings);
     await tx
       .update(matches)
       .set({ round, lastSeq: seq, state, lastBallAt: now })
       .where(eq(matches.id, matchId));
 
-    return { ball: toBallMessage(row!), state, innings, settled };
+    return { ball: toBallMessage(row), state, innings, settled };
   });
+}
+
+/** How a delivery is stored. `innings` is its innings with this ball counted. */
+export function toBallRow(
+  where: Pick<BallRow, "matchId" | "seq" | "round" | "ts">,
+  delivery: Delivery,
+  innings: InningsState,
+): BallRow {
+  const { shot, wicket, ...ball } = delivery;
+  return {
+    ...where,
+    ...ball,
+    battingTeamId: innings.battingTeamId,
+    wicketKind: wicket?.kind ?? null,
+    playerOutId: wicket?.playerOutId ?? null,
+    fielderId: wicket?.fielderId ?? null,
+    stroke: shot?.stroke ?? null,
+    zone: shot?.zone ?? null,
+    scoreRuns: innings.runs,
+    scoreWickets: innings.wickets,
+    scoreLegalBalls: innings.legalBalls,
+    commentary: null,
+    commentarySource: null,
+    commentaryHi: null,
+    commentaryHiSource: null,
+  };
 }

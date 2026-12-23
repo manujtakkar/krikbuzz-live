@@ -5,15 +5,13 @@ import { matchOfTeam, otherTeam, scoreOf } from "@krikbuzz/shared";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { parse } from "../http";
+import type { BallHistory } from "../services/history";
 import {
-  getBallsAfter,
   getLastBalls,
   getMatch,
   getRoundBalls,
   listMatches,
-  PAGE_SIZE,
   requireMatch,
-  startForNewViewer,
   toStateMessage,
   type MatchRow,
 } from "../services/matches";
@@ -35,7 +33,7 @@ const ballsQuery = z.object({
   innings: z.enum(["1", "2"]).optional(),
 });
 
-export function matchRoutes(app: FastifyInstance, db: Db): void {
+export function matchRoutes(app: FastifyInstance, db: Db, history: BallHistory): void {
   app.get("/api/matches", async () => ({ matches: (await listMatches(db)).map(toMatchSummary) }));
 
   app.get<MatchParams>("/api/matches/:id", async (request) => {
@@ -53,8 +51,7 @@ export function matchRoutes(app: FastifyInstance, db: Db): void {
     }
     if (round) return { balls: await getRoundBalls(db, id, round, innings && (Number(innings) as 1 | 2)) };
 
-    const start = since === 0 ? await startForNewViewer(db, id) : since;
-    const json = Readable.from(streamBalls(db, id, start));
+    const json = Readable.from(streamBalls(history, id, since));
     void reply.type("application/json").header("vary", "accept-encoding");
     if (!/\bgzip\b/.test(request.headers["accept-encoding"] ?? "")) return reply.send(json);
     // Balls repeat the same fields, so this makes them about 15 times smaller.
@@ -62,19 +59,16 @@ export function matchRoutes(app: FastifyInstance, db: Db): void {
   });
 }
 
-/** Writes `{"balls":[...]}` a page at a time, so a long history never blocks live delivery. */
-async function* streamBalls(db: Db, matchId: string, since: number): AsyncGenerator<string> {
+/** Writes `{"balls":[...]}` a chunk at a time, and reads the next chunk only when this one has been sent. */
+async function* streamBalls(history: BallHistory, matchId: string, since: number): AsyncGenerator<string> {
   yield '{"balls":[';
-  let cursor = since;
-  let isFirst = true;
-  for (;;) {
-    const page = await getBallsAfter(db, matchId, cursor);
-    if (page.length > 0) {
-      yield (isFirst ? "" : ",") + page.map((ball) => JSON.stringify(ball)).join(",");
-      isFirst = false;
-      cursor = page.at(-1)!.seq;
-    }
-    if (page.length < PAGE_SIZE) break;
+  let separator = "";
+  for (let last = since; ;) {
+    const chunk = await history.after(matchId, last);
+    if (chunk.length === 0) break;
+    yield separator + chunk.map((ball) => ball.json).join(",");
+    separator = ",";
+    last = chunk.at(-1)!.seq;
   }
   yield "]}";
 }

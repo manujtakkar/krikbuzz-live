@@ -71,7 +71,8 @@ describe("old balls", () => {
   });
 
   it("are deleted at the end of an innings, and a fan from long ago gets all that is left", async () => {
-    const server = await startTestApp({ env: { KEEP_BALLS: "2000" } });
+    // 0.05 days with a ball every 2.2 seconds are 1,964 balls.
+    const server = await startTestApp({ env: { KEEP_DAYS: "0.05" } });
     const { db } = server.database;
     const matchId = await server.newMatch();
     await server.bowlMany(matchId, 5);
@@ -216,19 +217,18 @@ describe("REST", () => {
     expect(seqs(last.body.balls)).toEqual(range(491, 520));
   });
 
-  it("starts since=0 at the previous match, and can still read every match ever bowled", async () => {
+  it("returns every ball of every match for since=0, or one match, or one innings", async () => {
     const matchId = await app.newMatch();
     const path = `/api/matches/${matchId}/balls`;
     const bowled = [await app.bowlBall(matchId)];
     while (bowled.at(-1)!.round < 3) bowled.push(await app.bowlBall(matchId));
-    const bowledIn = (...rounds: number[]) => seqs(bowled.filter((ball) => rounds.includes(ball.round)));
 
     for (const query of ["", "?since=0"]) {
       const { body } = await request(app, "GET", path + query);
-      expect(seqs(body.balls)).toEqual(bowledIn(2, 3));
+      expect(seqs(body.balls)).toEqual(range(1, bowled.length));
     }
     const first = await request(app, "GET", `${path}?round=1`);
-    expect(seqs(first.body.balls)).toEqual(bowledIn(1));
+    expect(seqs(first.body.balls)).toEqual(seqs(bowled.filter((ball) => ball.round === 1)));
     const chase = await request(app, "GET", `${path}?round=1&innings=2`);
     expect(seqs(chase.body.balls)).toEqual(
       seqs(bowled.filter((ball) => ball.round === 1 && ball.innings === 2)),

@@ -68,7 +68,11 @@ export async function openDatabase(options: { url?: string; dataDir?: string }):
   }
 
   if (options.dataDir) mkdirSync(options.dataDir, { recursive: true });
-  const client = await PGlite.create(options.dataDir);
+  // PGlite reserves 128 MB for this buffer. A quarter is as fast here, and the whole server fits in 450 MB.
+  const client = await PGlite.create({
+    dataDir: options.dataDir,
+    postgresqlconf: ["shared_buffers = '32MB'"],
+  });
   const db = drizzlePglite(client, { schema });
   await migratePglite(db, folder);
   return { db, ballDb: db, kind: "pglite", close: () => client.close() };

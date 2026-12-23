@@ -38,23 +38,13 @@ describe("connecting", () => {
     socket.close();
   });
 
-  it("sends the match from its first ball for since=0", async () => {
+  it("sends every stored ball for since=0, also those of earlier matches", async () => {
     const matchId = await app.newMatch();
-    await app.bowlMany(matchId, 25);
+    let last = await app.bowlBall(matchId);
+    while (last.round < 3) last = await app.bowlBall(matchId);
     const socket = await TestSocket.open(app, matchId, 0);
-    await socket.waitForSeq(25);
-    expect(socket.seqs).toEqual(range(1, 25));
-    socket.close();
-  });
-
-  it("starts since=0 at the previous match, so days of history cannot flood a new viewer", async () => {
-    const matchId = await app.newMatch();
-    const bowled = [await app.bowlBall(matchId)];
-    while (bowled.at(-1)!.round < 3) bowled.push(await app.bowlBall(matchId));
-    const last = bowled.at(-1)!.seq;
-    const socket = await TestSocket.open(app, matchId, 0);
-    await socket.waitForSeq(last);
-    expect(socket.seqs).toEqual(range(bowled.find((ball) => ball.round === 2)!.seq, last));
+    await socket.waitForSeq(last.seq);
+    expect(socket.seqs).toEqual(range(1, last.seq));
     socket.close();
   });
 

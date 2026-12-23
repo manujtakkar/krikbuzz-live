@@ -12,7 +12,8 @@ import type { Db } from "../db/client";
 import { HttpError } from "../errors";
 import type { BusMessage, EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
-import { getBallsAfter, getMatch, listMatches, startForNewViewer, toStateMessage } from "../services/matches";
+import { toFrame, type BallHistory } from "../services/history";
+import { getBallsAfter, getMatch, listMatches, toStateMessage } from "../services/matches";
 import { Crowd, readWave } from "./crowd";
 import { DeliveryTimes } from "./deliveryTimes";
 
@@ -71,6 +72,7 @@ class Room {
   constructor(
     readonly matchId: string,
     private readonly db: Db,
+    private readonly history: BallHistory,
     private readonly log: Logger,
     instanceId: string,
   ) {
@@ -131,11 +133,9 @@ class Room {
   /** The next chunk of balls after `since`: from memory when possible, otherwise from Postgres. */
   async ballsAfter(since: number): Promise<Frame[]> {
     const first = this.ring[0]?.seq;
-    if (first != null && since >= first - 1) {
-      const start = since - first + 1;
-      return this.ring.slice(start, start + REPLAY_CHUNK);
-    }
-    return (await getBallsAfter(this.db, this.matchId, since, { limit: REPLAY_CHUNK })).map(toFrame);
+    if (first == null || since < first - 1) return this.history.after(this.matchId, since);
+    const start = since - first + 1;
+    return this.ring.slice(start, start + REPLAY_CHUNK);
   }
 
   private enqueue(task: () => Promise<void>): void {
@@ -247,8 +247,6 @@ class Room {
   }
 }
 
-const toFrame = (ball: BallMessage): Frame => ({ seq: ball.seq, json: JSON.stringify(ball) });
-
 /** Owns every WebSocket on this instance. */
 export class Hub {
   readonly instanceId = randomUUID();
@@ -265,6 +263,7 @@ export class Hub {
 
   constructor(
     private readonly db: Db,
+    private readonly history: BallHistory,
     private readonly bus: EventBus,
     private readonly log: Logger,
     options: HubOptions = {},
@@ -338,9 +337,7 @@ export class Hub {
       if (scores) socket.send(scores);
       if (room.crowd.latest) socket.send(JSON.stringify(room.crowd.latest));
       // No `since` means live only. A `since` from the future is treated the same way.
-      let start = since === null ? Infinity : Number(since);
-      if (start === 0) start = await startForNewViewer(this.db, matchId);
-      client.lastSentSeq = Math.min(start, state.lastSeq);
+      client.lastSentSeq = Math.min(since === null ? Infinity : Number(since), state.lastSeq);
       await room.replay(client);
     } catch (error) {
       this.log.warn({ err: error, matchId }, "Dropped a socket during replay");
@@ -406,7 +403,7 @@ export class Hub {
 
   private async createRoom(matchId: string): Promise<Room> {
     await getMatch(this.db, matchId); // Throws a 404 before anything is allocated.
-    const room = new Room(matchId, this.db, this.log, this.instanceId);
+    const room = new Room(matchId, this.db, this.history, this.log, this.instanceId);
     const early: BusMessage[] = [];
     let isLoaded = false;
     await this.bus.subscribe(matchId, (message) => (isLoaded ? room.receive(message) : early.push(message)));
