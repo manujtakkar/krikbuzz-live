@@ -29,6 +29,13 @@
       "when": 1798041832461,
       "tag": "0003_push_per_match",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798047069476,
+      "tag": "0004_ai_usage_per_provider",
+      "breakpoints": true
     }
   ]
 }

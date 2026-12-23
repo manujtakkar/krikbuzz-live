@@ -119,28 +119,29 @@ NODE_ENV=production JWT_SECRET=$(openssl rand -hex 32) npm start
 
 Everything is optional in development. An empty value counts as not set.
 
-| Variable                                                 | Default        | Purpose                                                                                                    |
-| -------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                               | `development`  | Set to `production` when deployed                                                                          |
-| `PORT`                                                   | `3000`         | Port for the API, WebSocket and web app                                                                    |
-| `LOG_LEVEL`                                              | `info`         | Log detail                                                                                                 |
-| `DATABASE_URL`                                           | none           | Postgres. Without it, PGlite (an embedded Postgres) is used                                                |
-| `DATA_DIR`                                               | `.data/pglite` | Where PGlite keeps its files                                                                               |
-| `REDIS_URL`                                              | none           | Redis. Needed only to run more than one instance                                                           |
-| `JWT_SECRET`                                             | none           | **Required in production**, at least 32 characters                                                         |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                          | none           | The admin account, created or updated at startup                                                           |
-| `TRUST_PROXY`                                            | `false`        | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                   |
-| `BALL_INTERVAL_MS`                                       | `2200`         | Time between balls, 200 to 3000                                                                            |
-| `REPLAY_INTERVAL_MS`                                     | `5000`         | Time between two balls of a real match that is played again                                                |
-| `MAX_SOCKETS`                                            | `25000`        | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
-| `KEEP_DAYS`                                              | `7`            | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB         |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`                         | none           | AI providers. Gemini is tried first                                                                        |
-| `GEMINI_MODEL`, `GROQ_MODEL`                             | automatic      | Leave empty to pick from the provider's current model list                                                 |
-| `AI_PER_MINUTE`                                          | `12`           | Most AI requests per minute, shared by all features and instances                                          |
-| `AI_DAILY_BUDGET`                                        | `450`          | Most AI requests per day, shared in the same way                                                           |
-| `AI_RESERVED_PER_DAY`                                    | `250`          | The part of the daily budget that only moderation and Ask may use                                          |
-| `COMMENTARY_WARMING`                                     | `false`        | Writes commentary for the coming matches in the background. Set to `true` on the live app only             |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | none           | Wicket alerts. Make the keys with `npm run vapid:generate`. The subject is a `mailto:` or `https:` address |
+| Variable                                                        | Default         | Purpose                                                                                                    |
+| --------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                      | `development`   | Set to `production` when deployed                                                                          |
+| `PORT`                                                          | `3000`          | Port for the API, WebSocket and web app                                                                    |
+| `LOG_LEVEL`                                                     | `info`          | Log detail                                                                                                 |
+| `DATABASE_URL`                                                  | none            | Postgres. Without it, PGlite (an embedded Postgres) is used                                                |
+| `DATA_DIR`                                                      | `.data/pglite`  | Where PGlite keeps its files                                                                               |
+| `REDIS_URL`                                                     | none            | Redis. Needed only to run more than one instance                                                           |
+| `JWT_SECRET`                                                    | none            | **Required in production**, at least 32 characters                                                         |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                 | none            | The admin account, created or updated at startup                                                           |
+| `TRUST_PROXY`                                                   | `false`         | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                   |
+| `BALL_INTERVAL_MS`                                              | `2200`          | Time between balls, 200 to 3000                                                                            |
+| `REPLAY_INTERVAL_MS`                                            | `5000`          | Time between two balls of a real match that is played again                                                |
+| `MAX_SOCKETS`                                                   | `25000`         | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
+| `KEEP_DAYS`                                                     | `7`             | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB         |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`                                | none            | AI providers, each optional. Groq takes over when Gemini fails or is at its limit                          |
+| `GEMINI_MODEL`, `GROQ_MODEL`                                    | automatic       | Leave empty to pick from the provider's current model list                                                 |
+| `AI_PER_MINUTE`                                                 | `12`            | Most requests to Gemini per minute, shared by all features and instances                                   |
+| `AI_DAILY_BUDGET`                                               | `450`           | Most requests to Gemini per day, shared in the same way                                                    |
+| `AI_RESERVED_PER_DAY`                                           | `250`           | The part of the daily budget that only moderation and Ask may use                                          |
+| `GROQ_PER_MINUTE`, `GROQ_DAILY_BUDGET`, `GROQ_RESERVED_PER_DAY` | `8`, `90`, `60` | The same three limits for Groq                                                                             |
+| `COMMENTARY_WARMING`                                            | `false`         | Writes commentary for the coming matches in the background. Set to `true` on the live app only             |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`        | none            | Wicket alerts. Make the keys with `npm run vapid:generate`. The subject is a `mailto:` or `https:` address |
 
 ## Tests
 

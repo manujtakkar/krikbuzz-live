@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, sum } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { aiUsage } from "../db/schema";
 import type { RateLimiter } from "../infra/rateLimiter";
@@ -22,7 +22,8 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 const LOOK_AGAIN_MS = 5 * MINUTE_MS;
 
 /**
- * The one gate in front of every AI request. All features share a limit per minute and per day.
+ * The one gate in front of every request to an AI provider. All features share its limit per minute and per
+ * day.
  * Commentary and summaries run in the background, so they get at most half of each minute and never
  * the reserved part of the day.
  *
@@ -34,6 +35,7 @@ export class AiQuota {
   private readonly blockedUntil: Record<Group, number> = { fans: 0, background: 0 };
 
   constructor(
+    private readonly provider: string,
     private readonly db: Db,
     private readonly limiter: RateLimiter,
     private readonly limits: QuotaLimits,
@@ -63,7 +65,7 @@ export class AiQuota {
       { key: `day:${day}`, max: perDay, windowMs: DAY_MS },
     ];
     for (const { key, max, windowMs } of windows) {
-      const result = await this.limiter.hit(`ai:${key}`, { max, windowMs });
+      const result = await this.limiter.hit(`ai:${this.provider}:${key}`, { max, windowMs });
       if (!result.allowed) return this.block(group, result.retryAfterMs);
     }
     return (await this.countInDatabase(group)) || this.block(group, LOOK_AGAIN_MS);
@@ -85,9 +87,9 @@ export class AiQuota {
     const background = isBackground ? 1 : 0;
     const rows = await this.db
       .insert(aiUsage)
-      .values({ day: quotaDay(), requests: 1, background })
+      .values({ day: quotaDay(), provider: this.provider, requests: 1, background })
       .onConflictDoUpdate({
-        target: aiUsage.day,
+        target: [aiUsage.day, aiUsage.provider],
         set: {
           requests: sql`${aiUsage.requests} + 1`,
           background: sql`${aiUsage.background} + ${background}::int`,
@@ -99,9 +101,12 @@ export class AiQuota {
   }
 }
 
-/** AI requests since the daily limit was last reset, over all instances. */
+/** AI requests since the daily limit was last reset, over all providers and instances. */
 export async function requestsToday(db: Db): Promise<number> {
-  const [row] = await db.select().from(aiUsage).where(eq(aiUsage.day, quotaDay()));
+  const [row] = await db
+    .select({ requests: sum(aiUsage.requests).mapWith(Number) })
+    .from(aiUsage)
+    .where(eq(aiUsage.day, quotaDay()));
   return row?.requests ?? 0;
 }
 

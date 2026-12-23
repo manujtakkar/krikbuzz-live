@@ -33,6 +33,10 @@ const envSchema = z
     AI_PER_MINUTE: z.coerce.number().int().min(1).default(12),
     AI_DAILY_BUDGET: z.coerce.number().int().min(0).default(450),
     AI_RESERVED_PER_DAY: z.coerce.number().int().min(0).default(250),
+    /** The free plan of Groq allows 10 a minute and 100 a day. */
+    GROQ_PER_MINUTE: z.coerce.number().int().min(1).default(8),
+    GROQ_DAILY_BUDGET: z.coerce.number().int().min(0).default(90),
+    GROQ_RESERVED_PER_DAY: z.coerce.number().int().min(0).default(60),
     COMMENTARY_WARMING: z.stringbool().default(false),
     VAPID_PUBLIC_KEY: optionalText,
     VAPID_PRIVATE_KEY: optionalText,

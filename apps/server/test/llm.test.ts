@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { ProviderChain } from "../src/ai/chain";
 import type { LlmRequest } from "../src/ai/llm";
 import { pickGeminiModel, pickGroqModel, ProviderError, type Provider } from "../src/ai/providers";
-import { AiQuota, quotaDay } from "../src/ai/quota";
+import { AiQuota, quotaDay, requestsToday } from "../src/ai/quota";
 import { openDatabase, type Database } from "../src/db/client";
 import { aiUsage } from "../src/db/schema";
 import { MemoryRateLimiter } from "../src/infra/rateLimiter";
@@ -30,16 +30,23 @@ function provider(name: string, answer: () => Promise<string>): Provider & { cal
 const fail = (status: number) => async () => {
   throw new ProviderError(status, null, "nope");
 };
-const quotaOf = (limits: { perMinute?: number; perDay?: number; reservedPerDay?: number }) =>
-  new AiQuota(database.db, new MemoryRateLimiter(), {
+type Limits = { perMinute?: number; perDay?: number; reservedPerDay?: number };
+const quotaOf = (limits: Limits, name = "a") =>
+  new AiQuota(name, database.db, new MemoryRateLimiter(), {
     perMinute: 1_000,
     perDay: 1_000,
     reservedPerDay: 0,
     ...limits,
   });
+/** Providers in their order, each with a quota of its own. */
+const chainOf = (...providers: [Provider, Limits?][]) =>
+  new ProviderChain(
+    providers.map(([each, limits = {}]) => ({ provider: each, quota: quotaOf(limits, each.name) })),
+    silent,
+  );
 async function chain(...providers: Provider[]) {
   await database.db.delete(aiUsage);
-  return new ProviderChain(providers, quotaOf({ perDay: 100 }), silent);
+  return chainOf(...providers.map((each): [Provider] => [each]));
 }
 
 describe("provider chain", () => {
@@ -72,6 +79,51 @@ describe("provider chain", () => {
       return "ok";
     });
     expect(await (await chain(flaky)).complete(ask)).toBe("ok");
+  });
+
+  it("goes to the next provider for a request that is too large, but keeps the first for smaller ones", async () => {
+    const small = provider("a", async () => "one");
+    const [first, second] = [provider("a", fail(413)), provider("b", async () => "two")];
+    const llm = await chain(first, second);
+    expect(await llm.complete(ask)).toBe("two");
+    expect(first.calls).toBe(1);
+    first.complete = small.complete;
+    expect(await llm.complete(ask)).toBe("one");
+  });
+
+  it("uses the second provider when the first reaches its limit for the day", async () => {
+    await database.db.delete(aiUsage);
+    const [first, second] = [provider("a", async () => "one"), provider("b", async () => "two")];
+    const llm = chainOf([first, { perDay: 2 }], [second, { perDay: 3 }]);
+    const answers: string[] = [];
+    for (let index = 0; index < 5; index++) answers.push(await llm.complete(ask));
+    expect(answers).toEqual(["one", "one", "two", "two", "two"]);
+    // Both are at their limit now, so nobody is asked any more.
+    expect(llm.isAvailable("ask")).toBe(true);
+    await expect(llm.complete(ask)).rejects.toThrow("limit");
+    expect(llm.isAvailable("ask")).toBe(false);
+    expect([first.calls, second.calls]).toEqual([2, 3]);
+    expect(await requestsToday(database.db)).toBe(5);
+  });
+
+  it("uses the second provider when the first reaches its limit for the minute", async () => {
+    await database.db.delete(aiUsage);
+    const [first, second] = [provider("a", async () => "one"), provider("b", async () => "two")];
+    const llm = chainOf([first, { perMinute: 1 }], [second]);
+    expect([await llm.complete(ask), await llm.complete(ask)]).toEqual(["one", "two"]);
+  });
+
+  it("keeps the requests that are reserved for fans at each provider", async () => {
+    await database.db.delete(aiUsage);
+    const [first, second] = [provider("a", async () => "one"), provider("b", async () => "two")];
+    const llm = chainOf(
+      [first, { perDay: 3, reservedPerDay: 2 }],
+      [second, { perDay: 2, reservedPerDay: 1 }],
+    );
+    const commentary: LlmRequest = { ...ask, purpose: "commentary" };
+    expect([await llm.complete(commentary), await llm.complete(commentary)]).toEqual(["one", "two"]);
+    await expect(llm.complete(commentary)).rejects.toThrow("limit");
+    expect(await llm.complete(ask)).toBe("one");
   });
 
   it("keeps the total time limit, even if a provider never answers", async () => {
@@ -131,7 +183,7 @@ describe("AI quota", () => {
 
   it("stops the request before it reaches the provider", async () => {
     const model = provider("a", async () => "one");
-    const llm = new ProviderChain([model], quotaOf({ perDay: 1 }), silent);
+    const llm = chainOf([model, { perDay: 1 }]);
     expect(await llm.complete(ask)).toBe("one");
     await expect(llm.complete(ask)).rejects.toThrow("limit");
     expect(model.calls).toBe(1);

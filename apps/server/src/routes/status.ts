@@ -13,6 +13,7 @@ export function statusRoutes(
   { db, hub, guard, env }: { db: Db; hub: Hub; guard: GuardLog; env: Env },
 ): void {
   app.get("/api/status", async (): Promise<StatusReport> => {
+    const hasGroq = Boolean(env.GROQ_API_KEY);
     const [match, live, requests, lines] = await Promise.all([
       getMatch(db, DEMO_MATCH.id),
       hub.report(DEMO_MATCH.id),
@@ -28,8 +29,8 @@ export function statusRoutes(
       ...live,
       ai: {
         requestsToday: requests,
-        dailyLimit: env.AI_DAILY_BUDGET,
-        reservedForFans: env.AI_RESERVED_PER_DAY,
+        dailyLimit: env.AI_DAILY_BUDGET + (hasGroq ? env.GROQ_DAILY_BUDGET : 0),
+        reservedForFans: env.AI_RESERVED_PER_DAY + (hasGroq ? env.GROQ_RESERVED_PER_DAY : 0),
         ...lines,
       },
     };

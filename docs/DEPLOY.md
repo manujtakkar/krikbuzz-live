@@ -45,6 +45,7 @@ Open the web service and then **Variables**. Railway fills in the `${{…}}` ref
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | no      | `15`                                                     |
 | `GEMINI_API_KEY`                      | **yes** | Your key. Without it, the app uses templates             |
 | `GEMINI_MODEL`                        | no      | `gemini-3.5-flash-lite`, or the model in your `.env`     |
+| `GROQ_API_KEY`                        | **yes** | Optional. Groq then takes over when Gemini cannot answer |
 | `VAPID_PUBLIC_KEY`                    | no      | From your `.env`, or `npm run vapid:generate`            |
 | `VAPID_PRIVATE_KEY`                   | **yes** | From the same pair                                       |
 | `VAPID_SUBJECT`                       | no      | `mailto:` followed by your email address                 |
@@ -58,7 +59,7 @@ openssl rand -hex 32 | tr -d '\n' | pbcopy
 - The server does not start without `JWT_SECRET`, or with only one of `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 - Without the three `VAPID` variables, everything works except wicket alerts. Keep the same keys for good, because new ones cancel every existing subscription.
 - `MAX_SOCKETS` and `KEEP_DAYS` need no value either. Their defaults suit a server with 0.5 GB of memory and a disk of 0.5 GB.
-- The AI limits need no variables. The defaults are 12 requests a minute and 450 a day, which fits a Gemini free tier of 15 and 500. The larger Flash models allow far fewer free requests, so stay with Flash-Lite.
+- The AI limits need no variables. The defaults are 12 requests a minute and 450 a day for Gemini, which fits its free tier of 15 and 500, and 8 and 90 for Groq, which fits 10 and 100. The larger Flash models allow far fewer free requests, so stay with Flash-Lite.
 
 ## 5. Check the service settings
 

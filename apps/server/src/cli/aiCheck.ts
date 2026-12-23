@@ -1,5 +1,5 @@
 /** A small live check of each configured AI provider. Not part of the tests, which never use real AI. */
-import { createProviders, createQuota } from "../ai";
+import { createProviders } from "../ai";
 import { ballFacts } from "../ai/ballFacts";
 import { writeCommentary } from "../ai/commentary";
 import { ENGLISH } from "../ai/english";
@@ -11,16 +11,15 @@ import { createMatchState, nextDelivery } from "@krikbuzz/shared";
 import { consoleLog, setUpCli } from "./setup";
 
 const { env, database } = await setUpCli();
-// Counted like any other request, so checks cannot use up the free tier unnoticed.
-const quota = createQuota(env, database.db, new MemoryRateLimiter());
 let sent = 0;
-const providers = createProviders(env);
+const providers = createProviders(env, database.db, new MemoryRateLimiter());
 if (providers.length === 0) console.log("No AI key is set, so there is nothing to check.");
 let failures = 0;
-for (const provider of providers) {
+for (const { provider, quota } of providers) {
   const llm: Llm = {
     isAvailable: () => true,
     async complete(request) {
+      // Counted like any other request, so checks cannot use up the free tier unnoticed.
       if (!(await quota.take("ask"))) throw new Error("The AI limit is reached");
       sent += 1;
       return provider.complete(request, AbortSignal.timeout(20_000));

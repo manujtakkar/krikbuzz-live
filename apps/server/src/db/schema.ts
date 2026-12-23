@@ -163,13 +163,18 @@ export const aiRejections = pgTable("ai_rejections", {
   createdAt: createdAt(),
 });
 
-/** AI requests per quota day, so the limit is shared by all instances and survives restarts. */
-export const aiUsage = pgTable("ai_usage", {
-  day: date("day").primaryKey(),
-  requests: integer("requests").notNull(),
-  /** The part of `requests` used by commentary and summaries. */
-  background: integer("background").notNull().default(0),
-});
+/** Requests to each AI provider per quota day, so the limits are shared by all instances and survive restarts. */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    day: date("day").notNull(),
+    provider: text("provider").notNull().default("gemini"),
+    requests: integer("requests").notNull(),
+    /** The part of `requests` used by commentary and summaries. */
+    background: integer("background").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.provider] })],
+);
 
 /** One row for each match that a browser wants to hear about. The browser has the same endpoint in all. */
 export const pushSubscriptions = pgTable(
