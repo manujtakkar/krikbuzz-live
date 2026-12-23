@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { MATCH_SCRIPTS, type CommentaryMessage } from "@krikbuzz/shared";
-import { olderKey, type BallFacts } from "../src/ai/ballFacts";
+import { olderKeys, surname, type BallFacts } from "../src/ai/ballFacts";
 import { AiCache } from "../src/ai/cache";
 import { GuardLog } from "../src/ai/guardLog";
 import type { LlmRequest } from "../src/ai/llm";
@@ -20,23 +20,23 @@ import { request, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
 describe("warming", () => {
-  /** A model that always writes acceptable lines, in the language it is asked for. */
-  const goodModel = () =>
-    new FakeLlm((r) => {
-      if (r.purpose === "summary") return templateSummary(JSON.parse(r.user) as InningsFacts);
-      const input = JSON.parse(r.user) as { i: number; batter: string; bowler: string; playerOut?: string }[];
-      const isHindi = r.system.includes("Devanagari");
-      return {
-        lines: input.map((b) => ({
-          i: b.i,
-          text: isHindi
-            ? `${b.bowler} और ${b.batter} की टक्कर${b.playerOut ? ", और विकेट" : ""}।`
-            : JSON.stringify(b).includes('"wicket":null')
-              ? `${b.batter} against ${b.bowler}, great contest.`
-              : "What a wicket that is!",
-        })),
-      };
-    });
+  const isHindi = (r: LlmRequest) => r.system.includes("Devanagari");
+  /** Acceptable lines, in the language that was asked for. */
+  const goodReply = (r: LlmRequest) => {
+    if (r.purpose === "summary") return templateSummary(JSON.parse(r.user) as InningsFacts);
+    const input = JSON.parse(r.user) as { i: number; batter: string; bowler: string; playerOut?: string }[];
+    return {
+      lines: input.map((b) => ({
+        i: b.i,
+        text: isHindi(r)
+          ? `${b.bowler} और ${b.batter} की टक्कर${b.playerOut ? ", और विकेट" : ""}।`
+          : JSON.stringify(b).includes('"wicket":null')
+            ? `${b.batter} against ${b.bowler}, great contest.`
+            : "What a wicket that is!",
+      })),
+    };
+  };
+  const goodModel = () => new FakeLlm(goodReply);
   const silent = { info() {}, warn() {}, error() {} };
   const serviceWith = (db: Db, llm: FakeLlm, published: CommentaryMessage[] = []) =>
     new CommentaryService({
@@ -48,19 +48,20 @@ describe("warming", () => {
       publish: async (message) => void published.push(message),
       liveGapMs: 0,
     });
-  /** Covers the English lines of the first script, which is enough for most tests. */
+  /** Covers the first script in both languages, which is enough for most tests. Returns the English part. */
   const warmOneScript = async (service: CommentaryService) => {
     const progress: { stored: number; total: number }[] = [];
     const onProgress = (stored: number, total: number) => {
       progress.push({ stored, total });
-      service.stop();
+      if (progress.length === 2) service.stop();
     };
     await service.warm({ onProgress });
-    return progress[0]!;
+    const [hindi, both] = progress as [{ stored: number; total: number }, { stored: number; total: number }];
+    return { stored: both.stored - hindi.stored, total: both.total - hindi.total };
   };
   type Asked = { i: number; batter: string; bowler: string; wicket: object | null; refused?: string }[];
-  const asked = (llm: FakeLlm) =>
-    llm.requests.filter((r) => r.purpose === "commentary").map((r) => JSON.parse(r.user) as Asked);
+  const asked = (llm: FakeLlm) => llm.requests.filter((r) => r.purpose === "commentary");
+  const ballsIn = (requests: LlmRequest[]) => requests.map((r) => JSON.parse(r.user) as Asked);
 
   it("covers every scripted ball in both languages, 20 at a time, and all summaries, once", async () => {
     const app = await startTestApp();
@@ -81,25 +82,28 @@ describe("warming", () => {
     await app.close();
   });
 
-  it("starts with the match that is being played, and does all English lines before Hindi", async () => {
+  it("starts with the match that is being played, in both languages, before it goes on to the next", async () => {
     const app = await startTestApp();
     const llm = goodModel();
     await serviceWith(app.database.db, llm).warm({ firstScript: 2 });
+    const calls = Math.ceil(scriptedFacts("en", MATCH_SCRIPTS[2]!).size / 20);
+    const order = asked(llm).map(isHindi);
+    expect(order.slice(0, 2 * calls + 1)).toEqual([
+      ...Array<boolean>(calls).fill(true),
+      ...Array<boolean>(calls).fill(false),
+      true,
+    ]);
     const [first] = scriptedFacts("en", MATCH_SCRIPTS[2]!).values();
-    expect(llm.requests[0]!.user).toContain(first!.batter);
-    const isHindi = llm.requests
-      .filter((request) => request.purpose === "commentary")
-      .map((request) => request.system.includes("Devanagari"));
-    expect(isHindi.indexOf(true)).toBeGreaterThan(40);
-    expect(isHindi.slice(isHindi.indexOf(true)).every(Boolean)).toBe(true);
+    expect(asked(llm).find((r) => !isHindi(r))!.user).toContain(surname(first!.batter));
     await app.close();
   });
 
   it("sends a refused line back with the reason, together with others, so few calls are needed", async () => {
     const app = await startTestApp();
     // Every fifth line is refused, until the model is told why.
-    const llm = new FakeLlm((r) => ({
-      lines: (JSON.parse(r.user) as Asked).map((b) => ({
+    const llm = new FakeLlm((r) => {
+      if (isHindi(r) || r.purpose === "summary") return goodReply(r);
+      const lines = (JSON.parse(r.user) as Asked).map((b) => ({
         i: b.i,
         text:
           b.i % 5 === 0 && !b.refused
@@ -107,11 +111,12 @@ describe("warming", () => {
             : b.wicket
               ? "What a wicket that is!"
               : `${b.batter} against ${b.bowler}, great contest.`,
-      })),
-    }));
+      }));
+      return { lines };
+    });
     const { stored, total } = await warmOneScript(serviceWith(app.database.db, llm));
     expect(stored).toBe(total);
-    const calls = asked(llm);
+    const calls = ballsIn(asked(llm).filter((r) => !isHindi(r)));
     // 20% more balls to write about, so 20% more calls. One retry per batch would have doubled them.
     expect(calls.length).toBeLessThanOrEqual(Math.ceil((total * 1.2) / 20) + 1);
     const again = calls.flat().filter((ball) => ball.refused);
@@ -133,10 +138,24 @@ describe("warming", () => {
       MATCH_SCRIPTS.map((script) => scriptedFacts(language, script)),
     );
     const different = new Set(scripts.flatMap((facts) => [...facts.keys()]));
-    expect(asked(llm).flat()).toHaveLength(3 * different.size);
+    expect(ballsIn(asked(llm)).flat()).toHaveLength(3 * different.size);
     const calls = llm.count("commentary");
     await service.warm();
     expect(llm.count("commentary")).toBe(calls);
+    await app.close();
+  });
+
+  it("keeps an answer that cannot be read as evidence, because it costs a call too", async () => {
+    const app = await startTestApp();
+    const { db } = app.database;
+    const service = serviceWith(db, new FakeLlm(() => '{"lines": [{"i": 0, "text": "तालेकर ने'));
+    await service.warm({ onProgress: () => service.stop() });
+    await waitFor(async () => (await new GuardLog(db, silent).report()).refused > 0);
+    const { latest } = await new GuardLog(db, silent).report();
+    expect(latest[0]).toMatchObject({
+      problem: "the whole answer could not be read",
+      text: expect.stringContaining("तालेकर"),
+    });
     await app.close();
   });
 
@@ -154,6 +173,22 @@ describe("warming", () => {
     await app.close();
   });
 
+  it("spends no live call on a ball that warming will cover, so the budget lasts for both languages", async () => {
+    const app = await startTestApp();
+    const matchId = await app.newMatch();
+    const llm = goodModel();
+    const service = serviceWith(app.database.db, llm);
+    llm.available = false; // The app starts on a day when the budget is already used up.
+    await service.warm();
+    llm.available = true; // A new day begins, and warming will only look again in some minutes.
+    for (const ball of await app.bowlMany(matchId, 3)) await service.onBall(ball);
+    expect(llm.count("commentary")).toBe(0);
+    // Nobody else will write about a ball that the admin forced.
+    await service.onBall(await app.bowlBall(matchId, { outcome: "stumped" }));
+    expect(llm.count("commentary")).toBe(1);
+    await app.close();
+  });
+
   it("drops and rewrites a stored line that no longer passes the check", async () => {
     const llm = goodModel();
     const app = await startTestApp({ llm, commentaryGapMs: 0 });
@@ -166,7 +201,7 @@ describe("warming", () => {
     // The first line was stored under the older key and is fine. The second one invents a streak.
     const cache = new AiCache(db);
     const oldLine = `${facts.bowler} to ${facts.batter}, and what a contest.`;
-    await cache.set(olderKey(facts), oldLine);
+    await cache.set(olderKeys("en", facts)[1]!, oldLine);
     await cache.set(secondKey, `Three in a row for ${secondFacts.batter}!`);
     await app.bowlMany(matchId, 2);
     const stored = () => db.select().from(balls).where(eq(balls.matchId, matchId)).orderBy(balls.seq);

@@ -189,7 +189,6 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   /** Fills the commentary cache now, and looks again later in case the budget ran out part-way. */
   function keepCommentaryWarm(): NodeJS.Timeout {
     const run = async () => {
-      if (!llm.isAvailable("commentary")) return;
       const { round } = await getMatch(db, DEMO_MATCH_ID);
       const result = await commentary.warm({
         firstScript: (round - 1) % MATCH_SCRIPTS.length,

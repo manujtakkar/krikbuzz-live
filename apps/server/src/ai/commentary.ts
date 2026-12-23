@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { BallFacts } from "./ballFacts";
+import type { Delivery } from "@krikbuzz/shared";
+import { ballFacts, type BallFacts } from "./ballFacts";
 import { parseJsonReply, type Llm } from "./llm";
 
 export const BATCH_SIZE = 20;
@@ -8,6 +9,8 @@ export const BATCH_SIZE = 20;
 export interface Voice {
   language: "en" | "hi";
   prompt: string;
+  /** What a line can begin with. Taking turns keeps neighbours from sounding the same. */
+  openings: string[];
   /** The facts as the model sees them. */
   brief(facts: BallFacts): object;
   /** Returns the reason a line is not acceptable, or null when it says nothing beyond the facts. */
@@ -15,6 +18,31 @@ export interface Voice {
   /** A plain line written by code. `variant` picks among the choices, so neighbours differ. */
   template(facts: BallFacts, variant: number): string;
 }
+
+/** A line that shows the model what we want, and the ball it is about. */
+export type Example = [ball: BallFacts, line: string];
+
+/** A dot ball from Eshan Bhotkar to Ishvar Talekar, with the given changes. */
+export const exampleBall = (change: Partial<Delivery>): BallFacts =>
+  ballFacts({
+    innings: 1,
+    over: 8,
+    ballInOver: 3,
+    strikerId: "lcl-1",
+    nonStrikerId: "lcl-2",
+    bowlerId: "hbh-10",
+    batRuns: 0,
+    boundary: null,
+    extraType: null,
+    extraRuns: 0,
+    freeHit: false,
+    wicket: null,
+    shot: null,
+    ...change,
+  });
+
+export const listExamples = (examples: Example[], brief: Voice["brief"]): string =>
+  examples.map(([ball, line]) => `${JSON.stringify(brief(ball))}\n${line}`).join("\n");
 
 /** A ball to write about. After a refusal it says why, so that the model can do better. */
 export interface Job {
@@ -30,7 +58,7 @@ export type OnRejected = (line: string, problem: string, facts: BallFacts) => vo
 
 const reply = z.object({ lines: z.array(z.object({ i: z.number().int(), text: z.string() })) });
 
-/** Asks for one line per ball in a single call, and checks each one. Throws only if the call fails. */
+/** Asks for one line per ball in a single call, and checks each one. Throws if the call fails. */
 export async function writeLines(
   llm: Llm,
   voice: Voice,
@@ -38,16 +66,25 @@ export async function writeLines(
   timeoutMs: number,
   onRejected?: OnRejected,
 ): Promise<Result[]> {
+  const { prompt, openings } = voice;
+  const balls = jobs.map(({ facts, refused }, i) => ({
+    i,
+    ...voice.brief(facts),
+    open: openings[i % openings.length],
+    refused,
+  }));
   const answer = await llm.complete({
     purpose: "commentary",
-    system: voice.prompt,
-    user: JSON.stringify(jobs.map(({ facts, refused }, i) => ({ i, ...voice.brief(facts), refused }))),
+    system: prompt,
+    user: JSON.stringify(balls),
     // Devanagari takes about three times as many tokens as English.
     maxTokens: (voice.language === "hi" ? 220 : 80) * jobs.length + 100,
     timeoutMs,
   });
+  const lines = readLines(answer);
+  if (!lines) onRejected?.(answer, "the whole answer could not be read", jobs[0]!.facts);
   const results = jobs.map((): Result => ({ refused: "there was no line for this ball" }));
-  for (const { i, text } of readLines(answer)) {
+  for (const { i, text } of lines ?? []) {
     const job = jobs[i];
     if (!job) continue;
     const line = text.trim();
@@ -58,12 +95,11 @@ export async function writeLines(
   return results;
 }
 
-/** An answer that cannot be read counts as no lines at all. */
-function readLines(answer: string): z.output<typeof reply>["lines"] {
+function readLines(answer: string): z.output<typeof reply>["lines"] | null {
   try {
     return reply.parse(parseJsonReply(answer)).lines;
   } catch {
-    return [];
+    return null;
   }
 }
 

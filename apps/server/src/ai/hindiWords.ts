@@ -91,7 +91,13 @@ const SAFE = `
 सतर्क सावधान सुरक्षित फुर्तीला फुर्तीले चुस्त मुस्तैद तैयार धमाकेदार धुआंधार तूफ़ानी आतिशी झन्नाटेदार महत्वपूर्ण अहम कीमती
 उपयोगी खतरनाक शाही प्यारा प्यारी नन्हा छोटा छोटी
 
-वाह अरे ओह भई जनाब दोस्तों लीजिए सुनिए हां जी साहब सलाम`;
+निकाल चीरता देखता देखती पूछा पूछे बनकर बन खुला खोला खोले गोली तीर रॉकेट बिजली धूल आग बवाल तहलका जान ध्यान चैन सांसें
+तोहफ़ा तोहफ़े इनाम सज़ा कीमत सवाल दीवार चट्टान पलक झपकते पल बिछाया बिछाई बांधकर बांधा बांधे चौकन्ना चौकन्ने खुद अकेले
+मुस्कान बल्लेबाजी घुमाई घुमाते थमा थमी थम छाया छा जैसा जैसी जैसे मानो मान बांहें बाहें फैलाईं फैलाए फैलाकर जाने जाना
+आने आना बढ़ाया बढ़ाई बढ़े पहुंचे पहुंचकर सरका सरकाया सरकाकर थपकी थपकाया दे डाला डाली कूटा कूट ठोंका ठोंक तोड़ा तोड़
+फोड़ा पटका पटक रौंदा उधेड़ा उधेड़ झोंक झोंका झोंकी थर्राया
+
+वाह अरे ओह भई जनाब दोस्तों लीजिए सुनिए हां जी साहब सलाम ओहो अहा उफ़ बाप रे`;
 
 /** One spelling for sounds that people write in several ways, such as फ़ and फ, or गये and गए. */
 const normalise = (text: string) =>
@@ -116,6 +122,15 @@ const isNoBall = ({ extraType }: BallFacts) => extraType === "noball";
 const never = () => false;
 
 const CONDITIONS: Condition[] = [
+  // Phrases whose words mean something else when they stand alone.
+  ["कोई (?:गलती|चूक|भूल) नहीं", isWicket],
+  ["हवा में (?:बल्ला|बल्ले)|बाल बाल(?: बचे| बचा)?", ({ stroke }) => stroke === "miss"],
+  ["उंगली ऊपर", kindIs("lbw")],
+  ["सीधा बल्ला|सीधे बल्ले|दिन में तारे", () => true],
+  ["तेज (?:दौड़|दौड़कर|भागकर|कदमों)", ({ runs, boundary }) => runs > 0 && boundary === null],
+  ["दर्शकों की गोद", isSix],
+  ["सन्नाटा|सन्नाटे|चारों खाने चित", isWicket],
+
   // Where the ball went.
   ["फाइन लेग", ({ zone }) => zone === "fine leg"],
   ["स्क्व[ाे]यर लेग", ({ zone }) => zone === "square leg"],
@@ -136,7 +151,10 @@ const CONDITIONS: Condition[] = [
   ["कलाई|कलाइयों", ({ stroke }) => stroke === "flick" || stroke === "glance"],
   ["किनारा|किनारे|एज", ({ stroke }) => stroke === "edge"],
   ["डिफेंस|डिफेंड|रक्षात्मक|बचाव|ब्लॉक", ({ stroke }) => stroke === "block"],
-  ["चूक|चूके|चूका|चूकी|छका|छकाया|छकाकर|छकाती|चकमा|बीट", ({ stroke }) => stroke === "miss"],
+  [
+    "चूक|चूके|चूका|चूकी|छका|छकाया|छकाकर|छकाती|चकमा|बीट",
+    ({ stroke, extraType }) => stroke === "miss" || extraType === "bye",
+  ],
   ["दोनों", ({ extraType }) => extraType === "bye"],
 
   // How the batter got out. "रन आउट" has to come before "आउट".
@@ -146,14 +164,19 @@ const CONDITIONS: Condition[] = [
   ["स्टंपिंग|स्टंप आउट", kindIs("stumped")],
   ["कैच आउट|कैच|लपका|लपकी|लपके|लपक|लपककर|पकड़ा|पकड़ी|पकड़े|पकड़|पकड़कर|हाथ|हाथों", kindIs("caught")],
   ["क्लीन बोल्ड|बोल्ड", kindIs("bowled")],
-  ["गिल्ली|गिल्लियां|गिल्लियों|स्टंप|स्टंप्स|डंडे|बिखेर|बिखर|उखाड़|उखड़", kindIs("bowled", "stumped")],
+  ["गिल्ली|गिल्लियां|गिल्लियों|स्टंप|स्टंप्स|डंडे|बिखेर|बिखर|बिखरीं|बिखरी|उखाड़|उखड़", kindIs("bowled", "stumped", "runout")],
   [
     "विकेटकीपर|विकेट के पीछे|कीपर",
-    ({ stroke, extraType }) => stroke === "miss" || stroke === "edge" || extraType === "wide",
+    ({ stroke, extraType, wicket }) =>
+      stroke === "miss" ||
+      stroke === "edge" ||
+      extraType === "wide" ||
+      extraType === "bye" ||
+      wicket?.kind === "stumped",
   ],
   [
     "विकेट|विकेटों|आउट|पवेलियन|पैवेलियन|झटका|चटकाया|कामयाबी|सफलता|लौटे|लौटना|लौटा|लौट|वापस|विदा|शिकार|छुट्टी|" +
-      "गंवा|गंवाया|गंवाकर|जाल|फंसे|फंसाया|फंस|चलते बने|होगा",
+      "गंवा|गंवाया|गंवाकर|जाल|फंसे|फंसाया|फंस|चलते बने|होगा|चले पवेलियन",
     isWicket,
   ],
 
@@ -171,13 +194,13 @@ const CONDITIONS: Condition[] = [
   ["हवा|हवाई|ऊपर|ऊंचा|ऊंची|उठाकर", (facts) => isSix(facts) || kindIs("caught")(facts)],
   ["उड़|उड़ी|उड़ा|उड़ाया|उड़ाई", (facts) => isSix(facts) || kindIs("caught", "bowled")(facts)],
   ["फ्री ?हिट", (facts) => facts.freeHit || isNoBall(facts)],
-  ["नो ?बॉल|रेखा के बाहर|रेखा|लाइन|मौका|मिलेगी", isNoBall],
+  ["नो ?बॉल|रेखा के बाहर|रेखा|लाइन|मौका|मिलेगी|भूल|गलती", isNoBall],
   ["वाइड|भटका|भटकी|भटके|भटक", ({ extraType }) => extraType === "wide"],
   ["लेग बाई", ({ extraType }) => extraType === "legbye"],
   ["बाई", ({ extraType }) => extraType === "bye"],
   ["पैड|पैड्स|पैर", (facts) => facts.extraType === "legbye" || isNoBall(facts) || kindIs("lbw")(facts)],
   ["अतिरिक्त|एक्स्ट्रा", ({ extraType }) => extraType !== null],
-  ["बाहर", (facts) => isBoundary(facts) || kindIs("stumped", "runout")(facts)],
+  ["बाहर", (facts) => isBoundary(facts) || facts.extraType === "wide" || kindIs("stumped", "runout")(facts)],
 ];
 
 export const HINDI_WORDS: Vocabulary = {

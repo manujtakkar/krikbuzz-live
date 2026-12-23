@@ -64,20 +64,17 @@ function describeOutcome({ wicket, extraType, extraRuns, batRuns, boundary }: De
 
 const hash = (facts: object) => createHash("sha256").update(JSON.stringify(facts)).digest("hex").slice(0, 32);
 
+/** Raise this after a change of style. Every line is then written anew, and the old ones serve until then. */
+const STYLE = 2;
+
 /** The same facts always give the same key, so a line is written once and used again. */
-export const factsKey = (language: "en" | "hi", facts: BallFacts) => `ball:${language}:${hash(facts)}`;
+export const factsKey = (language: "en" | "hi", facts: BallFacts) =>
+  `ball:${language}:${STYLE}:${hash(facts)}`;
 
-/** Where English lines were stored before strokes and directions were recorded. */
-export const olderKey = ({ stroke: _stroke, zone: _zone, ...facts }: BallFacts) => `ball:${hash(facts)}`;
-
-/** The kinds of ball that templates tell apart. */
-export type Occasion = WicketKind | "wide" | "noball" | "bye" | "legbye" | "four" | "six" | "runs" | "dot";
-
-export function occasionOf({ wicket, extraType, boundary, runs }: BallFacts): Occasion {
-  if (wicket) return wicket.kind;
-  if (extraType) return extraType;
-  if (boundary) return boundary === 6 ? "six" : "four";
-  return runs > 0 ? "runs" : "dot";
+/** Where lines were stored before: in the first style, and before strokes and directions were recorded. */
+export function olderKeys(language: "en" | "hi", facts: BallFacts): string[] {
+  const { stroke: _stroke, zone: _zone, ...older } = facts;
+  return [`ball:${language}:${hash(facts)}`, ...(language === "en" ? [`ball:${hash(older)}`] : [])];
 }
 
 export const surname = (name: string) => name.split(" ").at(-1)!;

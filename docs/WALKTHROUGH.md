@@ -55,6 +55,7 @@ See `answerQuestion()` in [ask.ts](../apps/server/src/services/ask.ts), `ROUTES`
 - **It does not look for bad words. It knows which words are allowed, and refuses the rest.** A line may use words that claim nothing ("lovely", "timing"), words for things that did happen on this ball ("caught" only after a catch, "covers" only if the ball went there), and the names and numbers of this ball. Everything else is refused, also what nobody thought of.
 - **Why:** we attacked our own first version, which did look for bad claims, with 69 invented lines. It let 46 of them through, such as invented streaks and records. The new one lets none through. Lines of every kind that got past are now tests, in [voices.test.ts](../apps/server/test/voices.test.ts).
 - **Hindi has the same check with its own lists** ([hindiWords.ts](../apps/server/src/ai/hindiWords.ts)).
+- **The prompt shows a few example lines,** and a test runs each of them through the same check.
 - **A refused line goes back to the model with the reason.** After three failures the ball keeps a template, and templates are never labelled as AI.
 - **Stored lines are checked again each time they are used,** so a stricter rule works at once on everything we have.
 
@@ -62,7 +63,7 @@ Anyone can try to fool it: on `/proof`, "Be the AI" takes a line about the lates
 
 **Innings summary.** The facts are computed in code. Every word and number is checked in the same way, and there must be exactly 3 highlights (`findSummaryProblem()` in [inningsSummary.ts](../apps/server/src/services/inningsSummary.ts)).
 
-**Be open about this:** demo commentary is written by AI in batches from the ball data and then stored. The four scripts have 945 different balls, so about 50 calls cover them in one language. One call per ball would be over 34,000 a day. The app labels only AI lines as AI.
+**Be open about this:** demo commentary is written by AI in batches from the ball data and then stored. The four scripts have 945 different balls, so about 50 calls cover them in one language. One call per ball would be over 34,000 a day. The match being played comes first, in both languages. The app labels only AI lines as AI.
 
 **The win chance is not AI either.** It is worked out backwards from the last ball, with the same odds the simulator uses (`winChance()` in [winChance.ts](../packages/shared/src/winChance.ts)). Over 4,000 simulated matches, sides that it gave 75% won 76% of the time. Ask still refuses to say who will win, because that answer is not in the match data.
 

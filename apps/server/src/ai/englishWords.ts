@@ -48,6 +48,21 @@ bisect bisects split splits thread threads threaded threading caress caresses ca
 whistles whistled thunders rockets scorches trickles cruises raising reaching gather gathers gathered jubilant
 ecstatic delighted
 
+crack cracks cracked cream creams creamed lace laces laced carve carves carved belt belts belted wallop
+wallops walloped swat swats swatted slap slaps slapped spank spanks spanked smoke smokes smoked bludgeon
+bludgeons bludgeoned whack whacks whacked clobber clobbers clobbered heave heaves heaved swing swings swung
+swinging lean leans leaned leaning ease eases eased easing tap taps tapped dab dabs dabbed nurdle nurdles
+nurdled strokes stroked fly flew zip zips zipped slip slips slipped sneak sneaks sneaked squeezed settle
+settles settled wait waits waited waiting ask asks asked asking question questions answers answered pay pays
+paid price punishment suffer suffers call calls called calling stay stays stayed smother smothers smothered
+shut shuts frustrate frustrates tie ties tied lock locks locked thrash thrashes thrashed flay flays flayed
+
+flash blink instant hurry doing money mess disaster side all nobody everybody else man right front far under
+mile miles wall rock granite lightning bullet rocket tracer missile arrow gem jewel peach gold golden diamond
+cracker ripper scorcher dream poetry feast party hush silence silences silenced alive wild loud louder
+deafening song songs singing dance dances dancing breath breathtaking heart hearts perfection happy pleased
+pumped helpless hapless silky smooth lusty hefty thumping crushing booming rasping ripping meaty crunchy
+
 good great fine lovely beautiful brilliant superb excellent wonderful magnificent glorious gorgeous marvellous
 splendid terrific fantastic fabulous incredible amazing stunning sensational spectacular perfect pure clean
 crisp sweet elegant classy stylish graceful exquisite delightful delicious neat tidy smart clever cheeky sharp
@@ -66,7 +81,7 @@ mightily massively safely securely tightly accurately easily simply comfortably 
 absolutely really truly effortlessly majestically clinically ruthlessly elegantly gracefully emphatically
 successfully efficiently effectively decisively smoothly impressively crucially hugely slightly
 
-oh wow yes boom bang`;
+oh ooh whoa wow yes boom bang crash`;
 
 const kindIs =
   (...kinds: WicketKind[]) =>
@@ -109,7 +124,16 @@ export const ENGLISH_WORDS: Vocabulary = {
     ten: 10,
   },
   conditions: toPatterns([
+    // Words that are harmless alone, but not in these phrases.
+    ["(?:right|left) (?:hand|arm)\\w*|(?:front|back) foot|(?:leg|off|on) side", never],
+    ["(?:full|top) (?:marks|value|credit|power|reward)", () => true],
+    ["straight (?:to|at|into) (?:the |a )?(?:field\\w*|hands|crowd)|straight bat", () => true],
+    ["on (?:its|their) feet|(?:silence|noise|cheers|joy|delight) in the stands", () => true],
+    ["(?:at|to|in|through|first|the) (?:the )?slips?", never],
+    ["left the bat", ({ batRuns }) => batRuns > 0],
+
     // Where the ball went.
+    ["down the ground", ({ zone }) => zone === "long on" || zone === "long off"],
     ["fine leg", ({ zone }) => zone === "fine leg"],
     ["square leg", ({ zone }) => zone === "square leg"],
     ["mid ?wicket", ({ zone }) => zone === "midwicket"],
@@ -134,29 +158,40 @@ export const ENGLISH_WORDS: Vocabulary = {
       "block(?:s|ed|ing)?|defen[cs]e|defensive(?:ly)?|defend(?:s|ed|ing)?|dead bat",
       ({ stroke }) => stroke === "block",
     ],
-    ["miss(?:es|ed|ing)?", ({ stroke }) => stroke === "miss"],
+    ["miss(?:es|ed|ing)?|(?:thin|fresh) air|close", ({ stroke }) => stroke === "miss"],
     ["beat(?:s|en|ing)?", ({ stroke, boundary }) => stroke === "miss" || boundary !== null],
 
     // How the batter got out. "Run out" has to come before "out". The runs a batter had are not known.
     ["(?:out|gone|caught|bowled|lbw|stumped|falls|departs|dismissed) for \\w+", never],
     ["run out|runout|throws?|thrown", kindIs("runout")],
     ["all out|not out", never],
-    ["all the way|all class|all power", () => true],
     ["out of the middle", ({ batRuns }) => batRuns > 0],
-    ["out of the park", isSix],
+    ["out of (?:the park|here|the ground|sight)|deep into|ends? up in|never coming back", isSix],
+    ["out of reach|(?:nobody|no one) (?:can|could) stop|no stopping", isBoundary],
+    ["(?:makes?|made) no mistakes?", (facts) => isWicket(facts) || isBoundary(facts)],
     ["leg before(?: wicket)?|lbw|plumb|trap(?:s|ped|ping)?|pinn(?:ed|ing)|pins", kindIs("lbw")],
     ["stump(?:ed|ing)", kindIs("stumped")],
     ["(?:caught )?behind", ({ stroke, wicket }) => stroke === "edge" && wicket?.kind === "caught"],
-    ["caught|catch(?:es)?|holds?|held|safe hands", kindIs("caught")],
+    ["caught|catch(?:es)?|holds?|held", kindIs("caught")],
+    ["hands?|palms|gloves", kindIs("caught", "stumped")],
     ["taken by", ({ wicket, batRuns }) => wicket?.kind === "caught" || batRuns > 0],
     ["leav(?:e|es|ing) (?:it|that|the ball)", never],
     ["stop(?:s|ped|ping)?", ({ boundary }) => boundary === null],
-    ["castle[sd]|clean(?:s|ed) up|timber|gate|shatter(?:s|ed|ing)?|rattle[sd]?|rattling", kindIs("bowled")],
+    ["castle[sd]?|clean(?:s|ed) up|timber|gate|shatter(?:s|ed|ing)?|rattle[sd]?|rattling", kindIs("bowled")],
     ["knock(?:s|ed)? over|uproot(?:s|ed)?", kindIs("bowled")],
     ["bowled", kindIs("bowled", "caught", "lbw")],
     ["stumps|bails", kindIs("bowled", "stumped", "runout")],
     ["short of|is short|was short", kindIs("stumped", "runout")],
     ["pads?", ({ extraType, wicket }) => extraType === "legbye" || wicket?.kind === "lbw"],
+    ["between (?:the )?wickets", ({ runs, boundary }) => runs > 0 && boundary === null],
+    [
+      "back for (?:two|2|a second|the second)|(?:a|the) second(?: run)?",
+      ({ runs, boundary }) => runs === 2 && !boundary,
+    ],
+    [
+      "back for (?:three|3|a third|the third)|(?:a|the) third(?: run)?",
+      ({ runs, boundary }) => runs === 3 && !boundary,
+    ],
     [
       "wicket|dismiss(?:es|ed|al|ing)?|depart(?:s|ed|ing|ure)?|out|finger|falls?|fallen|falling|walks?|walking|" +
         "trudges|pavilion|break(?:s|ing)? through|breakthrough|back|packing|removes?|claims?|setback|heartbreak",
@@ -179,7 +214,7 @@ export const ENGLISH_WORDS: Vocabulary = {
     ["air|aerial|high|sky|skies|skied", inTheAir],
     ["along the (?:ground|carpet|turf)", (facts) => facts.zone !== null && !inTheAir(facts)],
     [
-      "scamper(?:s|ed|ing)?|scrambl(?:e|es|ed|ing)|sprint(?:s|ed|ing)?|hustles?|strolls?|jogs?",
+      "scamper(?:s|ed|ing)?|scrambl(?:e|es|ed|ing)|sprint(?:s|ed|ing)?|hustles?|strolls?|jogs?|trots?|cross(?:es)?",
       ({ runs, boundary }) => runs > 0 && boundary === null,
     ],
     ["rotat(?:e|es|ed|ing|ion)", ({ runs, boundary }) => runs % 2 === 1 && boundary === null],
@@ -192,7 +227,11 @@ export const ENGLISH_WORDS: Vocabulary = {
     [
       "keeper|wicketkeeper",
       ({ stroke, extraType, wicket }) =>
-        stroke === "miss" || stroke === "edge" || extraType === "wide" || wicket?.kind === "stumped",
+        stroke === "miss" ||
+        stroke === "edge" ||
+        extraType === "wide" ||
+        extraType === "bye" ||
+        wicket?.kind === "stumped",
     ],
   ]),
   mixUps: ({ batter, bowler, out, fielder }) => {

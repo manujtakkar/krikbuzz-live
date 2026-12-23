@@ -8,8 +8,8 @@ import {
   type ForcedOutcome,
 } from "@krikbuzz/shared";
 import { ballFacts, type BallFacts } from "../src/ai/ballFacts";
-import { ENGLISH } from "../src/ai/english";
-import { HINDI } from "../src/ai/hindi";
+import { ENGLISH, ENGLISH_EXAMPLES } from "../src/ai/english";
+import { HINDI, HINDI_EXAMPLES } from "../src/ai/hindi";
 import { hindiName } from "../src/ai/hindiWords";
 import { range } from "./helpers";
 
@@ -35,23 +35,34 @@ const caught = factsFor("caught", {
 });
 
 describe.each([ENGLISH, HINDI])("$language templates", (voice) => {
-  it("pass the same check as the model on every ball of all four scripts", () => {
-    let checked = 0;
+  it("pass the same check as the model on every ball, with and without a record of the shot", () => {
+    const lines = new Set<string>();
     for (const { seed, battingFirstTeamId } of MATCH_SCRIPTS) {
       let state = createMatchState(battingFirstTeamId);
       while (state.status === "live") {
         const ball = nextDelivery(state, seed);
         state = applyBall(state, ball);
-        const facts = ballFacts(ball);
-        for (const variant of range(0, 5)) {
-          const line = voice.template(facts, variant);
-          expect([line, voice.findProblem(line, facts)]).toEqual([line, null]);
-          checked += 1;
+        for (const facts of [ballFacts(ball), ballFacts({ ...ball, shot: null })]) {
+          for (const variant of range(0, 7)) {
+            const line = voice.template(facts, variant);
+            const problem = voice.findProblem(line, facts);
+            if (problem) expect([line, problem]).toEqual([line, null]);
+            // Nothing is left empty, such as "to null" or "through  for".
+            if (/null|undefined| {2}| [,.।]/.test(line)) expect(line).toBe("a complete sentence");
+            lines.add(line);
+          }
         }
       }
     }
-    expect(checked).toBeGreaterThan(5_000);
+    expect(lines.size).toBeGreaterThan(2_000);
   });
+});
+
+it.each([
+  ...ENGLISH_EXAMPLES.map(([facts, line]) => ({ line, facts, voice: ENGLISH })),
+  ...HINDI_EXAMPLES.map(([facts, line]) => ({ line, facts, voice: HINDI })),
+])("the prompt only shows lines that pass the check: $line", ({ line, facts, voice }) => {
+  expect(voice.findProblem(line, facts)).toBeNull();
 });
 
 describe("English check", () => {
@@ -67,6 +78,15 @@ describe("English check", () => {
     ["Bhotkar beats the bat, and the keeper collects.", missed],
     ["A gentle flick to mid-wicket, and Talekar picks up a single.", single],
     ["Bhotkar strays wide, and the umpire signals it: 1 extra.", wide],
+    // Lively words that claim nothing. Without them the model fell back on dull lines.
+    ["Talekar leans into the drive, and the ball is at the boundary in a flash.", four],
+    ["Bhotkar pays the price, as Talekar laces it through cover to the fence.", four],
+    ["Boom! Bhotkar can only look up as the ball sails over long on.", six],
+    ["Fresh air! Talekar goes for the big one and connects with nothing.", missed],
+    ["Ooh, that was close! Bhotkar slips one past Talekar.", missed],
+    ["Right on the money from Bhotkar, and Talekar can only block.", block],
+    ["Talekar goes big, but only as far as Katrak at long on. Gone!", caught],
+    ["Silence in the stands, as Talekar has to walk.", caught],
   ])("accepts: %s", (line, facts) => {
     expect(ENGLISH.findProblem(line, facts)).toBeNull();
   });
@@ -107,6 +127,20 @@ describe("English check", () => {
     ["the wrong player out", "Bhotkar is caught by Katrak, and has to go.", caught],
     ["the wrong catcher", "Katrak is out, caught by Talekar.", caught],
     ["a symbol", "Talekar finds the boundary <b>now</b>", four],
+    ["the hand of a batter", "The right-hander drives it for a boundary.", four],
+    ["footwork nobody recorded", "On the front foot, Talekar drives for a boundary.", four],
+    [
+      "a fielding position nobody recorded",
+      "An edge to the slips, and Talekar has a boundary.",
+      factsFor("4", { stroke: "edge", zone: null }),
+    ],
+    ["a full toss", "A full toss, and Talekar drives it for a boundary.", four],
+    ["a side of the ground", "Talekar finds the leg side boundary.", four],
+    ["a straight drive when the ball went to cover", "Straight past the bowler for a boundary.", four],
+    ["a dive nobody recorded", "Cover dives, but it is a boundary.", four],
+    ["a second run that was not taken", "Talekar flicks it and comes back for the second.", single],
+    ["a run on a boundary", "Good running between the wickets, a boundary.", four],
+    ["a near miss that was hit", "So close! Talekar finds the boundary.", four],
   ])("rejects %s: %s", (_name, line, facts) => {
     expect(ENGLISH.findProblem(line, facts)).not.toBeNull();
   });
@@ -140,6 +174,11 @@ describe("Hindi check", () => {
     ["गेंद दूर गई, वाइड का इशारा और 1 रन।", wide],
     ["भोटकर की गेंद को तालेकर ने संभलकर रोका।", block],
     ["गेंद विकेटकीपर के पास, चूक गये तालेकर।", missed],
+    ["ज़ोरदार प्रहार, और गेंद लॉन्ग ऑन के ऊपर से दर्शकों की गोद में, छक्का!", six],
+    ["भोटकर को दिन में तारे दिखा दिए तालेकर ने, लॉन्ग ऑन के ऊपर से छह रन!", six],
+    ["हवा में बल्ला घुमाया तालेकर ने, पर गेंद निकल गई कीपर के पास!", missed],
+    ["भोटकर ने बिछाया जाल और तालेकर फंस गए, कात्रक का शानदार कैच।", caught],
+    ["ज़ोर की आवाज़ और उंगली ऊपर! तालेकर एलबीडब्ल्यू, भोटकर खुशी से झूम उठे।", lbw],
   ])("accepts: %s", (line, facts) => {
     expect(HINDI.findProblem(line, facts)).toBeNull();
   });
@@ -172,6 +211,10 @@ describe("Hindi check", () => {
     ["a score made of true numbers", "तालेकर का चौका, स्कोर हुआ 4!", four],
     ["the bowler as the batter", "भोटकर का शानदार चौका!", four],
     ["the wrong player out", "कैच! कात्रक आउट, तालेकर ने लपका।", caught],
+    ["a fast ball", "भोटकर की तेज़ गेंद, और तालेकर का चौका!", four],
+    ["silence when nobody is out", "मैदान में सन्नाटा, तालेकर का चौका!", four],
+    ["a mistake nobody recorded", "फ़ील्डर की गलती, और तालेकर का चौका!", four],
+    ["a near miss that was hit", "बाल-बाल बचे तालेकर, और चौका!", four],
   ])("rejects %s: %s", (_name, line, facts) => {
     expect(HINDI.findProblem(line, facts)).not.toBeNull();
   });

@@ -99,6 +99,8 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] Suggested questions that fit the moment of the match. Each has an answer without AI at every stage
 - [x] Connections that hang are given up after 10 seconds. On networks that block WebSockets the match goes on over HTTP, marked as "Delayed"
 - [x] CI workflow. Its steps were run in a Linux container
+- [x] Hindi, tested for real and fixed: the switch shows which language is on, the radio finds the Hindi voice from the first line, and every ball has a lively Hindi line without AI too
+- [x] The AI budget reaches Hindi now. Small live calls had used all of it on English lines
 - [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 
 ## Not verified

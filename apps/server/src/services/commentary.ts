@@ -10,7 +10,7 @@ import {
   type CommentarySource,
   type MatchScript,
 } from "@krikbuzz/shared";
-import { ballFacts, factsKey, olderKey, surname, type BallFacts } from "../ai/ballFacts";
+import { ballFacts, factsKey, olderKeys, surname, type BallFacts } from "../ai/ballFacts";
 import type { AiCache } from "../ai/cache";
 import {
   BATCH_SIZE,
@@ -58,10 +58,12 @@ interface Line {
 export class CommentaryService {
   private queue: { ball: BallMessage; facts: BallFacts; hindi: Line }[] = [];
   private isDraining = false;
-  private isWarming = false;
   private isStopped = false;
   private lastLiveCallAt = 0;
-  /** Balls of the four scripts, which `warm` looks after. */
+  /**
+   * Balls that `warm` looks after. They never get a live call, because that covers about 5 balls and
+   * `warm` 20. Live calls once used up every day's limit this way, before any Hindi line was written.
+   */
   private readonly scripted = new Set<string>();
   /** How often the model wrote no acceptable line for a ball, by cache key. */
   private readonly failures = new Map<string, number>();
@@ -78,16 +80,14 @@ export class CommentaryService {
     await this.save(ball, english, hindi);
     if (english.source === "ai" || this.queue.length >= MAX_QUEUE) return;
     if (!this.deps.llm.isAvailable("commentary") || !this.isWorthAsking(ENGLISH, facts)) return;
-    // The next batch covers scripted balls, so a call of their own would be wasted.
-    if (this.isWarming && this.scripted.has(factsKey("en", facts))) return;
+    if (this.scripted.has(factsKey("en", facts))) return;
     this.queue.push({ ball, facts, hindi });
     if (!this.isDraining) await this.drain();
   }
 
   /** Stored lines are checked again here, so a stricter rule works at once on everything we have. */
   private async lineFor(voice: Voice, facts: BallFacts, variant: number): Promise<Line> {
-    const keys = [factsKey(voice.language, facts), ...(voice.language === "en" ? [olderKey(facts)] : [])];
-    for (const key of keys) {
+    for (const key of [factsKey(voice.language, facts), ...olderKeys(voice.language, facts)]) {
       const stored = await this.deps.cache.get(key);
       if (isGoodLine(stored, voice, facts)) return { text: stored, source: "ai" };
     }
@@ -174,38 +174,34 @@ export class CommentaryService {
   }
 
   /**
-   * Prepares the lines and summaries for all four scripts, starting with the one being played. English
-   * comes first, because that is what most fans read. It skips what is stored and still passes the
-   * check, and stops early when the budget runs out. Returns how many lines are stored, out of how many.
+   * Prepares the lines and summaries for all four scripts. The one being played comes first, in both
+   * languages. It skips what is stored and still passes the check, and stops early when the budget
+   * runs out. Returns how many lines are stored, out of how many.
    */
   async warm(options: WarmOptions = {}): Promise<{ total: number; stored: number }> {
     const first = options.firstScript ?? 0;
     const scripts = [...MATCH_SCRIPTS.slice(first), ...MATCH_SCRIPTS.slice(0, first)];
+    const plan = scripts.flatMap((script) =>
+      [HINDI, ENGLISH].map((voice) => ({ script, voice, balls: scriptedFacts(voice.language, script) })),
+    );
+    for (const { balls } of plan) for (const key of balls.keys()) this.scripted.add(key);
+
     const progress = { total: 0, stored: 0 };
-    this.isWarming = true;
-    try {
-      for (const voice of [ENGLISH, HINDI]) {
-        for (const script of scripts) {
-          const { total, stored } = await this.warmLines(voice, script, options);
-          progress.total += total;
-          progress.stored += stored;
-          options.onProgress?.(progress.stored, progress.total);
-        }
-        if (voice === ENGLISH) for (const script of scripts) await this.warmSummaries(script, options);
-      }
-      return progress;
-    } finally {
-      this.isWarming = false;
+    for (const { script, voice, balls } of plan) {
+      progress.total += balls.size;
+      progress.stored += await this.warmLines(voice, balls, options);
+      if (voice === ENGLISH) await this.warmSummaries(script, options);
+      options.onProgress?.(progress.stored, progress.total);
     }
+    return progress;
   }
 
   /**
    * Writes the missing lines of one script in one language, 20 per call. A refused line goes back to
    * the end of the queue with the reason, so every call is a full one and the model learns why.
+   * Returns how many lines are stored now.
    */
-  private async warmLines(voice: Voice, script: MatchScript, options: WarmOptions) {
-    const all = scriptedFacts(voice.language, script);
-    for (const key of all.keys()) this.scripted.add(key);
+  private async warmLines(voice: Voice, all: Map<string, BallFacts>, options: WarmOptions): Promise<number> {
     const known = await this.deps.cache.getMany([...all.keys()]);
     const missing = [...all].filter(([key, facts]) => !isGoodLine(known.get(key), voice, facts));
     const queue = missing.flatMap(([, facts]): Job[] =>
@@ -233,7 +229,7 @@ export class CommentaryService {
       }
       await rest(options);
     }
-    return { total: all.size, stored };
+    return stored;
   }
 
   private async warmSummaries(script: MatchScript, options: WarmOptions): Promise<void> {
