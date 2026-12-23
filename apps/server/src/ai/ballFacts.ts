@@ -76,5 +76,3 @@ export function olderKeys(language: "en" | "hi", facts: BallFacts): string[] {
   const { stroke: _stroke, zone: _zone, ...older } = facts;
   return [`ball:${language}:${hash(facts)}`, ...(language === "en" ? [`ball:${hash(older)}`] : [])];
 }
-
-export const surname = (name: string) => name.split(" ").at(-1)!;

@@ -3,7 +3,8 @@ export interface Player {
   name: string;
   /** What a commentator says, and what fits in a small space. No two players of a match share it. */
   shortName: string;
-  role: "batter" | "keeper" | "allrounder" | "bowler";
+  /** The simulator needs to know who keeps wicket. */
+  role?: "batter" | "keeper" | "allrounder" | "bowler";
 }
 
 export interface Team {
@@ -13,7 +14,7 @@ export interface Team {
   players: Player[];
 }
 
-function squad(prefix: string, names: [string, Player["role"]][]): Player[] {
+function squad(prefix: string, names: [string, NonNullable<Player["role"]>][]): Player[] {
   return names.map(([name, role], index) => ({
     id: `${prefix}-${index + 1}`,
     name,

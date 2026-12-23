@@ -1,0 +1,96 @@
+{
+  "innings": [
+    {
+      "team": "India",
+      "overs": [
+        { "bowler": "Henry", "balls": ". . . . 6 1" },
+        { "bowler": "Phillips", "balls": "1 . . 1 1 2" },
+        { "bowler": "Duffy", "balls": "1 1wd 4 4 1 . 4" },
+        { "bowler": "Ferguson", "balls": "4 6 1 1wd 6 1wd 1wd . 4" },
+        { "bowler": "Henry", "balls": "1wd 1wd 1 1wd 1 1wd 6 1 2 6" },
+        { "bowler": "Duffy", "balls": "4 6 4 2 4 ." },
+        { "bowler": "Santner", "balls": ". . . 4 1 1" },
+        {
+          "bowler": "Ravindra",
+          "balls": "W 2 2 . 4 4",
+          "out": [{ "who": "Abhishek", "how": "caught", "by": "Seifert" }]
+        },
+        { "bowler": "Santner", "balls": "1 1 1 1 . 1" },
+        { "bowler": "Neesham", "balls": "2 4 1 4 1 ." },
+        { "bowler": "Santner", "balls": "1 1 6 1 . 1" },
+        { "bowler": "Ferguson", "balls": "6 6 1 6 1 4" },
+        { "bowler": "Henry", "balls": ". 6 1 1 1 1" },
+        { "bowler": "Ravindra", "balls": ". 1 1 6 6 6" },
+        { "bowler": "Santner", "balls": ". 6 . 1 1 4" },
+        {
+          "bowler": "Neesham",
+          "balls": "W . . 1 W W",
+          "out": [
+            { "who": "Samson", "how": "caught" },
+            { "who": "Kishan", "how": "caught", "by": "Chapman" },
+            { "who": "Suryakumar", "how": "caught", "by": "Ravindra" }
+          ]
+        },
+        { "bowler": "Duffy", "balls": "1 1 1 2 1 1" },
+        { "bowler": "Neesham", "balls": ". 1 1 2 4 1" },
+        {
+          "bowler": "Henry",
+          "balls": "6 W 1 1 1 2",
+          "out": [{ "who": "Hardik", "how": "caught", "by": "Santner" }]
+        },
+        { "bowler": "Neesham", "balls": "4 6 6 4 . 4" }
+      ]
+    },
+    {
+      "team": "New Zealand",
+      "overs": [
+        { "bowler": "Arshdeep", "balls": ". . 1lb . 2 1" },
+        { "bowler": "Hardik", "balls": "1 6 6 . 4 4" },
+        {
+          "bowler": "Axar",
+          "balls": "1 1 4 W 1 .",
+          "out": [{ "who": "Allen", "how": "caught", "by": "Tilak" }]
+        },
+        {
+          "bowler": "Bumrah",
+          "balls": "W 1 2 . 1 .",
+          "out": [{ "who": "Ravindra", "how": "caught", "by": "Kishan" }]
+        },
+        { "bowler": "Axar", "balls": "6 1 4 . W .", "out": [{ "who": "Phillips", "how": "bowled" }] },
+        { "bowler": "Bumrah", "balls": "1 . 1 . 2 1" },
+        { "bowler": "Varun", "balls": "1 . 1 6 2 6" },
+        { "bowler": "Hardik", "balls": "1 1 . W 1 1", "out": [{ "who": "Chapman", "how": "bowled" }] },
+        {
+          "bowler": "Varun",
+          "balls": "W . 4b . 4 3",
+          "out": [{ "who": "Seifert", "how": "caught", "by": "Kishan" }]
+        },
+        { "bowler": "Hardik", "balls": ". 2 1 1 . 1" },
+        { "bowler": "Arshdeep", "balls": "1 6 6 1wd . . 1" },
+        { "bowler": "Varun", "balls": "1 1 1 6 6 1" },
+        {
+          "bowler": "Axar",
+          "balls": ". 4 1 . W 4",
+          "out": [{ "who": "Mitchell", "how": "caught", "by": "Kishan" }]
+        },
+        { "bowler": "Hardik", "balls": ". 1 1wd 1 1 1 1" },
+        { "bowler": "Arshdeep", "balls": ". . 1 1wd 1wd . 2 ." },
+        {
+          "bowler": "Bumrah",
+          "balls": "1wd . 1 W W 1 1",
+          "out": [
+            { "who": "Neesham", "how": "bowled" },
+            { "who": "Henry", "how": "bowled" }
+          ]
+        },
+        { "bowler": "Arshdeep", "balls": ". 1wd 1 . 1 4 1wd 1" },
+        { "bowler": "Bumrah", "balls": ". . W 1 1 .", "out": [{ "who": "Santner", "how": "bowled" }] },
+        {
+          "bowler": "Abhishek",
+          "balls": "1 1 1 1 1 W",
+          "out": [{ "who": "Duffy", "how": "caught", "by": "Tilak" }]
+        }
+      ]
+    }
+  ]
+}

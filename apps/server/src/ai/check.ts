@@ -1,4 +1,5 @@
-import { surname, type BallFacts } from "./ballFacts";
+import { shortNameOf } from "@krikbuzz/shared";
+import type { BallFacts } from "./ballFacts";
 
 /**
  * The check that every AI line must pass before a fan sees it.
@@ -26,7 +27,7 @@ export interface Vocabulary {
   mixUps(players: Players): [words: string, problem: string][];
 }
 
-/** Surnames, spelled as in the normalised text. */
+/** Short names, spelled as in the normalised text. */
 export interface Players {
   batter: string;
   bowler: string;
@@ -49,10 +50,10 @@ export function checkLine(vocabulary: Vocabulary, line: string, facts: BallFacts
   let text = vocabulary.normalise(line);
 
   const players: Players = {
-    batter: spell(surname(batter)),
-    bowler: spell(surname(bowler)),
-    out: wicket && spell(surname(wicket.playerOut)),
-    fielder: wicket?.fielder ? spell(surname(wicket.fielder)) : null,
+    batter: spell(shortNameOf(batter)),
+    bowler: spell(shortNameOf(bowler)),
+    out: wicket && spell(shortNameOf(wicket.playerOut)),
+    fielder: wicket?.fielder ? spell(shortNameOf(wicket.fielder)) : null,
   };
   for (const [words, problem] of vocabulary.mixUps(players)) {
     if (wholeWords(words).test(text)) return problem;

@@ -30,7 +30,7 @@ export function pushRoutes(app: FastifyInstance, db: Db, push: PushService, limi
   });
 
   app.delete<MatchParams>("/api/matches/:id/push", async (request) => {
-    await push.unsubscribe(parse(z.object({ endpoint }), request.body).endpoint);
+    await push.unsubscribe(request.params.id, parse(z.object({ endpoint }), request.body).endpoint);
     return { ok: true };
   });
 }

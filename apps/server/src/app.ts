@@ -89,7 +89,13 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     limiter = new RedisRateLimiter(commands, log);
   }
 
-  const quietMs = () => env.BALL_INTERVAL_MS + 250;
+  /** The time between two balls. Each real match has a pace of its own, so they do not all move at once. */
+  function intervalOf(matchId: string): number {
+    const position = MATCHES.findIndex(({ id }) => id === matchId);
+    return MATCHES[position]?.record ? env.REPLAY_INTERVAL_MS + position * 400 : env.BALL_INTERVAL_MS;
+  }
+
+  const quietMs = (matchId: string) => intervalOf(matchId) + 250;
   const hub = new Hub(db, bus, log, { maxSockets: env.MAX_SOCKETS, quietMs, ...options.hub });
   attachWebSocket(http.server, hub);
 
@@ -153,7 +159,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   const runners = MATCHES.map(({ id }) => {
     const lease = leaseOn(`runner:${id}`, 2_000);
-    return new MatchRunner(id, (minGapMs) => bowl(id, { minGapMs }), lease, env.BALL_INTERVAL_MS, log);
+    return new MatchRunner(id, (minGapMs) => bowl(id, { minGapMs }), lease, intervalOf(id), log);
   });
   const auth = new AuthService(db, limiter, env.JWT_SECRET);
   if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD) await auth.ensureAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);

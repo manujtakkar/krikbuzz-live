@@ -1,5 +1,5 @@
 import { currentInnings } from "./engine";
-import { getPlayer } from "./matches";
+import { getPlayer, matchOfTeam } from "./matches";
 import type { MatchState } from "./types";
 
 /**
@@ -8,15 +8,20 @@ import type { MatchState } from "./types";
  */
 export function suggestQuestions(state: MatchState): string[] {
   const isChase = state.target !== null;
-  const [best] = [...currentInnings(state).batters].sort((a, b) => b.runs - a.runs);
+  const innings = currentInnings(state);
+  // The record of a real match does not say where the balls went.
+  const { record } = matchOfTeam(innings.battingTeamId);
+  const [best] = [...innings.batters].sort((a, b) => b.runs - a.runs);
+  const { shortName } = getPlayer(best!.playerId);
   return [
     "What's the score?",
     isChase ? "How many runs are needed?" : "How many overs are left?",
-    best!.runs > 0 && `Where has ${getPlayer(best!.playerId).shortName} scored?`,
+    best!.runs > 0 && (record ? `How has ${shortName} batted?` : `Where has ${shortName} scored?`),
     "How big is the partnership?",
     "Which over had the most runs?",
     "Who has bowled the most dot balls?",
     "Who hit the last six?",
     isChase && "How do the innings compare?",
+    record !== null && "When was this match played?",
   ].filter((question) => question !== false);
 }

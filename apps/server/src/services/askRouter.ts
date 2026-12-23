@@ -5,6 +5,12 @@ import { findPlayers, findTeam, inningsOf, nameWords } from "./askWords";
 /** A function with its arguments, a refusal, or null when these rules do not know. */
 export type Route = { name: AskFunctionName; args?: Record<string, unknown> } | "refuse" | null;
 
+/** "When was this match played?" We know that, although other questions about dates and events are refused. */
+const ABOUT_MATCH = [
+  /\b(which|what) (match|game|event|tournament|series|venue|stadium|ground|city) (is|was) (this|it)\b/,
+  /\b(when|where) (is|was) (this|the) (match|game)\b|\b(when|where) (is|was) (this|it) (being )?played\b/,
+  /\bis (this|it) (match |game )?(a |the )?(real|live|replay|recorded|invented|world cup|final)\b/,
+];
 /** Predictions, other matches, things we do not store, and explanations. */
 const OUT_OF_SCOPE = [
   /\bwho (will|is going to|is gonna)\b|\b(will|can|could|might|should|would|do you think)\b.*\b(win|lose)\b/,
@@ -82,6 +88,7 @@ const ROUTES: [RegExp, AskFunctionName][] = [
 /** The keyword router. It answers common questions at once and costs no AI request. */
 export function routeByKeyword(question: string, state: MatchState): Route {
   const text = simplify(question);
+  if (ABOUT_MATCH.some((pattern) => pattern.test(text))) return { name: "about_match", args: {} };
   if (OUT_OF_SCOPE.some((pattern) => pattern.test(text))) return "refuse";
   const known = nameWords(state);
   const others = text.replace(/[a-z]+/g, (word) => (known.has(word) ? "" : word));

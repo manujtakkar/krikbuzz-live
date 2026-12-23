@@ -1,3 +1,4 @@
+import { REAL_MATCHES } from "./realMatches";
 import { DEMO_TEAMS, type Player, type Team } from "./teams";
 
 /** What never changes about a match. Its score is in `MatchState`. */
@@ -5,6 +6,15 @@ export interface MatchInfo {
   id: string;
   title: string;
   teams: readonly [Team, Team];
+  /** Set for a real match. It was played before, and the app plays it again. */
+  record: MatchRecord | null;
+}
+
+export interface MatchRecord {
+  event: string;
+  /** The day it was played, such as 2024-06-29. */
+  date: string;
+  place: string;
 }
 
 /** The match that is always live. Its teams and players are invented. */
@@ -12,22 +22,42 @@ export const DEMO_MATCH: MatchInfo = {
   id: "demo",
   title: "Floodlit T20: Lynx v Herons",
   teams: DEMO_TEAMS,
+  record: null,
 };
 
 /** Every match in the app, in the order in which it is listed. */
-export const MATCHES: readonly MatchInfo[] = [DEMO_MATCH];
+export const MATCHES: readonly MatchInfo[] = [DEMO_MATCH, ...REAL_MATCHES];
 
 // Ids of teams and players are unique over all matches, so an id alone is enough to find them.
 const matchesByTeam = new Map(MATCHES.flatMap((match) => match.teams.map((team) => [team.id, match])));
-const playersById = new Map(
-  MATCHES.flatMap((match) => match.teams.flatMap((team) => team.players)).map((each) => [each.id, each]),
-);
+const allPlayers = MATCHES.flatMap((match) => match.teams.flatMap((team) => team.players));
+const playersById = new Map(allPlayers.map((player) => [player.id, player]));
+const shortNames = new Map(allPlayers.map((player) => [player.name, player.shortName]));
+
+/** "T20 World Cup final, 29 June 2024, Bridgetown" */
+export function describeRecord({ event, date, place }: MatchRecord): string {
+  const day = new Date(date).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return `${event}, ${day}, ${place}`;
+}
+
+/** The page of a match on the website. */
+export const pathOf = (id: string): string => (id === DEMO_MATCH.id ? "/" : `/m/${id}`);
+
+export const findMatch = (id: string): MatchInfo | null => MATCHES.find((match) => match.id === id) ?? null;
 
 export function getPlayer(id: string): Player {
   const player = playersById.get(id);
   if (!player) throw new Error(`Unknown player: ${id}`);
   return player;
 }
+
+/** "Virat Kohli" gives "Kohli". A player who is in several matches has the same short name in all of them. */
+export const shortNameOf = (name: string): string => shortNames.get(name) ?? name;
 
 /** The match in which this team plays. */
 export function matchOfTeam(teamId: string): MatchInfo {

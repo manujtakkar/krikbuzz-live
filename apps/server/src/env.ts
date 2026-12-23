@@ -21,9 +21,11 @@ const envSchema = z
     TRUST_PROXY: z.stringbool().default(false),
     /** One server with 512 MB held 30,000 fans and ran out of memory at 40,000. */
     MAX_SOCKETS: z.coerce.number().int().min(1).default(25_000),
-    /** The match runs for ever and the disk does not grow. This is about two weeks, or 200 MB. */
-    KEEP_BALLS: z.coerce.number().int().min(2_000).default(500_000),
+    /** The matches run for ever and the disk does not grow. For each match, this is 4 days or more, or 60 MB. */
+    KEEP_BALLS: z.coerce.number().int().min(2_000).default(150_000),
     BALL_INTERVAL_MS: z.coerce.number().int().min(200).max(3000).default(2500),
+    /** Real matches are played again more slowly, because fans know the players and want to read. */
+    REPLAY_INTERVAL_MS: z.coerce.number().int().min(200).max(60_000).default(5_000),
     GEMINI_API_KEY: optionalText,
     GEMINI_MODEL: optionalText,
     GROQ_API_KEY: optionalText,

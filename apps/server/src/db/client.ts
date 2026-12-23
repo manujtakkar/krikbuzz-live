@@ -8,6 +8,7 @@ import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import pg from "pg";
+import { MATCHES } from "@krikbuzz/shared";
 import * as schema from "./schema";
 
 /** The one database type used everywhere. Postgres and PGlite both satisfy it. */
@@ -48,7 +49,7 @@ export async function openDatabase(options: { url?: string; dataDir?: string }):
     const pool = openPool(options.url, 15);
     // With one shared pool and a slow database, the next ball queued for a connection behind 3,000
     // predictions and came 1.5 seconds late.
-    const ballPool = openPool(options.url, 2);
+    const ballPool = openPool(options.url, MATCHES.length);
     const db = drizzlePg(pool, { schema });
     const lock = await pool.connect();
     try {

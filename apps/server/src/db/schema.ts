@@ -171,12 +171,17 @@ export const aiUsage = pgTable("ai_usage", {
   background: integer("background").notNull().default(0),
 });
 
-export const pushSubscriptions = pgTable("push_subscriptions", {
-  endpoint: text("endpoint").primaryKey(),
-  matchId: text("match_id")
-    .notNull()
-    .references(() => matches.id),
-  p256dh: text("p256dh").notNull(),
-  auth: text("auth").notNull(),
-  createdAt: createdAt(),
-});
+/** One row for each match that a browser wants to hear about. The browser has the same endpoint in all. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").notNull(),
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.id),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.endpoint] })],
+);

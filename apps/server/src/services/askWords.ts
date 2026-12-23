@@ -13,7 +13,9 @@ export interface Context {
 /** The answer when a question is about overs or an innings still to come. */
 export const NOT_YET = "That part of the match has not been played yet.";
 
-export const teamsOf = (state: MatchState) => matchOfTeam(state.innings[0]!.battingTeamId).teams;
+/** The names and the background of the match that this score belongs to. */
+export const infoOf = (state: MatchState) => matchOfTeam(state.innings[0]!.battingTeamId);
+export const teamsOf = (state: MatchState) => infoOf(state).teams;
 
 /** " how many runs did de kock make ": only words, each with a space on both sides. */
 const plain = (text: string) => ` ${(text.toLowerCase().match(/[a-z]+/g) ?? []).join(" ")} `;

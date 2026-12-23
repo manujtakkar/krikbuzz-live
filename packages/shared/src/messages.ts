@@ -41,6 +41,20 @@ export interface StateMessage {
   state: MatchState;
 }
 
+/** The score of one match, short enough for a list of all matches. */
+export interface MatchScore {
+  id: string;
+  score: { innings: InningsNumber; teamId: string; runs: number; wickets: number; overs: string }[];
+  target: number | null;
+  result: string | null;
+}
+
+/** Every fan gets the scores of all matches, whichever match they watch. */
+export interface ScoresMessage {
+  type: "scores";
+  matches: MatchScore[];
+}
+
 export interface CommentaryMessage {
   type: "commentary";
   matchId: string;
@@ -150,7 +164,7 @@ export type BroadcastMessage =
   | PredictionResultMessage
   | InningsSummaryMessage
   | CrowdMessage;
-export type ServerMessage = BroadcastMessage | StateMessage | ErrorMessage;
+export type ServerMessage = BroadcastMessage | StateMessage | ScoresMessage | ErrorMessage;
 
 /** Live numbers that anyone can ask for: `GET /api/status`. */
 export interface StatusReport {

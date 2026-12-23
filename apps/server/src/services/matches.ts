@@ -7,6 +7,7 @@ import {
   MATCHES,
   type BallMessage,
   type InningsNumber,
+  type MatchScore,
   type StateMessage,
 } from "@krikbuzz/shared";
 import type { Db, DbOrTx } from "../db/client";
@@ -121,6 +122,21 @@ export async function getLastBalls(db: Db, matchId: string, count: number): Prom
  */
 export async function forgetOldBalls(db: Db, matchId: string, upTo: number): Promise<void> {
   if (upTo > 0) await db.delete(balls).where(and(eq(balls.matchId, matchId), lte(balls.seq, upTo)));
+}
+
+export function toMatchScore({ id, state }: MatchRow): MatchScore {
+  return {
+    id,
+    score: state.innings.map((innings) => ({
+      innings: innings.number,
+      teamId: innings.battingTeamId,
+      runs: innings.runs,
+      wickets: innings.wickets,
+      overs: formatOvers(innings.legalBalls),
+    })),
+    target: state.target,
+    result: state.result?.text ?? null,
+  };
 }
 
 export function toStateMessage(match: MatchRow): StateMessage {

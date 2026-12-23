@@ -52,7 +52,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 | Answers from stored data, or a refusal                                      | Ask                                                                                                  | [answers](apps/server/test/ask.test.ts), [156 questions](apps/server/test/askRouter.test.ts)              |
 | Mobile layout, loading, empty and error states, keyboard and screen reader  | A phone, upright and sideways                                                                        | [browser tests](e2e/smoke.spec.ts), with an accessibility check of every tab at four sizes                |
 | Two servers connected by Redis                                              | One server is enough for the live link. The tests run two                                            | [redis](apps/server/test/redis.test.ts)                                                                   |
-| Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/warming.test.ts)                                                               |
+| Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/inningsSummary.test.ts)                                                        |
 | Bonus: wicket alerts                                                        | Alerts                                                                                               | [push](apps/server/test/push.test.ts)                                                                     |
 | Bonus: installable, with the scorecard offline                              | Turn on flight mode and open the app again                                                           | [browser tests](e2e/smoke.spec.ts)                                                                        |
 | Bonus: ask by voice                                                         | Ask, then Speak                                                                                      | [browser tests](e2e/smoke.spec.ts), with a stand-in for the microphone                                    |
@@ -127,8 +127,9 @@ Everything is optional in development. An empty value counts as not set.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                          | none           | The admin account, created or updated at startup                                                           |
 | `TRUST_PROXY`                                            | `false`        | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                   |
 | `BALL_INTERVAL_MS`                                       | `2500`         | Time between balls, 200 to 3000                                                                            |
+| `REPLAY_INTERVAL_MS`                                     | `5000`         | Time between two balls of a real match that is played again                                                |
 | `MAX_SOCKETS`                                            | `25000`        | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                     |
-| `KEEP_BALLS`                                             | `500000`       | Older balls are deleted, so the disk never fills up. This is about two weeks, or 200 MB                    |
+| `KEEP_BALLS`                                             | `150000`       | Older balls of a match are deleted, so the disk never fills up. This is 4 days or more                     |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`                         | none           | AI providers. Gemini is tried first                                                                        |
 | `GEMINI_MODEL`, `GROQ_MODEL`                             | automatic      | Leave empty to pick from the provider's current model list                                                 |
 | `AI_PER_MINUTE`                                          | `12`           | Most AI requests per minute, shared by all features and instances                                          |
@@ -167,7 +168,7 @@ The live app runs on Railway with Postgres and Redis, and each push to `main` up
 
 - **The match is simulated.** There are four scripts, played in a loop, so a dedicated fan could learn them.
 - **Most AI commentary is written ahead.** The scripts repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
-- **Balls are kept for about two weeks.** `since=0` starts at the previous match, so that a new viewer does not have to load all of them.
+- **Balls are kept for 4 days or more.** `since=0` starts at the previous match, so that a new viewer does not have to load all of them.
 - **PGlite is for one instance.** Use Postgres in production.
 - **Without Redis, run one instance.** Two would each serve only their own balls quickly and would repair the rest from the database.
 - **One Redis per deployment.** Two deployments that share one Redis would compete for the same ball timer.

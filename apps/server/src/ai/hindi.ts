@@ -1,5 +1,5 @@
-import type { Stroke, WicketKind, Zone } from "@krikbuzz/shared";
-import { surname, type BallFacts } from "./ballFacts";
+import { shortNameOf, type Stroke, type WicketKind, type Zone } from "@krikbuzz/shared";
+import type { BallFacts } from "./ballFacts";
 import { checkLine } from "./check";
 import { exampleBall, listExamples, type Example, type Voice } from "./commentary";
 import { HINDI_WORDS, hindiName } from "./hindiWords";
@@ -38,7 +38,7 @@ const DISMISSALS: Record<WicketKind, string> = {
 };
 const EXTRAS = { wide: "वाइड", noball: "नो-बॉल", bye: "बाई", legbye: "लेग बाई" };
 
-const lastName = (name: string) => hindiName(surname(name));
+const shortName = (name: string) => hindiName(shortNameOf(name));
 
 function brief(facts: BallFacts): object {
   const { batter, bowler, runs, stroke, zone, extraType, boundary, wicket, freeHit } = facts;
@@ -49,14 +49,14 @@ function brief(facts: BallFacts): object {
     runs > 0 ? `${runs} रन` : "कोई रन नहीं",
   ];
   return {
-    batter: lastName(batter),
-    bowler: lastName(bowler),
+    batter: shortName(batter),
+    bowler: shortName(bowler),
     outcome: outcome.filter(Boolean).join(", "),
     stroke: stroke && STROKES[stroke],
     zone: zone && ZONES[zone],
     ...(freeHit ? { freeHit: "फ़्री हिट" } : {}),
     ...(wicket
-      ? { playerOut: lastName(wicket.playerOut), fielder: wicket.fielder && lastName(wicket.fielder) }
+      ? { playerOut: shortName(wicket.playerOut), fielder: wicket.fielder && shortName(wicket.fielder) }
       : {}),
   };
 }
@@ -152,10 +152,10 @@ function findProblem(text: string, facts: BallFacts): string | null {
 function wordsFor(facts: BallFacts) {
   const { stroke, zone, wicket, runs } = facts;
   return {
-    batter: lastName(facts.batter),
-    bowler: lastName(facts.bowler),
-    fielder: wicket?.fielder ? lastName(wicket.fielder) : "फ़ील्डर",
-    out: wicket ? lastName(wicket.playerOut) : "",
+    batter: shortName(facts.batter),
+    bowler: shortName(facts.bowler),
+    fielder: wicket?.fielder ? shortName(wicket.fielder) : "फ़ील्डर",
+    out: wicket ? shortName(wicket.playerOut) : "",
     runs: `${runs} रन`,
     // Hindi says these words differently for one run and for more.
     took: runs === 1 ? "लिया" : "लिए",

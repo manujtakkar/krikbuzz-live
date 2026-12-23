@@ -1,0 +1,99 @@
+{
+  "innings": [
+    {
+      "team": "India",
+      "overs": [
+        { "bowler": "Jansen", "balls": "1 4 4 2 . 4" },
+        {
+          "bowler": "Maharaj",
+          "balls": "4 4 . W . W",
+          "out": [
+            { "who": "Rohit", "how": "caught", "by": "Klaasen" },
+            { "who": "Pant", "how": "caught", "by": "de Kock" }
+          ]
+        },
+        { "bowler": "Rabada", "balls": ". . . 1 . 2" },
+        { "bowler": "Maharaj", "balls": "2 . . 4 . ." },
+        {
+          "bowler": "Rabada",
+          "balls": "1 1 W 4 . 1",
+          "out": [{ "who": "Suryakumar", "how": "caught", "by": "Klaasen" }]
+        },
+        { "bowler": "Markram", "balls": "1 1 1 1 1 1" },
+        { "bowler": "Nortje", "balls": "1 . 1 . 1 1" },
+        { "bowler": "Markram", "balls": "1 1 6 . 1 1" },
+        { "bowler": "Maharaj", "balls": "1 1 1 6 . ." },
+        { "bowler": "Shamsi", "balls": "1wd 1 . . 1 2 2" },
+        { "bowler": "Jansen", "balls": "1 1 1 1 1 1wd 1" },
+        { "bowler": "Shamsi", "balls": ". 1 1 1 6 2" },
+        { "bowler": "Nortje", "balls": "1 1 . 1 1wd . 1" },
+        {
+          "bowler": "Rabada",
+          "balls": "6 1 1wd W 1 . 1",
+          "out": [{ "who": "Axar", "how": "runout", "by": "de Kock" }]
+        },
+        { "bowler": "Jansen", "balls": "6 1 . 1 1 1" },
+        { "bowler": "Shamsi", "balls": "1 . 1 1 4 1" },
+        { "bowler": "Nortje", "balls": "1 1 1 . 1 4" },
+        { "bowler": "Rabada", "balls": "6 2 4 1 1wd 1 1" },
+        {
+          "bowler": "Jansen",
+          "balls": "1nb . 4 2 6 W 4",
+          "out": [{ "who": "Kohli", "how": "caught", "by": "Rabada" }]
+        },
+        {
+          "bowler": "Nortje",
+          "balls": "1wd 1 1 4 W 2 W",
+          "out": [
+            { "who": "Dube", "how": "caught", "by": "Miller" },
+            { "who": "Jadeja", "how": "caught", "by": "Maharaj" }
+          ]
+        }
+      ]
+    },
+    {
+      "team": "South Africa",
+      "overs": [
+        { "bowler": "Arshdeep", "balls": ". . 1lb . 1 4" },
+        { "bowler": "Bumrah", "balls": ". 1lb W 4 . .", "out": [{ "who": "Hendricks", "how": "bowled" }] },
+        {
+          "bowler": "Arshdeep",
+          "balls": "1 . W 1 . 1",
+          "out": [{ "who": "Markram", "how": "caught", "by": "Pant" }]
+        },
+        { "bowler": "Bumrah", "balls": "4 2 1 . . 1" },
+        { "bowler": "Axar", "balls": ". 4 . 1 4 1" },
+        { "bowler": "Kuldeep", "balls": "1 2 2 1 . 4" },
+        { "bowler": "Axar", "balls": "1 1 4 1 . ." },
+        { "bowler": "Kuldeep", "balls": "4 1 1 1 . 6" },
+        { "bowler": "Axar", "balls": "6 1 1 . W 1lb", "out": [{ "who": "Stubbs", "how": "bowled" }] },
+        { "bowler": "Hardik", "balls": ". . . 6 2nb 1 1" },
+        { "bowler": "Jadeja", "balls": "1 1 6 1 2 1" },
+        { "bowler": "Kuldeep", "balls": "1 . 6 1 . ." },
+        {
+          "bowler": "Arshdeep",
+          "balls": "1 4 W . 1 2",
+          "out": [{ "who": "de Kock", "how": "caught", "by": "Kuldeep" }]
+        },
+        { "bowler": "Kuldeep", "balls": "2 . 1 1 4 6" },
+        { "bowler": "Axar", "balls": "4 1wd 1wd . 6 6 4 2" },
+        { "bowler": "Bumrah", "balls": "1 2 . . 1 ." },
+        {
+          "bowler": "Hardik",
+          "balls": "W . 1 1 1 1",
+          "out": [{ "who": "Klaasen", "how": "caught", "by": "Pant" }]
+        },
+        { "bowler": "Bumrah", "balls": ". . 1 W . 1", "out": [{ "who": "Jansen", "how": "bowled" }] },
+        { "bowler": "Arshdeep", "balls": ". . 1 2 1 ." },
+        {
+          "bowler": "Hardik",
+          "balls": "W 4 1b 1lb 1wd W 1",
+          "out": [
+            { "who": "Miller", "how": "caught", "by": "Suryakumar" },
+            { "who": "Rabada", "how": "caught", "by": "Suryakumar" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,9 +6,9 @@ The base address is wherever the server runs, such as `http://localhost:3000`. R
 
 - **Any website may call the API** (CORS is open). Fans are identified only by the token in the header, never by a cookie.
 - **Login.** Send `Authorization: Bearer <token>`. Tokens last 7 days.
-- **Match id.** The demo match is `demo`.
+- **Match id.** The demo match is `demo`. `GET /api/matches` lists the others.
 - **`seq`** is the number of a ball within its match. It has no gaps and never resets, not even between innings, rounds or restarts.
-- **`round`** counts playthroughs of the match. The demo loops, so a new match is a new round.
+- **`round`** counts playthroughs of the match. Every match starts again after its last ball, and that is a new round.
 - **`over` is 1-based everywhere.** The first over is `1` and the last is `20`.
 - **`ballInOver`** is the legal ball being attempted, 1 to 6. A wide or no-ball does not use it up, so the next ball has the same value.
 - **`ballNumber`** and **`overs`** use the usual cricket form, where `"12.3"` means 12 complete overs and 3 balls.
@@ -84,6 +84,7 @@ Live numbers about the server that answers, so that nobody has to believe our cl
       "id": "demo",
       "title": "Floodlit T20: Lynx v Herons",
       "status": "live",
+      "record": null,
       "round": 1,
       "lastSeq": 26,
       "teams": [
@@ -101,6 +102,8 @@ Live numbers about the server that answers, so that nobody has to believe our cl
 }
 ```
 
+The demo match comes first. `record` is set for a real match, which was played before and is played again here ball by ball. It says when and where: `{ "event": "T20 World Cup final", "date": "2024-06-29", "place": "Bridgetown" }`.
+
 ### `GET /api/matches/:id`
 
 Returns `{ "match": {...}, "snapshot": {...} }`. `match` has the shape above. `snapshot` is the same as the WebSocket [`state`](#state) message.
@@ -116,7 +119,7 @@ Returns every ball after `since`, oldest first. A `since` that is not a whole nu
 | `last=<1-200>`                | The newest balls only                                                                   |
 | `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it                                                   |
 
-The newest 500,000 balls are stored, which is about two weeks (`KEEP_BALLS`). If `n` is older than that, the answer starts at the oldest ball that is left.
+The newest 150,000 balls of each match are stored (`KEEP_BALLS`): four days of the demo match, and longer for the others, which are slower. If `n` is older than that, the answer starts at the oldest ball that is left.
 
 The history is sent with gzip when the client accepts it.
 
@@ -163,7 +166,7 @@ The history is sent with gzip when the client accepts it.
 
 - `extraType` is `"wide"`, `"noball"`, `"bye"`, `"legbye"` or `null`.
 - `wicket` is `null` or `{ "kind", "playerOutId", "fielderId" }`. `kind` is `"bowled"`, `"caught"`, `"lbw"`, `"stumped"` or `"runout"`.
-- `shot` is what the batter did and where the ball went. `stroke` is `"drive"`, `"cut"`, `"pull"`, `"flick"`, `"sweep"`, `"glance"`, `"loft"`, `"edge"`, `"block"` or `"miss"`. `zone` is `"fine leg"`, `"square leg"`, `"midwicket"`, `"long on"`, `"long off"`, `"cover"`, `"point"`, `"third man"`, or `null` when the ball did not go anywhere. `shot` is `null` for a wide, and for balls that were stored before strokes were recorded.
+- `shot` is what the batter did and where the ball went. `stroke` is `"drive"`, `"cut"`, `"pull"`, `"flick"`, `"sweep"`, `"glance"`, `"loft"`, `"edge"`, `"block"` or `"miss"`. `zone` is `"fine leg"`, `"square leg"`, `"midwicket"`, `"long on"`, `"long off"`, `"cover"`, `"point"`, `"third man"`, or `null` when the ball did not go anywhere. `shot` is `null` for a wide, for balls that were stored before strokes were recorded, and for every ball of a real match, because its public record does not say where the balls went.
 - `score` is the innings score after the ball.
 - `commentary` is `null` for the moment before the first line is written. A template line may later be replaced by an AI line.
 - `commentarySource` is `"ai"` or `"template"`.
@@ -284,7 +287,8 @@ Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit
 `source` names the function that gave the answer:
 
 - **The score:** `current_score`, `score_in_overs`, `what_is_left`, `run_rate`, `required_rate`, `innings_comparison`, `partnership`
-- **Players:** `top_scorer`, `top_wicket_taker`, `best_rates`, `batter_stats`, `bowler_stats`, `milestones`, `teams`
+- **Players:** `top_scorer`, `top_wicket_taker`, `best_rates`, `batter_stats`, `bowler_stats`, `milestones`
+- **The match itself:** `teams`, `about_match`, for questions like "When was this match played?"
 - **Balls and wickets:** `last_balls`, `one_ball`, `over_summary`, `wicket`, `dismissals`, `boundary`, `boundaries`, `extras`
 - **Anything that can be counted:** `count`, for questions like "Which over had the most runs?", "Where has Zaveri scored?" or "How many dot balls in the powerplay?"
 
@@ -300,7 +304,7 @@ Admin token required. Bowls immediately. The body is optional.
 { "count": 2, "outcome": "6" }
 ```
 
-`count` is 1 to 6, and 1 by default. `outcome` is one of `0`, `1`, `2`, `3`, `4`, `6`, `wide`, `noball`, `bye`, `legbye`, `wicket`, `bowled`, `caught`, `lbw`, `stumped`, `runout`, sent as a string. Without it, the script decides. Returns **200** with `{ "balls": [...] }`. On a free hit, a forced dismissal becomes a run out, because that is the only one the laws allow here.
+`count` is 1 to 6, and 1 by default. `outcome` is one of `0`, `1`, `2`, `3`, `4`, `6`, `wide`, `noball`, `bye`, `legbye`, `wicket`, `bowled`, `caught`, `lbw`, `stumped`, `runout`, sent as a string. Without it, the script decides. For a real match, `outcome` gets 400, because its balls are known. Returns **200** with `{ "balls": [...] }`. On a free hit, a forced dismissal becomes a run out, because that is the only one the laws allow here.
 
 ## Push alerts (no token)
 
@@ -308,7 +312,9 @@ Admin token required. Bowls immediately. The body is optional.
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
 | `GET /api/push/config`         | `{ "publicKey": "…" }`, or `null` when alerts are not set up                                  |
 | `POST /api/matches/:id/push`   | Takes the browser's subscription, `{ "endpoint", "keys": { "p256dh", "auth" } }`. Returns 201 |
-| `DELETE /api/matches/:id/push` | Takes `{ "endpoint" }` and removes it                                                         |
+| `DELETE /api/matches/:id/push` | Takes `{ "endpoint" }` and stops the alerts of this match                                     |
+
+Alerts are kept for each match separately. Each one holds `{ "title", "body", "matchId", "path" }`, where `path` is the page of the match.
 
 ## WebSocket
 
@@ -341,6 +347,24 @@ The full scorecard up to and including `lastSeq`.
 ```
 
 `innings` holds the batters, bowlers, extras, overs and fall of wickets. The full type is `MatchState` in `packages/shared/src/types.ts`.
+
+### `scores`
+
+The scores of all matches, whichever one you watch. It comes after `state` and then every 5 seconds.
+
+```json
+{
+  "type": "scores",
+  "matches": [
+    {
+      "id": "demo",
+      "score": [{ "innings": 1, "teamId": "lcl", "runs": 29, "wickets": 2, "overs": "4.1" }],
+      "target": null,
+      "result": null
+    }
+  ]
+}
+```
 
 ### `ball`
 

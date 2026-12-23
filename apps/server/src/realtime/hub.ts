@@ -5,12 +5,20 @@ import {
   type BallMessage,
   type CommentaryMessage,
   type ErrorMessage,
+  type ScoresMessage,
 } from "@krikbuzz/shared";
 import type { Db } from "../db/client";
 import { HttpError } from "../errors";
 import type { BusMessage, EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
-import { getBallsAfter, getMatch, startForNewViewer, toStateMessage } from "../services/matches";
+import {
+  getBallsAfter,
+  getMatch,
+  listMatches,
+  startForNewViewer,
+  toMatchScore,
+  toStateMessage,
+} from "../services/matches";
 import { Crowd, readWave } from "./crowd";
 import { DeliveryTimes } from "./deliveryTimes";
 
@@ -31,6 +39,8 @@ export interface HubOptions {
   quietMs?: (matchId: string) => number;
   /** How often the size of the crowd and its placards are sent. */
   crowdMs?: number;
+  /** How often every fan gets the scores of all matches. */
+  scoresMs?: number;
   /** Above this, new sockets are turned away, so a full server never fails the fans it has. */
   maxSockets?: number;
 }
@@ -166,7 +176,7 @@ class Room {
     frame.json = JSON.stringify(withCommentary(JSON.parse(frame.json) as BallMessage, message));
   }
 
-  private broadcast(frame: Frame): void {
+  broadcast(frame: Frame): void {
     for (const client of this.clients) {
       if (client.mode === "live") this.sendLive(client, frame);
       else if (client.buffer.length < MAX_BUFFERED_FRAMES) client.buffer.push(frame);
@@ -251,7 +261,13 @@ export class Hub {
   private readonly rooms = new Map<string, Promise<Room>>();
   private readonly timers: NodeJS.Timeout[];
   private readonly maxSockets: number;
+  private readonly scoresMs: number;
   private connections = 0;
+  /** The last scores that were read, as JSON. Null when the database did not answer. */
+  private scores: { readAt: number; json: Promise<string | null> } = {
+    readAt: 0,
+    json: Promise.resolve(null),
+  };
 
   constructor(
     private readonly db: Db,
@@ -261,10 +277,12 @@ export class Hub {
   ) {
     const { pingMs = 25_000, sweepMs = 250, quietMs = () => 2_750, crowdMs = 1_000 } = options;
     this.maxSockets = options.maxSockets ?? Infinity;
+    this.scoresMs = options.scoresMs ?? 5_000;
     this.timers = [
       setInterval(() => void this.forEachRoom(pingClients), pingMs),
       setInterval(() => void this.forEachRoom((room) => room.sweep(quietMs(room.matchId))), sweepMs),
       setInterval(() => void this.forEachRoom((room) => this.shareCrowd(room)), crowdMs),
+      setInterval(() => void this.shareScores(), this.scoresMs),
     ];
   }
 
@@ -317,8 +335,13 @@ export class Hub {
       return;
     }
     try {
-      const state = await room.state();
+      const isFresh = Date.now() - this.scores.readAt < this.scoresMs;
+      const [state, scores] = await Promise.all([
+        room.state(),
+        isFresh ? this.scores.json : this.readScores(),
+      ]);
       socket.send(state.json);
+      if (scores) socket.send(scores);
       if (room.crowd.latest) socket.send(JSON.stringify(room.crowd.latest));
       // No `since` means live only. A `since` from the future is treated the same way.
       let start = since === null ? Infinity : Number(since);
@@ -339,6 +362,22 @@ export class Hub {
       watching: room?.crowd.latest?.watching ?? 0,
       delivery: (room?.deliveryTimes ?? new DeliveryTimes()).report(),
     };
+  }
+
+  /** One read for everyone, however many fans are connected or arrive at the same time. */
+  private readScores(): Promise<string | null> {
+    const json = listMatches(this.db)
+      .then((rows): ScoresMessage => ({ type: "scores", matches: rows.map(toMatchScore) }))
+      .then(JSON.stringify)
+      .catch(() => null);
+    this.scores = { readAt: Date.now(), json };
+    return json;
+  }
+
+  private async shareScores(): Promise<void> {
+    if (this.connections === 0) return;
+    const json = await this.readScores();
+    if (json) await this.forEachRoom((room) => room.broadcast({ seq: null, json }));
   }
 
   private shareCrowd(room: Room): void {

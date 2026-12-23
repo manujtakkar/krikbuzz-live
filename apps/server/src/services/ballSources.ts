@@ -1,5 +1,6 @@
 import {
   createMatchState,
+  findMatch,
   MATCH_SCRIPTS,
   nextDelivery,
   scriptForRound,
@@ -7,6 +8,10 @@ import {
   type ForcedOutcome,
   type MatchState,
 } from "@krikbuzz/shared";
+import indiaNewZealand2026 from "../data/ind-nz-2026.json";
+import indiaPakistan2022 from "../data/ind-pak-2022.json";
+import indiaSouthAfrica2024 from "../data/ind-sa-2024.json";
+import { firstState, nextRecordedBall, type Recording } from "./recordings";
 
 /**
  * Where the balls of a match come from. Nothing else on the server knows the difference, so a paid
@@ -20,14 +25,34 @@ export interface BallSource {
   nextBall(state: MatchState, round: number, outcome?: ForcedOutcome): Delivery;
 }
 
-/** Plays the four seeded scripts. */
+/** The demo match: plays the four seeded scripts. */
 const simulator: BallSource = {
   rounds: MATCH_SCRIPTS.length,
   firstState: (round) => createMatchState(scriptForRound(round).battingFirstTeamId),
   nextBall: (state, round, outcome) => nextDelivery(state, scriptForRound(round).seed, outcome),
 };
 
-export const sourceOf = (_matchId: string): BallSource => simulator;
+/** The real matches. Each has one round only, because they always went the same way. */
+const replays = new Map(
+  Object.entries({
+    "ind-sa-2024": indiaSouthAfrica2024,
+    "ind-pak-2022": indiaPakistan2022,
+    "ind-nz-2026": indiaNewZealand2026,
+  }).map(([matchId, data]): [string, BallSource] => {
+    const { teams } = findMatch(matchId)!;
+    const recording = data as Recording;
+    return [
+      matchId,
+      {
+        rounds: 1,
+        firstState: () => firstState(recording, teams),
+        nextBall: (state) => nextRecordedBall(recording, state),
+      },
+    ];
+  }),
+);
+
+export const sourceOf = (matchId: string): BallSource => replays.get(matchId) ?? simulator;
 
 /** One round of one match: a list of balls that is known in advance. */
 export interface Round {

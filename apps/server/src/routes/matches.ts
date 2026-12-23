@@ -1,7 +1,7 @@
 import { pipeline, Readable } from "node:stream";
 import { createGzip } from "node:zlib";
 import type { FastifyInstance } from "fastify";
-import { formatOvers, matchOfTeam, otherTeam } from "@krikbuzz/shared";
+import { matchOfTeam, otherTeam } from "@krikbuzz/shared";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { parse } from "../http";
@@ -14,6 +14,7 @@ import {
   PAGE_SIZE,
   requireMatch,
   startForNewViewer,
+  toMatchScore,
   toStateMessage,
   type MatchRow,
 } from "../services/matches";
@@ -82,25 +83,19 @@ async function* streamBalls(db: Db, matchId: string, since: number): AsyncGenera
 function toMatchSummary(match: MatchRow) {
   const { state } = match;
   const battingFirst = state.innings[0]!.battingTeamId;
+  const { teams, record } = matchOfTeam(battingFirst);
   return {
-    id: match.id,
+    ...toMatchScore(match),
     title: match.title,
     // Every match starts again after its last ball, so it is live even in the moment between two rounds.
     status: "live" as const,
+    /** Set for a real match that is played again: when and where it was really played. */
+    record,
     round: match.round,
     lastSeq: match.lastSeq,
-    teams: matchOfTeam(battingFirst).teams.map(({ id, name, code }) => ({ id, name, code })),
+    teams: teams.map(({ id, name, code }) => ({ id, name, code })),
     battingFirst,
     bowlingFirst: otherTeam(battingFirst).id,
     currentInnings: state.currentInnings,
-    target: state.target,
-    result: state.result?.text ?? null,
-    score: state.innings.map((innings) => ({
-      innings: innings.number,
-      teamId: innings.battingTeamId,
-      runs: innings.runs,
-      wickets: innings.wickets,
-      overs: formatOvers(innings.legalBalls),
-    })),
   };
 }

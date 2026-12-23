@@ -13,7 +13,7 @@ Choices made where the brief left room, and what each one costs.
 
 - **One `balls` table is the source of truth.** The scorecard is a fold over it. The match row also stores a snapshot of that fold, so nobody replays an innings to read the score. A test plays 200 seeded matches and checks that both agree.
 - **`seq` is contiguous.** It comes from `last_seq + 1` under a row lock, not from a database sequence, because a sequence leaves gaps when a transaction rolls back. Gap detection depends on this.
-- **The newest 500,000 balls are kept,** which is about two weeks (`KEEP_BALLS`). A ball takes 400 bytes in Postgres, so each day adds 14 MB, and the disk of the Railway Trial holds 500 MB. A match that loops for ever would have filled it in less than a month and stopped. Older balls are deleted when an innings ends. The scorecard does not need them, because the match row has it.
+- **The newest 150,000 balls of each match are kept** (`KEEP_BALLS`), which is four days of the demo match and longer for the others. A ball takes 400 bytes in Postgres, so the four matches add 35 MB a day, and the disk of the Railway Trial holds 500 MB. Matches that loop for ever would have filled it in two weeks and stopped. Older balls are deleted when an innings ends. The scorecard does not need them, because the match row has it.
 - **`since=0` starts at the previous match,** not at the first ball ever bowled. The brief says "every stored ball", but the demo never ends: after three days that is 100,000 balls and 60 MB for every viewer, and it would slow the live feed for everyone. Any other `since` returns every stored ball after it, so a reconnecting fan always gets everything. The start only moves when a new match begins, so viewers who join together get the same balls. The history is also gzipped, which makes it about 15 times smaller.
 - **The next ball is computed from the state and the seed.** There is no stored list of scripted balls. If an admin forces a six, the script simply carries on from the new state.
 - **A forced dismissal on a free hit becomes a run out,** since the engine rejects the others as illegal.
@@ -34,7 +34,7 @@ Choices made where the brief left room, and what each one costs.
 ## Ball timer
 
 - **Advisory locks instead of row locks.** With `FOR SHARE` and `FOR UPDATE` on the match row, new predictions kept joining the shared lock in front of a waiting ball. With 40 fans predicting nonstop on Postgres, the ball waited up to 2.3 seconds. Advisory locks let nobody pass whoever is waiting, and the ball waited 5 ms at most.
-- **The ball has two database connections of its own.** With one shared pool and a slowed-down database, 3,000 predictions at once made it queue for a connection, and it came 4.1 seconds after the last one. Now it is 2.6 seconds, where 2.5 is normal.
+- **The balls have database connections of their own,** one for each match. With one shared pool and a slowed-down database, 3,000 predictions at once made it queue for a connection, and it came 4.1 seconds after the last one. Now it is 2.6 seconds, where 2.5 is normal.
 
 - **The schedule comes from the time of the last ball in the database,** not from a local timer. A restart or a takeover carries on at the right moment.
 - **The Redis lease saves work; it is not what keeps balls correct.** The minimum gap is checked inside the locked transaction. If two instances both think they are the leader, one ball is still bowled. That is why a runner may carry on when Redis is down.
@@ -70,7 +70,7 @@ Choices made where the brief left room, and what each one costs.
 - **The match being played comes first, in both languages.** English for all four scripts used to come first. The day's budget then ended before a single Hindi line was written, and Hindi fans saw only templates. The app looks for gaps every 10 minutes.
 - **A scripted ball never gets a live call.** A live call covers about 5 balls, and a call that fills the cache covers 20. The small ones had used up the 200 background requests of a day. A test now makes sure that they cost nothing.
 - **Hindi is written, not translated.** It has its own prompt, word lists, templates and spelling of each name, and the same check. A translation of a checked line would be unchecked text.
-- **The model never answers questions.** It chooses one of 23 functions, and only when the keyword router is unsure. The sentence is built in code from the result.
+- **The model never answers questions.** It chooses one of 24 functions, and only when the keyword router is unsure. The sentence is built in code from the result.
 - **One of these functions is a form.** Nobody can write a function for every question a fan may think of. `count` has fields instead: what to count, by batter, bowler, pair, over or part of the ground, and for which player, side or overs. "Who hit the most sixes in the powerplay?" and "Where has Zaveri scored?" are two ways to fill it in.
 - **A wrong answer is worse than a refusal.** We put 119 questions to our own first version. It never made up a number, but it gave true facts to the wrong question: asked for the over with the most runs, it named the best batter. So the router now reads the whole question, and it hands over to the model or refuses when something in it is unknown to us, such as a dropped catch or a player from another match.
 - **The local chat filter always runs first.** The model can block a message that the filter allowed, but cannot allow one that the filter blocked.
@@ -83,6 +83,19 @@ Choices made where the brief left room, and what each one costs.
 - **The day starts at midnight Pacific time,** when Gemini's does. The count in Redis first covered any 24 hours, which sounded safer, but then the app kept waiting for hours after its quota was back.
 - **Local and live share one Gemini quota but not one counter,** since they use different databases. So local development gets `AI_DAILY_BUDGET=20` and no warming, and the total stays under 500.
 - **The model is Gemini 3.5 Flash-Lite,** or 3.1 Flash-Lite if that is not available. The larger Flash models allow only 20 free requests a day.
+
+## Real matches
+
+- **The demo match is still invented, and three real matches run beside it.** The brief wants invented teams for the demo match. The owner then asked for real matches, several at the same time. So `demo` is exactly what the brief describes, and the others are extra. They use names and figures, but no logos and no photos.
+- **They are replays, and they say so.** A feed of each ball while a match is being played costs money, and Cricbuzz has no public API. So these matches were played before, and the app plays them again. Each one shows its event and its date, and an alert begins with "Replay", so that nobody takes an old wicket for news.
+- **The data is from Cricsheet,** under the Open Data Commons Attribution License, and the app gives credit. `scripts/importMatch.ts` turns a file from there into a short record that reads like a scorer's book: the bowler of each over, its balls, and who got out.
+- **The record leaves out what the engine can work out,** such as who is on strike. The import compares each ball with the original and stops at the first difference. A test compares the final scorecards with the published ones: every batter, every bowler and the result.
+- **Not every match fits.** Of 3,697 men's T20 internationals on Cricsheet, 2,853 follow the rules that our engine knows. The import refuses the others, for example when a batter retired hurt.
+- **A match has a source of balls** (`ballSources.ts`) that knows the first state and the next ball after any state. The simulator is one and a record is another. A live feed would be a third. The engine, the hub, the AI and the app do not know the difference.
+- **What the record does not have, we do not make up.** It does not say where a ball went. So the ground shows no path, Ask says that it does not know, and the commentary leaves it out.
+- **An admin cannot choose the balls of a real match,** because then it would not be the real one.
+- **Each real match has a pace of its own,** a little over 5 seconds a ball. With the same pace, all scores in the list would jump at the same moment.
+- **All scores travel together, every 5 seconds.** Each server reads them once for all of its fans. The match that a fan watches still arrives ball by ball.
 
 ## Win chance
 
@@ -105,6 +118,7 @@ Choices made where the brief left room, and what each one costs.
 - **When a network blocks WebSockets, the balls come over HTTP.** After three sockets that did not open, each new attempt first asks for the balls after the last one it has, and the status says "Delayed". This happens inside the normal retries with their random pauses, not on a timer of its own. Otherwise thousands of phones would flood a server that is just coming back.
 - **Wickets and sixes stand between the chat messages.** The browser adds them from the balls that it already has. So they cost no request, they are never stored as messages, and no fan can fake one.
 - **The chat shows the last two hours.** The match starts again every ten minutes or so, and nobody can follow talk about one that is long over. Older messages stay in the database.
+- **Alerts belong to a match.** A browser has one push address, and the database has one row for each match that it wants to hear about.
 - **Alerts need no account,** because watching needs none. The server only accepts addresses of known browser push services, so it cannot be used to send requests elsewhere.
 
 ## Deployment

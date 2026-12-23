@@ -3,6 +3,7 @@ import { getTeam, otherTeam, type BallMessage } from "@krikbuzz/shared";
 import {
   findPlayers,
   findTeam,
+  infoOf,
   listOf,
   NOT_YET,
   overNumber,
@@ -55,6 +56,8 @@ export async function countOnBalls(
   { db, match, state }: Context,
   { what, by, least, role, from, to, ...form }: z.output<typeof countForm>,
 ): Promise<string> {
+  if (by === "area" && infoOf(state).record)
+    return "The record of this match does not say where the balls went.";
   const who = form.player ? findPlayers(form.player, state)[0]! : null;
   const teamId = form.team && findTeam(form.team, state)?.id;
   const isBowling = by === "bowler" || (role === "bowler" && by !== "batter");

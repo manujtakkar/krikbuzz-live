@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { sendNotification } from "web-push";
-import type { BallMessage } from "@krikbuzz/shared";
+import { findMatch, getTeam, pathOf, type BallMessage } from "@krikbuzz/shared";
 import type { Db } from "../db/client";
 import { pushSubscriptions } from "../db/schema";
 import type { Env } from "../env";
@@ -46,24 +46,28 @@ export class PushService {
     await this.db
       .insert(pushSubscriptions)
       .values(row)
-      .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: row });
+      .onConflictDoUpdate({ target: [pushSubscriptions.matchId, pushSubscriptions.endpoint], set: row });
   }
 
-  async unsubscribe(endpoint: string): Promise<void> {
-    await this.db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
+  async unsubscribe(matchId: string, endpoint: string): Promise<void> {
+    await this.db
+      .delete(pushSubscriptions)
+      .where(and(eq(pushSubscriptions.matchId, matchId), eq(pushSubscriptions.endpoint, endpoint)));
   }
 
   /** Called after the ball is out, and never awaited by the ball path. */
   async notifyWicket(ball: BallMessage): Promise<void> {
     if (!ball.wicket || !this.publicKey) return;
+    const { matchId, score } = ball;
+    const team = getTeam(ball.battingTeamId).name;
     const payload = JSON.stringify({
       title: `Wicket! ${ball.playerOut} is out`,
-      body: `${ball.score.runs}/${ball.score.wickets} in ${ball.score.overs} overs`,
+      // A real match was played long ago. Nobody should take this for news.
+      body: `${findMatch(matchId)?.record ? "Replay: " : ""}${team} ${score.runs}/${score.wickets} in ${score.overs} overs`,
+      matchId,
+      path: pathOf(matchId),
     });
-    const rows = await this.db
-      .select()
-      .from(pushSubscriptions)
-      .where(eq(pushSubscriptions.matchId, ball.matchId));
+    const rows = await this.db.select().from(pushSubscriptions).where(eq(pushSubscriptions.matchId, matchId));
     for (let start = 0; start < rows.length; start += SENDS_AT_ONCE) {
       await Promise.all(rows.slice(start, start + SENDS_AT_ONCE).map((row) => this.sendOne(row, payload)));
     }
@@ -75,8 +79,9 @@ export class PushService {
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;
       // The browser has dropped this subscription, so it will never work again.
-      if (status === 404 || status === 410) await this.unsubscribe(row.endpoint);
-      else this.log.warn({ status }, "A push notification was not delivered");
+      if (status === 404 || status === 410) {
+        await this.db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, row.endpoint));
+      } else this.log.warn({ status }, "A push notification was not delivered");
     }
   }
 }

@@ -7,7 +7,7 @@ import { request, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
 let app: TestApp;
-const sent: { endpoint: string; payload: { title: string; body: string } }[] = [];
+const sent: { endpoint: string; payload: { title: string; body: string; path: string } }[] = [];
 let respond: (target: PushTarget) => Promise<void> = async () => {};
 const vapid = generateVAPIDKeys();
 
@@ -50,7 +50,12 @@ it("alerts subscribers about wickets only, and removes expired subscriptions", a
   await app.bowlBall(matchId, { outcome: "6" });
   await app.bowlBall(matchId, { outcome: "bowled" });
   await waitFor(() => sent.length === 2);
-  expect(sent[0]!.payload).toEqual({ title: "Wicket! Ishvar Talekar is out", body: "6/1 in 0.2 overs" });
+  expect(sent[0]!.payload).toEqual({
+    title: "Wicket! Ishvar Talekar is out",
+    body: "Lantern City Lynx 6/1 in 0.2 overs",
+    matchId,
+    path: `/m/${matchId}`,
+  });
   await waitFor(async () => (await app.database.db.select().from(pushSubscriptions)).length === 1);
 
   expect(
@@ -63,6 +68,28 @@ it("alerts subscribers about wickets only, and removes expired subscriptions", a
   await app.bowlBall(matchId, { outcome: "bowled" });
   await sleep(100);
   expect(sent).toHaveLength(2);
+});
+
+it("keeps the alerts of two matches apart, and says that a real match is a replay", async () => {
+  respond = async () => {};
+  const real = "ind-pak-2022";
+  const { endpoint } = subscription("both");
+  for (const matchId of ["demo", real]) await subscribe(matchId, subscription("both"));
+  const alerts = () => sent.filter((each) => each.endpoint === endpoint).map(({ payload }) => payload);
+
+  // Babar Azam was out on the first ball of the second over.
+  await app.bowlMany(real, 8);
+  await waitFor(() => alerts().length === 1);
+  expect(alerts()[0]).toMatchObject({
+    title: "Wicket! Babar Azam is out",
+    body: "Replay: Pakistan 1/1 in 1.1 overs",
+    path: "/m/ind-pak-2022",
+  });
+
+  await request(app, "DELETE", `/api/matches/${real}/push`, { body: { endpoint } });
+  await app.bowlBall("demo", { outcome: "bowled" });
+  await waitFor(() => alerts().length === 2);
+  expect(alerts()[1]).toMatchObject({ matchId: "demo", path: "/" });
 });
 
 it("does not delay the ball when the push service hangs", async () => {

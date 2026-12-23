@@ -235,6 +235,18 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
     ],
   ],
   ["teams", [["Which teams are playing?"], ["Who is playing?"], ["Who opened the batting?"]]],
+  [
+    "about_match",
+    [
+      ["Where is the match being played?"],
+      ["When was this match played?"],
+      ["Which match is this?"],
+      ["What tournament is this?"],
+      ["Is this a real match?"],
+      ["Is this live?"],
+      ["Is this the World Cup final?"],
+    ],
+  ],
 ];
 
 describe.each(EXPECTED)("%s", (name, questions) => {
@@ -262,15 +274,16 @@ it.each([
   "Who dropped a catch?",
   "Who hit the longest six?",
   "Who bowled the fastest ball?",
+  "When is the next match?",
+  "Who won the World Cup?",
+  "Which match was the best ever?",
 ])("refuses %s without asking the model", (question) => {
   expect(routeByKeyword(question, state)).toBe("refuse");
 });
 
-it.each([
-  "How many runs has Fernandes made?",
-  "Who has scored over 20 runs?",
-  "Where is the match being played?",
-  "Tell me a joke",
-])("does not guess at %s", (question) => {
-  expect(routeByKeyword(question, state)).toBeNull();
-});
+it.each(["How many runs has Fernandes made?", "Who has scored over 20 runs?", "Tell me a joke"])(
+  "does not guess at %s",
+  (question) => {
+    expect(routeByKeyword(question, state)).toBeNull();
+  },
+);

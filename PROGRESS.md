@@ -103,6 +103,16 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] The AI budget reaches Hindi now. Small live calls had used all of it on English lines
 - [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 
+## Phase 11: Real matches, and several at the same time
+
+The owner asked: "can we go with any real live matches and can show multiple live matches like cricbuzz".
+
+- [x] A catalogue of matches. Each has its own balls, timer, chat, predictions, leaderboard and alerts
+- [x] Three real matches from Cricsheet, played again ball by ball. Their final scorecards equal the published ones
+- [x] Names in English and Hindi, Ask for real players, and the scores of all matches in one message
+- [ ] Web: the list of matches at the top, a page for each match, and the credit for the data
+- [ ] Real live scores. This needs a key from a data provider, and only the owner can get one
+
 ## Not verified
 
 These need the owner, a device or a login:

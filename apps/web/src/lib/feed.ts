@@ -7,6 +7,7 @@ import {
   type CrowdMessage,
   type InningsSummaryMessage,
   type LeaderboardEntry,
+  type MatchScore,
   type Placard,
   type PredictionResultMessage,
   type ServerMessage,
@@ -37,6 +38,8 @@ export interface Feed {
   crowd: CrowdMessage | null;
   /** Oldest first. */
   cards: RaisedCard[];
+  /** The scores of all matches, for the list at the top. */
+  scores: MatchScore[];
 }
 
 export const emptyFeed: Feed = {
@@ -48,6 +51,7 @@ export const emptyFeed: Feed = {
   lastResult: null,
   crowd: null,
   cards: [],
+  scores: [],
 };
 
 /** What happened while the connection was down. */
@@ -103,6 +107,8 @@ export function reduceFeed(feed: Feed, message: ServerMessage): Feed {
       return { ...feed, summaries: mergeSummaries(feed.summaries, [message]) };
     case "crowd":
       return { ...feed, crowd: message, cards: raiseCards(feed.cards, message.waves) };
+    case "scores":
+      return { ...feed, scores: message.matches };
     case "error":
       return feed;
   }

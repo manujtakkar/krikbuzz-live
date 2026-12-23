@@ -4,6 +4,7 @@ import {
   chaseEquation,
   currentInnings,
   describeDismissal,
+  describeRecord,
   formatOvers,
   getPlayer,
   getTeam,
@@ -22,6 +23,7 @@ import { countForm, countOnBalls } from "./askCount";
 import {
   findPlayers,
   findTeam,
+  infoOf,
   inningsOf,
   listOf,
   NOT_YET,
@@ -235,7 +237,7 @@ export const ASK_FUNCTIONS = {
         innings.batters.filter((card) => card.dismissal),
       );
       const ways = (Object.entries(WAYS_OUT) as [WicketKind, string][]).map(([kind, words]) => {
-        const names = out.filter((card) => card.dismissal!.kind === kind).map(surnameOf);
+        const names = out.filter((card) => card.dismissal!.kind === kind).map(shortNameIn);
         return `${names.length} ${words}${names.length > 0 ? ` (${names.join(", ")})` : ""}`;
       });
       return `${plural(out.length, "wicket")}: ${listOf(ways)}.`;
@@ -343,6 +345,16 @@ export const ASK_FUNCTIONS = {
       return `${scoreLine(second)}. At the same stage ${teamName(first!)} were ${then.runs}/${then.wickets}, and they finished on ${first!.runs}/${first!.wickets}.`;
     },
   }),
+  about_match: define({
+    description: "Which match this is: the event, the date and the place, and whether it is real or invented",
+    args: none,
+    run: ({ state }) => {
+      const { title, record } = infoOf(state);
+      return record
+        ? `This is ${title}: ${describeRecord(record)}. It was really played then, and is played again here ball by ball.`
+        : `This is ${title}. Its teams and players are invented, and it is always live.`;
+    },
+  }),
   teams: define({
     description: "Which teams are playing, who batted first, and the openers with their scores",
     args: none,
@@ -384,7 +396,7 @@ function namesOnlyThisMatch(args: unknown, state: MatchState): boolean {
 
 type Card = { playerId: string };
 const nameOf = (card: Card) => getPlayer(card.playerId).name;
-const surnameOf = (card: Card) => getPlayer(card.playerId).shortName;
+const shortNameIn = (card: Card) => getPlayer(card.playerId).shortName;
 const withScore = (card: InningsState["batters"][number]) =>
   `${nameOf(card)} (${card.runs} off ${card.balls})`;
 const teamName = (innings: InningsState) => getTeam(innings.battingTeamId).name;
@@ -412,7 +424,7 @@ function liveLine(state: MatchState, innings: InningsState): string {
   const bowler = over && getPlayer(over.bowlerId).name;
   return [
     `${scoreLine(innings)}.`,
-    `${withScore(striker!)} and ${withScore(other!)} are batting, with ${surnameOf(striker!)} on strike.`,
+    `${withScore(striker!)} and ${withScore(other!)} are batting, with ${shortNameIn(striker!)} on strike.`,
     bowler && (over.complete ? `${bowler} bowled the last over.` : `${bowler} is bowling.`),
     state.target && `They are chasing ${state.target}.`,
   ]

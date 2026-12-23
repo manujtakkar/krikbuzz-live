@@ -1,5 +1,5 @@
-import type { Stroke } from "@krikbuzz/shared";
-import { surname, type BallFacts } from "./ballFacts";
+import { shortNameOf, type Stroke } from "@krikbuzz/shared";
+import type { BallFacts } from "./ballFacts";
 import { checkLine } from "./check";
 import { exampleBall, listExamples, type Example, type Voice } from "./commentary";
 import { ENGLISH_WORDS } from "./englishWords";
@@ -92,12 +92,12 @@ const OPENINGS = ["a shout", "the batter", "the ball", "the bowler", "the place 
 function brief({ ball: _ball, wicket, ...facts }: BallFacts): object {
   return {
     ...facts,
-    batter: surname(facts.batter),
-    bowler: surname(facts.bowler),
+    batter: shortNameOf(facts.batter),
+    bowler: shortNameOf(facts.bowler),
     wicket: wicket && {
       kind: wicket.kind,
-      playerOut: surname(wicket.playerOut),
-      fielder: wicket.fielder && surname(wicket.fielder),
+      playerOut: shortNameOf(wicket.playerOut),
+      fielder: wicket.fielder && shortNameOf(wicket.fielder),
     },
   };
 }
@@ -133,10 +133,10 @@ function wordsFor(facts: BallFacts) {
   const { stroke, zone, wicket, runs } = facts;
   const isDeep = zone !== null && /^(long|fine|third)/.test(zone);
   return {
-    batter: surname(facts.batter),
-    bowler: surname(facts.bowler),
-    fielder: wicket?.fielder ? surname(wicket.fielder) : "the fielder",
-    out: wicket ? surname(wicket.playerOut) : "",
+    batter: shortNameOf(facts.batter),
+    bowler: shortNameOf(facts.bowler),
+    fielder: wicket?.fielder ? shortNameOf(wicket.fielder) : "the fielder",
+    out: wicket ? shortNameOf(wicket.playerOut) : "",
     runs,
     some: runs === 1 ? "a single" : `${runs}`,
     hits: stroke ? VERBS[stroke] : "",
@@ -145,6 +145,10 @@ function wordsFor(facts: BallFacts) {
   };
 }
 type Words = ReturnType<typeof wordsFor>;
+
+/** Quinton de Kock is "de Kock", but a sentence starts with "De Kock". */
+const startWithCapitals = (line: string) =>
+  line.replace(/(?<=^|[.!?] )\p{Ll}/gu, (letter) => letter.toUpperCase());
 
 const PLAIN: Templates<Words>["plain"] = {
   dot: [
@@ -259,5 +263,5 @@ export const ENGLISH: Voice = {
   brief,
   findProblem,
   template: (facts, variant) =>
-    fillTemplate({ plain: PLAIN, withShot: WITH_SHOT }, facts, variant, wordsFor(facts)),
+    startWithCapitals(fillTemplate({ plain: PLAIN, withShot: WITH_SHOT }, facts, variant, wordsFor(facts))),
 };

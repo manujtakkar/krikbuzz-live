@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { FORCED_OUTCOMES, type BallMessage, type ForcedOutcome } from "@krikbuzz/shared";
+import { findMatch, FORCED_OUTCOMES, type BallMessage, type ForcedOutcome } from "@krikbuzz/shared";
 import { z } from "zod";
 import type { Db } from "../db/client";
+import { badRequest } from "../errors";
 import { parse } from "../http";
 import { requireMatch } from "../services/matches";
 import type { Guards } from "./auth";
@@ -22,10 +23,14 @@ export function simulateRoutes(
   bowl: (matchId: string, outcome?: ForcedOutcome) => Promise<BallMessage>,
 ): void {
   app.post<MatchParams>("/api/matches/:id/simulate", { onRequest: guards.requireAdmin }, async (request) => {
-    await requireMatch(db, request.params.id);
+    const { id } = request.params;
+    await requireMatch(db, id);
     const { count, outcome } = parse(simulateBody, request.body);
+    if (outcome && findMatch(id)?.record) {
+      throw badRequest("This match was really played, so nobody can choose what happens. Leave out outcome.");
+    }
     const balls: BallMessage[] = [];
-    for (let index = 0; index < count; index++) balls.push(await bowl(request.params.id, outcome));
+    for (let index = 0; index < count; index++) balls.push(await bowl(id, outcome));
     return { balls };
   });
 }

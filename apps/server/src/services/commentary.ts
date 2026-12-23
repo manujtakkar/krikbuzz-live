@@ -1,7 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { and, eq } from "drizzle-orm";
-import { applyBall, type BallMessage, type CommentaryMessage, type CommentarySource } from "@krikbuzz/shared";
-import { ballFacts, factsKey, olderKeys, surname, type BallFacts } from "../ai/ballFacts";
+import {
+  applyBall,
+  shortNameOf,
+  type BallMessage,
+  type CommentaryMessage,
+  type CommentarySource,
+} from "@krikbuzz/shared";
+import { ballFacts, factsKey, olderKeys, type BallFacts } from "../ai/ballFacts";
 import type { AiCache } from "../ai/cache";
 import {
   BATCH_SIZE,
@@ -270,7 +276,7 @@ const isGoodLine = (stored: unknown, voice: Voice, facts: BallFacts): stored is 
 
 /** One line about a ball for the guard log, such as "0.4 Talekar v Bhotkar: FOUR". */
 const describe = ({ ball, batter, bowler, outcome }: BallFacts) =>
-  `${ball} ${surname(bowler)} to ${surname(batter)}: ${outcome}`;
+  `${ball} ${shortNameOf(bowler)} to ${shortNameOf(batter)}: ${outcome}`;
 
 /** Plays one round to the end. Yields every ball and the state after it. */
 function* playRound({ source, number }: Round) {
