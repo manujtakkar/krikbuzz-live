@@ -11,7 +11,7 @@ import { GroundControls } from "./GroundControls";
 import { CardButtons, MyCard, RaisedCards } from "./Placards";
 
 /** On a short screen it gives way, so that a phone shows everything from the score to the cards. */
-const GROUND_HEIGHT = "max-h-[clamp(8rem,100dvh-31rem,27dvh)] sideways:max-h-none lg:max-h-none";
+const GROUND_HEIGHT = "max-h-[clamp(8rem,100dvh-31.25rem,27dvh)] sideways:max-h-none lg:max-h-none";
 
 /** The live ground: the ball in words above it, the crowd around it, and the cards to wave below it. */
 export function Stadium({ view, className = "" }: { view: FeedView; className?: string }) {
@@ -21,7 +21,7 @@ export function Stadium({ view, className = "" }: { view: FeedView; className?: 
       {latest ? (
         <LiveGround view={view} latest={latest} />
       ) : (
-        <div className={`mt-12 aspect-[8/5] w-full bg-pitch lg:rounded-lg ${GROUND_HEIGHT}`} />
+        <div className={`mt-13 aspect-[8/5] w-full bg-pitch lg:rounded-lg ${GROUND_HEIGHT}`} />
       )}
     </section>
   );
@@ -52,7 +52,7 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
       <p
         aria-hidden="true"
         data-testid="caption"
-        className="flex h-12 shrink-0 items-center bg-board-dark px-3 leading-snug sideways:h-7 sideways:text-sm lg:rounded-t-lg lg:px-4 lg:text-lg"
+        className="flex h-13 shrink-0 items-center bg-board-dark px-3 leading-snug sideways:h-7 sideways:text-sm lg:rounded-t-lg lg:px-4 lg:text-lg"
       >
         <span key={ball.seq} className="drop-in line-clamp-2 sideways:line-clamp-1">
           <Commentary ball={ball} language={language} />
