@@ -130,17 +130,20 @@ Rules:
 - If something needs the owner, note it, carry on with the rest, and list it at the end.
 - Report only what was actually run, with real numbers.
 
-Real AI requests used today: 18 of 25 (13 for item 4, 5 for item 5).
+Real AI requests used today: 19 of 25 (13 for item 4, 5 for item 5, 1 for the live check of item 6).
 
 ### Part A: Protect the score
 
-- [ ] 1. Bowl every 2.2 seconds. On the live link, no gap may exceed 2.8 seconds over 5 minutes. (Local: done, also when the server that bowls is killed. The live check follows the push.)
+- [x] 1. Bowl every 2.2 seconds. On the live link, no gap may exceed 2.8 seconds over 5 minutes.
+      Live, 23:28 to 23:33: 136 balls in 300 s, longest gap 2,239 ms at the server and 2,574 ms on arrival. Locally also when the server that bowls is killed: at most 2,508 ms.
 - [x] 2. Load 250,000 balls locally. Test `GET balls?since=0` and a WebSocket with `since=0`, 10 clients at once, while 50 others watch live. Return every ball after `since`, stay under 450 MB of memory, and deliver live balls within 1 second. Use chunking, streaming and backpressure if needed.
 - [x] 3. Use Groq when Gemini fails or reaches its limit. Test with a fake failure. It must also work with no `GROQ_API_KEY` set.
 - [x] 4. Write 40 Ask tests: 20 answerable, 20 to refuse, including invented players, winner predictions, false claims, Hinglish and prompt injection. Run at most 15 against the real AI. Fix every wrong answer.
 - [x] 5. Add 30 moderation tests: English and Hinglish abuse, disguised spellings, and cricket phrases like "killer shot" that must be allowed.
-- [ ] 6. Verify on the live link: signup, login, prediction, duplicate prediction (409), sixth chat message (429), abusive chat (422), a fan calling simulate (403), and reconnect replay with every missed ball once and in order.
-- [ ] 7. Run the 50-client load test on the live link for 60 seconds. Every ball must reach every client within 1 second.
+- [x] 6. Verify on the live link: signup, login, prediction, duplicate prediction (409), sixth chat message (429), abusive chat (422), a fan calling simulate (403), and reconnect replay with every missed ball once and in order.
+      `npm run livecheck` at 23:28: 11 of 11 passed. The reconnect left at ball 31793, missed 5 balls and got 31794 to 31800 once each, in order.
+- [x] 7. Run the 50-client load test on the live link for 60 seconds. Every ball must reach every client within 1 second.
+      1,350 of 1,350 deliveries, none twice or out of order. The slowest came 524 ms after the first client and 642 ms after the server wrote it.
 
 ### Part B: Match effects
 
