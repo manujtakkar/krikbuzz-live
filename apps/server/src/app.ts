@@ -23,6 +23,7 @@ import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
 import { predictionRoutes } from "./routes/predictions";
 import { pushRoutes } from "./routes/push";
+import { seasonRoutes } from "./routes/season";
 import { simulateRoutes } from "./routes/simulate";
 import { statusRoutes } from "./routes/status";
 import { webRoutes } from "./routes/web";
@@ -36,6 +37,8 @@ import { ensureMatch, forgetOldBalls, getBallsAfter, listMatches } from "./servi
 import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
+import { SeasonStats } from "./services/season";
+import { WorldService } from "./services/world";
 
 const DAY_MS = 24 * 60 * 60_000;
 /** When everything is stored, a run is only a few reads from the database. */
@@ -55,6 +58,8 @@ export interface AppOptions {
   moderationWaitMs?: number;
   /** Replaces the real push services in tests. */
   pushSender?: PushSender;
+  /** Replaces the provider of real scores in tests. */
+  worldFetch?: typeof fetch;
 }
 
 export interface App {
@@ -171,6 +176,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   healthRoutes(http);
   authRoutes(http, auth, guards);
   matchRoutes(http, db, history);
+  seasonRoutes(http, new SeasonStats(db), new WorldService(env.CRICKET_API_KEY, log, options.worldFetch));
   predictionRoutes(http, db, guards);
   simulateRoutes(http, db, guards, async (matchId, outcome) => {
     const result = await bowl(matchId, { outcome });

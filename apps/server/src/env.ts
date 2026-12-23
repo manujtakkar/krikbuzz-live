@@ -37,6 +37,8 @@ const envSchema = z
     GROQ_PER_MINUTE: z.coerce.number().int().min(1).default(8),
     GROQ_DAILY_BUDGET: z.coerce.number().int().min(0).default(90),
     GROQ_RESERVED_PER_DAY: z.coerce.number().int().min(0).default(60),
+    /** For scores of real matches. Without it, the app does not offer them. */
+    CRICKET_API_KEY: optionalText,
     COMMENTARY_WARMING: z.stringbool().default(false),
     VAPID_PUBLIC_KEY: optionalText,
     VAPID_PRIVATE_KEY: optionalText,
