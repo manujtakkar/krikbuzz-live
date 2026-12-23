@@ -13,7 +13,9 @@ import {
   type Place,
   type Play,
 } from "../lib/ground";
+import { languageStore } from "../lib/language";
 import { teamColor } from "../lib/match";
+import { useStore } from "../lib/store";
 import { BOARDS, FrontRow, GroundScenery } from "./GroundScenery";
 
 /**
@@ -60,7 +62,7 @@ function describe(ball: BallMessage): string {
 
 /** The boards along the far side of the rope. They light up when the ball gets there. */
 function Boards({ moment }: { moment: Play["moment"] }) {
-  const text = moment ? `${SHOUTS[moment]}     `.repeat(16) : "KRIKBUZZ LIVE        ".repeat(7);
+  const text = moment ? `${SHOUTS.en[moment]}     `.repeat(16) : "KRIKBUZZ LIVE        ".repeat(7);
   return (
     <g aria-hidden="true">
       <path d={BOARDS} fill="#0c2a20" />
@@ -239,9 +241,13 @@ function animate(root: SVGGElement, play: Play): Animation[] {
   return animations.filter((animation) => animation !== undefined);
 }
 
-const SHOUTS = { four: "FOUR", six: "SIX", out: "OUT" };
+const SHOUTS = {
+  en: { four: "FOUR", six: "SIX", out: "OUT" },
+  hi: { four: "चौका", six: "छक्का", out: "आउट" },
+};
 
 function Shout({ moment, isMoving }: { moment: NonNullable<Play["moment"]>; isMoving: boolean }) {
+  const language = useStore(languageStore);
   return (
     <text
       x={VIEW.width / 2}
@@ -255,7 +261,7 @@ function Shout({ moment, isMoving }: { moment: NonNullable<Play["moment"]>; isMo
       paintOrder="stroke"
       aria-hidden="true"
     >
-      {SHOUTS[moment]}
+      {SHOUTS[language][moment]}
     </text>
   );
 }

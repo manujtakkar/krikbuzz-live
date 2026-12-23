@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Ask"];
 const status = (page: Page) => page.getByTestId("connection");
@@ -223,12 +223,70 @@ test("a fan holds up a card, and another fan sees it in the stands", async ({ pa
 
 test("reads the commentary in Hindi, and remembers the choice", async ({ page }) => {
   await openLive(page);
-  await page.getByRole("button", { name: "Show commentary in Hindi" }).click();
+  const [english, hindi] = ["English", "Hindi"].map((name) =>
+    page.getByRole("button", { name: `Show commentary in ${name}` }),
+  ) as [Locator, Locator];
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+  await hindi.click();
+  await expect(hindi).toHaveAttribute("aria-pressed", "true");
+  await expect(english).toHaveAttribute("aria-pressed", "false");
   await expect(rows(page).first().locator('[lang="hi"]')).toHaveText(/[\u0900-\u097F]/);
   await page.reload();
   await expect(rows(page).first().locator('[lang="hi"]')).toBeVisible();
-  await page.getByRole("button", { name: "Show commentary in English" }).click();
+  await english.click();
   await expect(page.locator('article [lang="hi"]')).toHaveCount(0);
+});
+
+test("the radio speaks Hindi from the first line, and says so when the device cannot", async ({ page }) => {
+  // A stand-in for the browser's voices. As in a real browser, the list is empty at first.
+  await page.addInitScript(() => {
+    const control = { said: [] as { lang: string; voice?: string; text: string }[], voices: [] as object[] };
+    const synthesis = {
+      speaking: false,
+      onvoiceschanged: () => {},
+      getVoices: () => control.voices,
+      cancel: () => {},
+      speak(speech: { text: string; lang: string; voice?: { name: string }; onend(): void }) {
+        control.said.push({ text: speech.text, lang: speech.lang, voice: speech.voice?.name });
+        setTimeout(() => speech.onend(), 50);
+      },
+    };
+    class Speech {
+      constructor(readonly text: string) {}
+    }
+    Object.defineProperty(window, "speechSynthesis", { value: synthesis });
+    Object.assign(window, { SpeechSynthesisUtterance: Speech, control });
+  });
+  const listVoices = (voices: object[]) =>
+    page.evaluate((list) => {
+      Object.assign((window as unknown as { control: object }).control, { voices: list });
+      speechSynthesis.onvoiceschanged!(new Event("voiceschanged"));
+    }, voices);
+  const said = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { control: { said: { lang: string; voice?: string; text: string }[] } }).control
+          .said,
+    );
+
+  await openLive(page);
+  await page.getByRole("button", { name: "Show commentary in Hindi" }).click();
+  await page.getByRole("button", { name: "Listen" }).click();
+  expect((await said())[0]).toMatchObject({ lang: "hi-IN", text: expect.stringMatching(/[\u0900-\u097F]/) });
+
+  const rishi = { name: "Rishi", lang: "en-IN", localService: true };
+  await listVoices([rishi, { name: "Lekha", lang: "hi-IN", localService: true }]);
+  await expect.poll(async () => (await said()).at(-1)).toMatchObject({ lang: "hi-IN", voice: "Lekha" });
+  await expect(page.getByText(/No Hindi voice/)).toHaveCount(0);
+
+  await listVoices([rishi]);
+  await expect(page.getByText(/No Hindi voice on this device/)).toBeVisible();
+  await expect.poll(async () => (await said()).at(-1)!.lang).toBe("en-IN");
+  // A change of language is heard at once, without waiting for the next ball.
+  await listVoices([]);
+  const before = (await said()).length;
+  await page.getByRole("button", { name: "Show commentary in English" }).click();
+  expect((await said()).length).toBeGreaterThan(before);
 });
 
 test("shows an older ball again on the ground, then goes back to live", async ({ page }) => {

@@ -24,6 +24,19 @@ export function chooseLanguage(language: Language): void {
   languageStore.set(language);
 }
 
+type Voice = Pick<SpeechSynthesisVoice, "lang" | "localService">;
+
+/** A voice on the device itself comes first, because it needs no network. */
+export function findHindiVoice<V extends Voice>(voices: V[]): V | null {
+  const hindi = voices.filter((voice) => voice.lang.startsWith("hi"));
+  return hindi.find((voice) => voice.localService) ?? hindi[0] ?? null;
+}
+
+/** The language the radio can speak. An empty list only means that the browser has not listed its voices yet. */
+export function radioLanguage(wanted: Language, voices: Voice[]): Language {
+  return wanted === "hi" && voices.length > 0 && !findHindiVoice(voices) ? "en" : wanted;
+}
+
 export interface Line {
   text: string;
   source: CommentarySource | null;

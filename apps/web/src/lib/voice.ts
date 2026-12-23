@@ -1,3 +1,5 @@
+import { Store } from "./store";
+
 /** Browser speech, typed only as far as we use it. It is not in TypeScript's DOM types. */
 interface Recognition {
   lang: string;
@@ -18,6 +20,14 @@ const RecognitionImpl = speechWindow.SpeechRecognition ?? speechWindow.webkitSpe
 
 export const canListen = RecognitionImpl !== undefined;
 export const canSpeak = "speechSynthesis" in window;
+
+/** The voices of this device. The list is empty at first, because browsers look for them in the background. */
+export const voiceStore = new Store<SpeechSynthesisVoice[]>([]);
+if (canSpeak) {
+  const load = () => voiceStore.set(speechSynthesis.getVoices());
+  speechSynthesis.onvoiceschanged = load;
+  load();
+}
 
 /** Listens for one question. Returns a function that stops listening. */
 export function listen(handlers: {
