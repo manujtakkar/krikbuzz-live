@@ -17,7 +17,7 @@ import { Store } from "./store";
 export type ConnectionStatus = "loading" | "live" | "catching-up" | "delayed" | "reconnecting" | "offline";
 
 const INITIAL_BALLS = 30;
-/** Balls come every 2.5 s, so after this much silence a connection is dead, or will never open. */
+/** The scores come every 5 s in every match, so after this much silence a connection is dead, or will never open. */
 const SILENCE_LIMIT_MS = 10_000;
 /** After this many sockets in a row that did not open, the network probably blocks them. */
 const BLOCKED_AFTER = 3;
@@ -132,18 +132,23 @@ export class MatchFeed extends Store<FeedView> {
   }
 
   /**
-   * Some networks let web pages through but block WebSockets. Then each new attempt first gets the balls
-   * and the chat over HTTP, so the match goes on, a few seconds late.
+   * Some networks let web pages through but block WebSockets. Then each new attempt first gets the balls,
+   * the chat and the scores over HTTP, so the match goes on, a few seconds late.
    */
   private async fetchNews(): Promise<void> {
     const since = lastSeqOf(this.get().feed);
-    const [{ balls }, { messages }] = await Promise.all([api.ballsAfter(since), api.chatHistory()]);
+    const [{ balls }, { messages }, { matches }] = await Promise.all([
+      api.ballsAfter(since),
+      api.chatHistory(),
+      api.scores(),
+    ]);
     this.attempt = 2; // The server answers, so the next attempt can come within two seconds.
     // The first time, the fan may have missed these balls. After that, they are only late.
     this.replayed = this.get().status === "delayed" ? null : (this.replayed ?? []).concat(balls);
     this.update((view) => {
       const feed = balls.reduce(reduceFeed, view.feed);
-      return { ...view, status: "delayed", feed: { ...feed, chat: mergeChat(feed.chat, messages) } };
+      const chat = mergeChat(feed.chat, messages);
+      return { ...view, status: "delayed", feed: { ...feed, chat, scores: matches } };
     });
     saveScorecard(this.get().feed.snapshot!);
   }

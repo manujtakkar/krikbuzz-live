@@ -1,3 +1,4 @@
+import { formatOvers } from "./engine";
 import type { Bucket, CommentarySource, Delivery, InningsNumber, MatchState } from "./types";
 
 /** One ball as sent over REST and the WebSocket. It extends Delivery, so clients can fold it directly. */
@@ -48,6 +49,19 @@ export interface MatchScore {
   target: number | null;
   result: string | null;
 }
+
+export const scoreOf = (id: string, state: MatchState): MatchScore => ({
+  id,
+  score: state.innings.map((innings) => ({
+    innings: innings.number,
+    teamId: innings.battingTeamId,
+    runs: innings.runs,
+    wickets: innings.wickets,
+    overs: formatOvers(innings.legalBalls),
+  })),
+  target: state.target,
+  result: state.result?.text ?? null,
+});
 
 /** Every fan gets the scores of all matches, whichever match they watch. */
 export interface ScoresMessage {

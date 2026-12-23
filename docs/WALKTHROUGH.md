@@ -4,20 +4,30 @@ Study notes for explaining Krikbuzz Live. Each part gives the idea first and the
 
 ## The app in one minute
 
-A timer bowls a ball every 2.5 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
+There are four matches, and each has its own timer. In the demo match a ball is bowled every 2.5 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
 
 Follow one ball through the code:
 
-| Step                                                                | Where                                                                                                                                             |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The timer decides that a ball is due                                | `tick()` in [runner.ts](../apps/server/src/services/runner.ts)                                                                                    |
-| The match is locked and the next ball is computed                   | `bowlNextBall()` in [bowling.ts](../apps/server/src/services/bowling.ts), `nextDelivery()` in [simulator.ts](../packages/shared/src/simulator.ts) |
-| The scorecard is updated                                            | `applyBall()` in [engine.ts](../packages/shared/src/engine.ts)                                                                                    |
-| Predictions for a finished over are settled in the same transaction | `settlePredictions()` in [predictions.ts](../apps/server/src/services/predictions.ts)                                                             |
-| After the commit, the ball is published                             | `bowl()` in [app.ts](../apps/server/src/app.ts)                                                                                                   |
-| Every socket gets it                                                | `Room.receive()` in [hub.ts](../apps/server/src/realtime/hub.ts)                                                                                  |
-| Commentary follows in its own message                               | `CommentaryService.onBall()` in [commentary.ts](../apps/server/src/services/commentary.ts)                                                        |
-| The phone turns the ball into a picture                             | `planPlay()` in [ground.ts](../apps/web/src/lib/ground.ts), drawn by [Ground.tsx](../apps/web/src/components/Ground.tsx)                          |
+| Step                                                                | Where                                                                                                                                                  |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The timer decides that a ball is due                                | `tick()` in [runner.ts](../apps/server/src/services/runner.ts)                                                                                         |
+| The match is locked, and its source gives the next ball             | `bowlNextBall()` in [bowling.ts](../apps/server/src/services/bowling.ts), `sourceOf()` in [ballSources.ts](../apps/server/src/services/ballSources.ts) |
+| The scorecard is updated                                            | `applyBall()` in [engine.ts](../packages/shared/src/engine.ts)                                                                                         |
+| Predictions for a finished over are settled in the same transaction | `settlePredictions()` in [predictions.ts](../apps/server/src/services/predictions.ts)                                                                  |
+| After the commit, the ball is published                             | `bowl()` in [app.ts](../apps/server/src/app.ts)                                                                                                        |
+| Every socket gets it                                                | `Room.receive()` in [hub.ts](../apps/server/src/realtime/hub.ts)                                                                                       |
+| Commentary follows in its own message                               | `CommentaryService.onBall()` in [commentary.ts](../apps/server/src/services/commentary.ts)                                                             |
+| The phone turns the ball into a picture                             | `planPlay()` in [ground.ts](../apps/web/src/lib/ground.ts), drawn by [Ground.tsx](../apps/web/src/components/Ground.tsx)                               |
+
+## How several matches run at once
+
+The list of matches is in [matches.ts](../packages/shared/src/matches.ts). Everything else in the app takes the id of a match: its balls, its timer, its room of sockets, its chat, predictions and alerts. So a second match needed no second version of anything.
+
+**Two kinds of matches, one kind of source.** A source answers two questions: how does this match start, and what is the next ball after this state? The demo match uses the simulator. The three real matches use a record of what happened, imported from Cricsheet (`simulator` and `replays` in [ballSources.ts](../apps/server/src/services/ballSources.ts), `nextRecordedBall()` in [recordings.ts](../apps/server/src/services/recordings.ts)). A live feed would be a third source. The engine, the hub, the AI and the app do not know the difference.
+
+**The scorecard proves the record.** The record holds only what a scorer would write down. Who is on strike, who comes in next and what the total is, our engine works out by itself. At the end it has to arrive at the published scorecard, and [realMatches.test.ts](../apps/server/test/realMatches.test.ts) checks that for every batter and bowler.
+
+**The list at the top.** A fan gets every ball of the match on their screen, and only the scores of the others, every 5 seconds (`shareScores()` in [hub.ts](../apps/server/src/realtime/hub.ts)). One read of the database serves all fans of a server. Each match has a page of its own, such as `/m/ind-sa-2024`, so a link can be shared.
 
 ## How a reconnecting fan gets missed balls
 
@@ -63,7 +73,7 @@ Anyone can try to fool it: on `/proof`, "Be the AI" takes a line about the lates
 
 **Innings summary.** The facts are computed in code. Every word and number is checked in the same way, and there must be exactly 3 highlights (`findSummaryProblem()` in [inningsSummary.ts](../apps/server/src/services/inningsSummary.ts)).
 
-**Be open about this:** demo commentary is written by AI in batches from the ball data and then stored. The four scripts have 945 different balls, so about 50 calls cover them in one language. One call per ball would be over 34,000 a day. The match being played comes first, in both languages. The app labels only AI lines as AI.
+**Be open about this:** the commentary is written by AI in batches from the ball data and then stored. All matches together have 1,708 different balls, so about 90 calls cover them in one language. One call per ball would be over 34,000 a day for the demo match alone. The match being played comes first, in both languages. The app labels only AI lines as AI.
 
 **The win chance is not AI either.** It is worked out backwards from the last ball, with the same odds the simulator uses (`winChance()` in [winChance.ts](../packages/shared/src/winChance.ts)). Over 4,000 simulated matches, sides that it gave 75% won 76% of the time. Ask still refuses to say who will win, because that answer is not in the match data.
 
@@ -105,7 +115,7 @@ We measured it instead of guessing. One server was limited to 1 CPU and 512 MB, 
 4. **Batch the predictions.** One small server took about 1,100 predictions a second from 3,000 fans at once, and the longest gap between two balls was 2.6 seconds. If 20,000 fans predict in the last ten seconds before an over, that has to be spread over servers, and Postgres should get them in groups.
 5. **Use a dedicated service.** Beyond that, a managed WebSocket or edge service can do the sending, with Postgres still as the source of truth.
 
-**What does not need to change:** the ball timer writes one ball every 2.5 seconds however many fans there are, and AI calls depend on the number of balls, not fans, apart from chat checks and unusual questions.
+**What does not need to change:** the timers write the same number of balls however many fans there are, and AI calls depend on the number of balls, not fans, apart from chat checks and unusual questions.
 
 ## 3-minute demo
 
@@ -114,8 +124,9 @@ Before you start: open the site on a phone and a laptop. Log in as a fan on the 
 | Time | Do                                                            | Say                                                                                                                                             |
 | ---- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0:00 | Show the match on the laptop. Bowl a six from the admin panel | "Every ball you see is a stored ball. The stroke, the direction and the runs come from the database, not from a video. This match never stops." |
-| 0:25 | Turn on "Listen", then switch to हिन्दी                        | "Radio commentary in two languages. Where the AI wrote the line, a program has checked every word of it against the ball."                      |
-| 0:45 | On the phone, predict the next over. Hold up a card           | "One guess, and it locks with the first ball. And my card is in the stands on your screen too."                                                 |
+| 0:20 | Tap "T20 World Cup final 2024" at the top, then go back       | "Four matches at once. Three are real, played again ball by ball. Our final scorecard is the published one, down to each bowler."               |
+| 0:35 | Turn on "Listen", then switch to हिन्दी                        | "Radio commentary in two languages. Where the AI wrote the line, a program has checked every word of it against the ball."                      |
+| 0:50 | On the phone, predict the next over. Hold up a card           | "One guess, and it locks with the first ball. And my card is in the stands on your screen too."                                                 |
 | 1:05 | Put the phone in flight mode for 10 seconds, then turn it off | "It tells me what I missed, and every ball is there, once and in order."                                                                        |
 | 1:30 | Ask "Which over had the most runs?", then "Who will win?"     | "The model only chooses the question type. The number comes from our database. If the data has no answer, it says so."                          |
 | 1:50 | Send a friendly chat message, then a rude one                 | "Two layers, a local filter and an AI check. If the AI is down, chat still works."                                                              |
@@ -157,12 +168,15 @@ Lines with the AI label are. Most are written ahead in batches and stored, becau
 We rely on transactions, locks and a unique constraint. Together they give us numbering without gaps, fair locking and no double predictions.
 
 **10. What would you do next?**
-Connect a real scoring feed in place of the simulator. The engine, the hub and the app would stay the same. Then make the messages shorter, and add tools for chat moderators.
+Connect a live scoring feed. A match already has a source of balls, and we have two kinds: a simulator and the record of a real match. A feed would be the third, and the engine, the hub and the app would stay the same. Then make the messages shorter, and add tools for chat moderators.
 
-## Three more that a careful judge may ask
+## Four more that a careful judge may ask
+
+**Are these matches live?**
+The demo match is made up and runs all the time. The other three are real, but they were played before, and the page says "Replay" with the date. A feed with every ball of a match in progress costs money, and Cricbuzz has no public API. Copying its pages would break its rules.
 
 **Is the picture real, or just decoration?**
-Real. The server stores a stroke and a direction with each ball. The path of the ball, the fielder who gets it, the rope and the stands all follow from that. Press any older ball in the list to see it again. The wagon wheel on the scorecard uses the same data.
+Real. The server stores a stroke and a direction with each ball. The path of the ball, the fielder who gets it, the rope and the stands all follow from that. Press any older ball in the list to see it again. The wagon wheel on the scorecard uses the same data. The record of a real match has no directions, so there the ground shows no path. A ring that spreads to the rope means a four.
 
 **How do you know the win chance is honest?**
 We checked it like a weather forecast: when it says 30%, it has to rain on 30 days out of 100. We compared what it said with how 4,000 simulated matches ended. The test is in [winChance.test.ts](../packages/shared/test/winChance.test.ts).

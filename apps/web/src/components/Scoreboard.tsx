@@ -8,8 +8,9 @@ import {
   type InningsState,
   type OverSummary,
 } from "@krikbuzz/shared";
-import type { FeedView } from "../lib/matchFeed";
+import { MATCH } from "../lib/currentMatch";
 import { timeOf } from "../lib/match";
+import type { FeedView } from "../lib/matchFeed";
 import { BallChip } from "./BallChip";
 import { WinMeter } from "./WinMeter";
 
@@ -49,7 +50,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
         </div>
         <p className="numeric mt-1.5 text-sm font-medium text-lamp lg:text-base">
           {state.result
-            ? `${state.result.text}. Next match starting.`
+            ? `${state.result.text}. ${MATCH.record ? "It starts again soon." : "Next match starting."}`
             : chase
               ? `Need ${chase.runs} from ${chase.balls} balls at ${chase.rate.toFixed(2)} an over`
               : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}

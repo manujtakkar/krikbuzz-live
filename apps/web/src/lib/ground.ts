@@ -32,7 +32,7 @@ export function onCircle(angle: number, radius: number, h = 0): Place {
 
 /** Half the length of the pitch. It is drawn larger than life, or it would be a speck. */
 export const PITCH_END = 0.3;
-const BAT: Place = { x: 0, z: PITCH_END - 0.03, h: 0.04 };
+export const BAT: Place = { x: 0, z: PITCH_END - 0.03, h: 0.04 };
 export const KEEPER: Place = { x: 0, z: PITCH_END + 0.13, h: 0 };
 
 /** Directions from the bat for a right-hander, so the off side is on the left of the picture. */
@@ -89,6 +89,11 @@ export interface Play {
   /** How many times the batters run. */
   runs: number;
   moment: "four" | "six" | "out" | null;
+  /**
+   * False when nobody recorded where the ball went, as in the real matches. Then it is not drawn after
+   * the bat, because a guess would look like a fact.
+   */
+  isTracked: boolean;
 }
 
 export const HIT_AT = 380;
@@ -100,12 +105,17 @@ export function planPlay(ball: BallMessage): Play {
   const { shot, wicket, extraType, extraRuns, boundary } = ball;
   const run = extraType === "wide" ? extraRuns - 1 : extraType === "noball" ? ball.batRuns : ball.runs;
   const toRope = boundary !== null || run >= 4;
+  const hitsStumps = wicket?.kind === "bowled" || wicket?.kind === "lbw";
+  // These end at the stumps or with the keeper, so they need no recorded direction.
+  const isTracked = shot !== null || extraType === "wide" || hitsStumps || wicket?.kind === "stumped";
   // A few degrees either way, so that two drives to cover do not look the same.
   const swing = ((ball.seq * 37) % 21) - 10;
 
   let hit: Step[];
   let end: Place;
-  if (shot?.zone) {
+  if (!isTracked) {
+    hit = [{ at: HIT_AT, place: BAT }];
+  } else if (shot?.zone) {
     const angle = ZONE_ANGLE[shot.zone] + swing;
     if (boundary === 6) hit = flight(BAT, fromBat(angle, 1.26, 0.16), 0.64, 1_250);
     else if (wicket?.kind === "caught") hit = flight(BAT, fromBat(angle, 0.84, 0.07), 0.5, 1_150);
@@ -115,7 +125,7 @@ export function planPlay(ball: BallMessage): Play {
     hit = roll(BAT, fromBat(angle, REACH[extraRuns]!), 900);
   } else if (shot?.stroke === "block") {
     hit = roll(BAT, fromBat(180 + swing * 4, 0.14), 420);
-  } else if (wicket?.kind === "bowled" || wicket?.kind === "lbw") {
+  } else if (hitsStumps) {
     end = { x: 0, z: PITCH_END, h: 0.03 };
     hit = flight(BAT, end, 0, 90);
   } else {
@@ -125,14 +135,17 @@ export function planPlay(ball: BallMessage): Play {
   }
 
   const wasPlayed = shot !== null && shot.stroke !== "miss";
+  const isExtra = extraType === "bye" || extraType === "legbye";
   const steps = [...bowl(extraType === "wide" ? hit.at(-1)!.place.x * 0.8 : 0), ...hit];
   return {
     steps,
-    line: wasPlayed || extraType === "bye" || extraType === "legbye" ? hit : [],
-    endsAt: steps.at(-1)!.at,
+    line: isTracked && (wasPlayed || isExtra) ? hit : [],
+    // Without a path, the big moment still comes about as late as it would with one.
+    endsAt: steps.at(-1)!.at + (isTracked ? 0 : toRope ? 900 : wicket ? 600 : 0),
     fielder: toRope ? null : (shot?.zone ?? null),
     runs: toRope ? 0 : wicket?.kind === "runout" ? 1 : run,
     moment: wicket ? "out" : boundary === 6 ? "six" : toRope ? "four" : null,
+    isTracked,
   };
 }
 

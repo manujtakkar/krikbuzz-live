@@ -95,13 +95,13 @@ Real AI requests used for development checks: about 20 of 20. No more without as
 - [x] Layouts from 320 px to a big screen, and for phones held sideways
 - [x] Picture and text for shared links
 - [x] Chat with the wickets and sixes in it, a count of new messages, and a draft that survives a change of tab. It also opens at the newest message now: with a long history it used to open at the oldest
-- [x] Ask answers far more, and only the question that was asked. We put 264 questions to it and read every answer. The tests check 156, and compare the numbers with the raw balls
+- [x] Ask answers far more, and only the question that was asked. We put 264 questions to it and read every answer. The tests check 165, and compare the numbers with the raw balls
 - [x] Suggested questions that fit the moment of the match. Each has an answer without AI at every stage
 - [x] Connections that hang are given up after 10 seconds. On networks that block WebSockets the match goes on over HTTP, marked as "Delayed"
 - [x] CI workflow. Its steps were run in a Linux container
 - [x] Hindi, tested for real and fixed: the switch shows which language is on, the radio finds the Hindi voice from the first line, and every ball has a lively Hindi line without AI too
 - [x] The AI budget reaches Hindi now. Small live calls had used all of it on English lines
-- [ ] AI commentary for all 945 scripted balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
+- [ ] AI commentary for all 1,708 different balls in both languages. The live server writes it by itself after the free quota starts again at 13:30 Indian time
 
 ## Phase 11: Real matches, and several at the same time
 
@@ -110,7 +110,8 @@ The owner asked: "can we go with any real live matches and can show multiple liv
 - [x] A catalogue of matches. Each has its own balls, timer, chat, predictions, leaderboard and alerts
 - [x] Three real matches from Cricsheet, played again ball by ball. Their final scorecards equal the published ones
 - [x] Names in English and Hindi, Ask for real players, and the scores of all matches in one message
-- [ ] Web: the list of matches at the top, a page for each match, and the credit for the data
+- [x] Web: the list of matches at the top, a page for each match, and the credit for the data. Browser tests cover the list, a wrong address, a saved scorecard and alerts for each match, and accessibility on four screen sizes
+- [x] Found on the way: "back to top" stopped halfway when a ball landed at that moment. Fixed, with a test that failed 8 times out of 8 before
 - [ ] Real live scores. This needs a key from a data provider, and only the owner can get one
 
 ## Not verified

@@ -66,9 +66,23 @@ describe("the ground", () => {
     expect(planPlay(single).runs).toBe(1);
   });
 
-  it("draws balls from before shots were recorded", () => {
-    const old = { ...balls.find((ball) => ball.batRuns === 1)!, shot: null };
-    expect(planPlay(old)).toMatchObject({ line: [], fielder: null, moment: null });
+  it("draws no path that nobody recorded, but shows all the rest", () => {
+    let untracked = 0;
+    for (const ball of balls) {
+      const tracked = planPlay(ball);
+      const play = planPlay({ ...ball, shot: null });
+      const end = play.steps.at(-1)!.place;
+      expect(play).toMatchObject({ line: [], fielder: null, runs: tracked.runs, moment: tracked.moment });
+      // It is seen up to the bat. After that only at the stumps, or with the keeper behind them.
+      expect(Math.abs(end.x)).toBeLessThan(0.1);
+      expect(end.z).toBeLessThan(0.5);
+      expect(play.endsAt).toBeLessThan(2_000);
+      if (!play.isTracked) untracked++;
+      const isSure = ball.extraType === "wide" || /bowled|lbw|stumped/.test(ball.wicket?.kind ?? "");
+      expect(play.isTracked).toBe(isSure);
+      expect(tracked.isTracked).toBe(true);
+    }
+    expect(untracked).toBeGreaterThan(800);
   });
 
   it("keeps the line level with the ball", () => {

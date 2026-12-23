@@ -1,12 +1,13 @@
-import type { StateMessage } from "@krikbuzz/shared";
+import { DEMO_MATCH, type StateMessage } from "@krikbuzz/shared";
+import { MATCH } from "./currentMatch";
 
-/** The last scorecard, kept so the installed app shows something useful without a network. */
+/** The last scorecard of each match, kept so the installed app shows something useful without a network. */
 export interface SavedScorecard {
   snapshot: StateMessage;
   savedAt: number;
 }
 
-const STORAGE_KEY = "krikbuzz.scorecard";
+const STORAGE_KEY = `krikbuzz.scorecard${MATCH === DEMO_MATCH ? "" : `.${MATCH.id}`}`;
 
 export function saveScorecard(snapshot: StateMessage): void {
   try {

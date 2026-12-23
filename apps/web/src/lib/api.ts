@@ -1,25 +1,24 @@
-import {
-  DEMO_MATCH,
-  type BallMessage,
-  type Bucket,
-  type ChatMessage,
-  type ForcedOutcome,
-  type InningsNumber,
-  type InningsSummaryMessage,
-  type LeaderboardEntry,
-  type LineVerdict,
-  type Prediction,
-  type StateMessage,
-  type StatusReport,
+import type {
+  BallMessage,
+  Bucket,
+  ChatMessage,
+  ForcedOutcome,
+  InningsNumber,
+  InningsSummaryMessage,
+  LeaderboardEntry,
+  LineVerdict,
+  MatchScore,
+  Prediction,
+  StateMessage,
+  StatusReport,
 } from "@krikbuzz/shared";
+import { MATCH } from "./currentMatch";
 import { loginPrompt, saveSession, sessionStore, type Session } from "./session";
-
-export const MATCH_ID = DEMO_MATCH.id;
 
 /** Where to listen for the match. `since` is the last ball this client already has. */
 export function feedUrl(since: number): string {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${location.host}/ws?matchId=${MATCH_ID}&since=${since}`;
+  return `${protocol}//${location.host}/ws?matchId=${MATCH.id}&since=${since}`;
 }
 
 export class ApiError extends Error {
@@ -67,12 +66,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   );
 }
 
-const match = `/matches/${MATCH_ID}`;
+const match = `/matches/${MATCH.id}`;
 
 export const api = {
   signup: (body: { email: string; password: string; name: string }) =>
     call<Session>("POST", "/auth/signup", body),
   login: (body: { email: string; password: string }) => call<Session>("POST", "/auth/login", body),
+  scores: () => call<{ matches: MatchScore[] }>("GET", "/matches"),
   snapshot: () => call<{ snapshot: StateMessage }>("GET", match),
   recentBalls: (count: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?last=${count}`),
   ballsAfter: (seq: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?since=${seq}`),

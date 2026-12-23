@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import {
+  scoreOf,
   withCommentary,
   type BallMessage,
   type CommentaryMessage,
@@ -11,14 +12,7 @@ import type { Db } from "../db/client";
 import { HttpError } from "../errors";
 import type { BusMessage, EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
-import {
-  getBallsAfter,
-  getMatch,
-  listMatches,
-  startForNewViewer,
-  toMatchScore,
-  toStateMessage,
-} from "../services/matches";
+import { getBallsAfter, getMatch, listMatches, startForNewViewer, toStateMessage } from "../services/matches";
 import { Crowd, readWave } from "./crowd";
 import { DeliveryTimes } from "./deliveryTimes";
 
@@ -354,11 +348,11 @@ export class Hub {
     }
   }
 
-  /** Live numbers about one match on this instance, for anyone who wants to check them. */
+  /** Live numbers about this instance and one match, for anyone who wants to check them. */
   async report(matchId: string) {
     const room = await this.rooms.get(matchId)?.catch(() => null);
     return {
-      sockets: room?.clients.size ?? 0,
+      sockets: this.connections,
       watching: room?.crowd.latest?.watching ?? 0,
       delivery: (room?.deliveryTimes ?? new DeliveryTimes()).report(),
     };
@@ -367,7 +361,10 @@ export class Hub {
   /** One read for everyone, however many fans are connected or arrive at the same time. */
   private readScores(): Promise<string | null> {
     const json = listMatches(this.db)
-      .then((rows): ScoresMessage => ({ type: "scores", matches: rows.map(toMatchScore) }))
+      .then((rows): ScoresMessage => ({
+        type: "scores",
+        matches: rows.map(({ id, state }) => scoreOf(id, state)),
+      }))
       .then(JSON.stringify)
       .catch(() => null);
     this.scores = { readAt: Date.now(), json };

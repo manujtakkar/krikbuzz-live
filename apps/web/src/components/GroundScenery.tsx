@@ -68,7 +68,7 @@ export const GroundScenery = memo(function GroundScenery() {
       <path d={pitch(0.055, PITCH_END + 0.05)} fill="#a98f5c" />
       <path d={CREASES} stroke="#f5eedc" strokeWidth="1" strokeOpacity="0.85" />
       <path d={circle(1.06)} fill="url(#floodlight)" />
-      <path d={circle(1)} fill="none" stroke="#f5eedc" strokeWidth="1.6" strokeOpacity="0.9" />
+      <path d={ROPE} fill="none" stroke="#f5eedc" strokeWidth="1.6" strokeOpacity="0.9" />
     </g>
   );
 });
@@ -79,6 +79,8 @@ function circle(radius: number): string {
     true,
   );
 }
+
+export const ROPE = circle(1);
 
 /** The heads of the row in front of you. Your own card goes up from here. */
 export const FrontRow = memo(function FrontRow() {

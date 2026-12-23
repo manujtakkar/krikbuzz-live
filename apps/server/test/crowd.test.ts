@@ -116,6 +116,7 @@ describe("numbers and checks that anyone can try", () => {
 
   it("GET /api/status shows the live numbers and no secrets", async () => {
     const socket = await TestSocket.open(app, "demo");
+    const elsewhere = await TestSocket.open(app, "ind-sa-2024");
     await app.bowlMany("demo", 3);
     await socket.waitForSeq(3);
     await waitFor(() => socket.ofType("crowd").length > 0);
@@ -124,7 +125,7 @@ describe("numbers and checks that anyone can try", () => {
     expect(body).toMatchObject({
       instance: expect.stringMatching(/^[0-9a-f]{8}$/),
       lastBall: { seq: 3, agoMs: expect.any(Number) },
-      sockets: 1,
+      sockets: 2, // On this server, for all matches.
       watching: 1,
       delivery: { balls: 3, medianMs: expect.any(Number), maxMs: expect.any(Number) },
       ai: { requestsToday: 0, dailyLimit: 450, reservedForFans: 250, accepted: 0, refused: 0, latest: [] },
@@ -132,6 +133,7 @@ describe("numbers and checks that anyone can try", () => {
     expect(body.delivery.maxMs).toBeLessThan(1_000);
     expect(JSON.stringify(body)).not.toContain(app.env.JWT_SECRET);
     socket.close();
+    elsewhere.close();
   });
 
   it("POST /balls/:seq/check gives the verdict that the AI would get", async () => {

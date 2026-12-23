@@ -2,6 +2,8 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
+import { NoSuchMatch } from "./components/NoSuchMatch";
+import { matchAt } from "./lib/currentMatch";
 import "./styles.css";
 
 // Few fans open this page, so its code is loaded only there.
@@ -15,8 +17,10 @@ createRoot(document.getElementById("root")!).render(
       <Suspense>
         <ProofPage />
       </Suspense>
-    ) : (
+    ) : matchAt(location.pathname) ? (
       <App />
+    ) : (
+      <NoSuchMatch />
     )}
   </StrictMode>,
 );

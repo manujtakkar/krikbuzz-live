@@ -16,7 +16,7 @@ export function Stadium({ view, className = "" }: { view: FeedView; className?: 
       {latest ? (
         <LiveGround view={view} latest={latest} />
       ) : (
-        <div className="aspect-[8/5] max-h-[30dvh] w-full bg-pitch sideways:max-h-none lg:max-h-none lg:rounded-lg" />
+        <div className="aspect-[8/5] max-h-[27dvh] w-full bg-pitch sideways:max-h-none lg:max-h-none lg:rounded-lg" />
       )}
     </section>
   );
@@ -42,7 +42,7 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
 
   return (
     <>
-      <div className="relative aspect-[8/5] max-h-[30dvh] w-full overflow-hidden bg-night sideways:aspect-auto sideways:max-h-none sideways:min-h-0 sideways:flex-1 lg:aspect-auto lg:max-h-none lg:min-h-0 lg:flex-1 lg:rounded-lg">
+      <div className="relative aspect-[8/5] max-h-[27dvh] w-full overflow-hidden bg-night sideways:aspect-auto sideways:max-h-none sideways:min-h-0 sideways:flex-1 lg:aspect-auto lg:max-h-none lg:min-h-0 lg:flex-1 lg:rounded-lg">
         <Ground ball={ball} isMoving={isMoving}>
           <RaisedCards cards={wantsLessMotion ? cards.slice(-5) : cards} />
           {myCard && !wantsLessMotion && <MyCard key={myCard.id} placard={myCard.placard} />}

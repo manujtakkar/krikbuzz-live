@@ -8,10 +8,16 @@ const seqs = (page: Page) =>
   rows(page).evaluateAll((all) => all.map((row) => Number((row as HTMLElement).dataset.seq)));
 const openTab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
 
-async function openLive(page: Page) {
-  await page.goto("/");
-  await expect(status(page)).toHaveText("Live");
+async function openLive(page: Page, path = "/") {
+  await page.goto(path);
+  await expect(status(page)).toHaveText(path === "/" ? "Live" : "Replay");
   await expect(rows(page).first()).toBeVisible();
+}
+
+/** Until a reload can come from the service worker, as it has to without a network. */
+async function installed(page: Page) {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 }
 
 async function signUp(page: Page, name: string) {
@@ -307,8 +313,7 @@ test("shows an older ball again on the ground, then goes back to live", async ({
 
 test("opens offline with the last scorecard and the time it was saved", async ({ page, context }) => {
   await openLive(page);
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  await installed(page);
   // Wait for a new ball, so the score has changed since the page was loaded.
   const loaded = Math.max(...(await seqs(page)));
   await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(loaded);
@@ -399,6 +404,115 @@ test("the scorecard draws both innings and every scoring shot", async ({ page })
   ).toHaveCount(8);
 });
 
+test("lists every match with its score, and each match has a page of its own", async ({ page }) => {
+  await openLive(page);
+  const list = page.getByRole("navigation", { name: "Matches" });
+  await expect(list.getByRole("link")).toHaveCount(4);
+  await expect(list.getByRole("link", { name: "Demo match" })).toHaveAttribute("aria-current", "page");
+  // The other matches go on too, while this one is on the screen.
+  const final = list.getByRole("link", { name: "Replay, T20 World Cup final 2024" });
+  await expect(final).toContainText(/IND \d+\/\d+/);
+  const before = await final.innerText();
+  await expect.poll(() => final.innerText(), { timeout: 12_000 }).not.toBe(before);
+
+  await final.click();
+  await expect(page).toHaveURL("/m/ind-sa-2024");
+  await expect(final).toHaveAttribute("aria-current", "page");
+  await expect(status(page)).toHaveText("Replay");
+  const first = Math.max(...(await seqs(page)));
+  await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(first + 2);
+  const shown = await seqs(page);
+  expect(shown).toEqual(shown.map((_, index) => shown[0]! - index));
+  // The list, the scoreboard and the browser's tab never show different scores.
+  const scores = await page.evaluate(() => {
+    const overs = document.querySelector('[aria-label="Scoreboard"] dl dd')!.textContent;
+    return [document.querySelector('[aria-current="page"]')!.textContent, document.title, overs] as const;
+  });
+  expect(scores[0]).toContain(`(${scores[2]})`);
+  expect(scores[1]).toContain(`(${scores[2]}) | Krikbuzz Live`);
+
+  // It says what it is and whose data it shows, and it draws no shot that nobody recorded.
+  await expect(page.getByText(/Replay of a real match: T20 World Cup final, 29 June 2024/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cricsheet" })).toHaveAttribute(
+    "href",
+    "https://cricsheet.org",
+  );
+  await openTab(page, "Scorecard");
+  await expect(page.getByRole("heading", { name: /^(India|South Africa) bowling$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where the runs went" })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(status(page)).toHaveText("Live");
+});
+
+test("an address without a match leads to the matches", async ({ page }) => {
+  await page.goto("/m/unknown");
+  await expect(page.getByRole("heading", { name: "There is no match at this address" })).toBeVisible();
+  await expectAccessible(page, "no such match");
+  await page.getByRole("link", { name: /India v Pakistan/ }).click();
+  await expect(status(page)).toHaveText("Replay");
+});
+
+test("saves a scorecard for each match, and opens both without a network", async ({ page, context }) => {
+  await openLive(page);
+  await installed(page);
+  await openLive(page, "/m/ind-nz-2026");
+  await context.setOffline(true);
+  const batting = page.getByRole("region", { name: "Scoreboard" }).getByRole("heading");
+  for (const [path, team] of [
+    ["/m/ind-nz-2026", /^(India|New Zealand)$/],
+    ["/", /^(Lantern City Lynx|Harbour Herons)$/],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByText(/Saved scorecard from \d+/)).toBeVisible();
+    await expect(batting).toHaveText(team);
+  }
+});
+
+test("wicket alerts are for one match, and the others keep theirs", async ({ page }) => {
+  // A stand-in for the browser's push service. As in a browser, there is one subscription for the whole site.
+  await page.addInitScript(() => {
+    const subscription = {
+      endpoint: "https://push.example.com/1",
+      toJSON: () => ({ endpoint: "https://push.example.com/1" }),
+      unsubscribe: () => Promise.resolve(localStorage.removeItem("subscribed")),
+    };
+    PushManager.prototype.getSubscription = () =>
+      Promise.resolve(localStorage.getItem("subscribed") ? (subscription as never) : null);
+    PushManager.prototype.subscribe = () => {
+      localStorage.setItem("subscribed", "yes");
+      return Promise.resolve(subscription as never);
+    };
+    Object.defineProperty(Notification, "permission", { value: "granted" });
+    Notification.requestPermission = () => Promise.resolve("granted");
+  });
+  const sent: string[] = [];
+  await page.route("**/api/push/config", (route) => route.fulfill({ json: { publicKey: "key" } }));
+  await page.route("**/api/matches/*/push", (route) => {
+    sent.push(`${route.request().method()} ${new URL(route.request().url()).pathname.split("/")[3]}`);
+    return route.fulfill({ json: { ok: true } });
+  });
+  const alerts = page.getByRole("button", { name: /^Wicket alerts/ });
+  const toggle = async (isOn: boolean) => {
+    await alerts.click();
+    await expect(alerts).toHaveAttribute("aria-pressed", String(isOn));
+  };
+  const isSubscribed = () => page.evaluate(() => localStorage.getItem("subscribed") !== null);
+
+  await openLive(page, "/m/ind-sa-2024");
+  await toggle(true);
+  await page.goto("/");
+  await expect(alerts).toHaveAttribute("aria-pressed", "false");
+  await toggle(true);
+  await toggle(false);
+  expect(await isSubscribed(), "the other match has lost its alerts").toBe(true);
+  await page.goto("/m/ind-sa-2024");
+  await expect(alerts).toHaveAttribute("aria-pressed", "true");
+  await toggle(false);
+  expect(await isSubscribed()).toBe(false);
+  expect(sent).toEqual(["POST ind-sa-2024", "POST demo", "DELETE demo", "DELETE ind-sa-2024"]);
+});
+
 test("the proof page passes its own tests", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/proof");
@@ -437,16 +551,16 @@ test("a full server is never shown as live", async ({ page }) => {
   await expect(status(page)).toHaveText("Connecting");
 });
 
-for (const [name, viewport] of [
-  ["small phone", { width: 320, height: 568 }],
-  ["phone", { width: 360, height: 740 }],
-  ["phone held sideways", { width: 844, height: 390 }],
-  ["desktop", { width: 1280, height: 800 }],
+for (const [name, viewport, path] of [
+  ["small phone", { width: 320, height: 568 }, "/"],
+  ["phone", { width: 360, height: 740 }, "/m/ind-sa-2024"],
+  ["phone held sideways", { width: 844, height: 390 }, "/"],
+  ["desktop", { width: 1280, height: 800 }, "/m/ind-pak-2022"],
 ] as const) {
   test(`every tab is accessible and fits on a ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openLive(page);
+    await openLive(page, path);
     await expect(page.getByRole("img", { name: /^The ground after ball/ })).toBeInViewport({ ratio: 0.95 });
     for (const tab of TABS) {
       await openTab(page, tab);

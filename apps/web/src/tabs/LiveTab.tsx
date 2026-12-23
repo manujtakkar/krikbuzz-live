@@ -4,8 +4,10 @@ import { AdminPanel } from "../components/AdminPanel";
 import { BallChip, spokenLabel } from "../components/BallChip";
 import { CatchUpCard } from "../components/CatchUpCard";
 import { Notice } from "../components/Notice";
+import { ReplayNote } from "../components/ReplayNote";
 import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
+import { MATCH } from "../lib/currentMatch";
 import { languageStore, lineOf, type Language } from "../lib/language";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
 import { TWO_COLUMNS, useMedia } from "../lib/media";
@@ -19,7 +21,9 @@ export function LiveTab({ view }: { view: FeedView }) {
   const { balls, summaries } = view.feed;
   const list = useRef<HTMLDivElement>(null);
   const newBalls = useSteadyScroll(list, balls);
-  const latestSummary = summaries[0];
+  const round = balls.at(-1)?.round;
+  // A replay must not tell its own result before the end.
+  const latestSummary = summaries.find((each) => !MATCH.record || each.round === round);
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   const language = useStore(languageStore);
   // After a minute of live balls the news of a lost connection is old.
@@ -41,6 +45,7 @@ export function LiveTab({ view }: { view: FeedView }) {
         </button>
       )}
       {!hasTwoColumns && <Stadium view={view} className="-mx-3 -mt-3 mb-1" />}
+      {MATCH.record && <ReplayNote record={MATCH.record} />}
       {missed && (
         <CatchUpCard
           missed={missed}
@@ -50,12 +55,13 @@ export function LiveTab({ view }: { view: FeedView }) {
       )}
       {latestSummary && (
         // Open while the innings break is fresh. The key makes a new summary start open again.
-        <SummaryCard
-          key={`${latestSummary.round}-${latestSummary.innings}`}
-          summary={latestSummary}
-          round={balls.at(-1)?.round ?? latestSummary.round}
-          isOpen={balls.length > 0 && balls.at(-1)!.over <= 2}
-        />
+        <div key={`${latestSummary.round}-${latestSummary.innings}`} className="mb-3">
+          <SummaryCard
+            summary={latestSummary}
+            round={round ?? latestSummary.round}
+            isOpen={balls.length > 0 && balls.at(-1)!.over <= 2}
+          />
+        </div>
       )}
       {balls.length === 0 ? (
         <Notice>

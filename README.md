@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A live cricket match centre for the phone. Every ball reaches every fan within a second, a fan who loses the network misses nothing, and the AI cannot make up a fact.
+A live cricket match centre for the phone, with several matches at once. Every ball reaches every fan within a second, a fan who loses the network misses nothing, and the AI cannot make up a fact.
 
 **[Watch the match](https://krikbuzz-live-production-ffdae962.up.railway.app)** or **[test our claims yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof)**. Watching needs no account.
 
@@ -9,16 +9,18 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 ## Try this first
 
 1. **Open the match on a phone.** Two invented teams play for ever, one ball every 2.5 seconds. Tap an older ball in the list to see it again on the ground.
-2. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
-3. **Press हिन्दी, then Listen.** The commentary comes in two languages, and as radio with the sound of the crowd.
-4. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
-5. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
+2. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
+3. **Turn on flight mode for ten seconds,** then turn it off. A card says what you missed, and every ball is in the list.
+4. **Press हिन्दी, then Listen.** The commentary comes in two languages, and as radio with the sound of the crowd.
+5. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
+6. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
 
 ![Four phone screens: the live ground, the same in Hindi, an answer and a refusal from Ask, and the run chart](docs/images/phones.jpg)
 
 ## What is different here
 
 - **The ground shows the data.** The server stores a stroke and a direction with each ball. The flight of the ball, the fielder who gets it, the wagon wheel and the commentary all follow from that.
+- **Real matches, and several at once.** Three real matches run beside the demo match. Each has its own ground, chat, predictions, alerts and commentary, and all scores are in the list at the top. Tests compare the final scorecards with the published ones: every batter, every bowler and the result. The public record does not say where the balls went, so there the ground does not pretend to know.
 - **You do not have to believe us.** The page [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof) runs our four hardest promises from your own device and shows the server's live numbers.
 - **The AI may only use words that we know to be true or harmless.** Most filters look for bad words. We attacked ours with 69 invented lines and 46 got through, so we turned it around. Now none do.
 - **Ask counts, it does not guess.** "Which over had the most runs?", "Where has Zaveri scored?" and "How many dot balls in the powerplay?" are counted on the stored balls while you wait. A model may choose what to count, but it never sees or writes a number.
@@ -49,7 +51,7 @@ A live cricket match centre for the phone. Every ball reaches every fan within a
 | Predictions: locked at the start of the over, one per fan, live leaderboard | Predict, and "Tap ten times"                                                                         | [predictions](apps/server/test/predictions.test.ts)                                                       |
 | Chat: realtime, 5 messages in 10 seconds, moderated                         | Chat. A sixth message gets 429, a rude one 422                                                       | [chat](apps/server/test/chat.test.ts), [moderation](apps/server/test/moderation.test.ts)                  |
 | A line of commentary for every ball, from its data only                     | Live, and "Be the AI"                                                                                | [the check](apps/server/test/voices.test.ts), [the service](apps/server/test/commentary.test.ts)          |
-| Answers from stored data, or a refusal                                      | Ask                                                                                                  | [answers](apps/server/test/ask.test.ts), [156 questions](apps/server/test/askRouter.test.ts)              |
+| Answers from stored data, or a refusal                                      | Ask                                                                                                  | [answers](apps/server/test/ask.test.ts), [165 questions](apps/server/test/askRouter.test.ts)              |
 | Mobile layout, loading, empty and error states, keyboard and screen reader  | A phone, upright and sideways                                                                        | [browser tests](e2e/smoke.spec.ts), with an accessibility check of every tab at four sizes                |
 | Two servers connected by Redis                                              | One server is enough for the live link. The tests run two                                            | [redis](apps/server/test/redis.test.ts)                                                                   |
 | Innings summary with 3 highlights                                           | "First innings in brief" in the Live tab                                                             | [summary](apps/server/test/inningsSummary.test.ts)                                                        |
@@ -69,7 +71,7 @@ flowchart LR
   UI -- REST --> API
   UI -- "WebSocket /ws?since=seq" --> Hub
   subgraph Node["One Node process (run one or several)"]
-    Runner[Match runner<br/>every 2.5 s] --> Bowl
+    Runner[A runner for each match<br/>demo: every 2.5 s] --> Bowl
     API[Fastify routes] -- simulate --> Bowl[bowlNextBall<br/>one transaction]
     Bowl --> After[After the ball:<br/>commentary, summary, push]
     Hub[Realtime hub<br/>replay, then live]
@@ -135,7 +137,7 @@ Everything is optional in development. An empty value counts as not set.
 | `AI_PER_MINUTE`                                          | `12`           | Most AI requests per minute, shared by all features and instances                                          |
 | `AI_DAILY_BUDGET`                                        | `450`          | Most AI requests per day, shared in the same way                                                           |
 | `AI_RESERVED_PER_DAY`                                    | `250`          | The part of the daily budget that only moderation and Ask may use                                          |
-| `COMMENTARY_WARMING`                                     | `false`        | Writes commentary for the scripted matches in the background. Set to `true` on the live app only           |
+| `COMMENTARY_WARMING`                                     | `false`        | Writes commentary for the coming matches in the background. Set to `true` on the live app only             |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | none           | Wicket alerts. Make the keys with `npm run vapid:generate`. The subject is a `mailto:` or `https:` address |
 
 ## Tests
@@ -158,7 +160,7 @@ TEST_REDIS_URL=redis://localhost:6379 npm run test:server
 
 [ci.yml](.github/workflows/ci.yml) runs these on GitHub with every push, except the last two. There the server tests also run on real Postgres and Redis.
 
-`npm run commentary:warm` writes AI commentary for all four scripted matches in advance: 945 different balls, in about 50 calls per language. A server with `COMMENTARY_WARMING=true` also does this in the background.
+`npm run commentary:warm` writes AI commentary for every match in advance: 1,708 different balls, in about 90 calls per language. A server with `COMMENTARY_WARMING=true` also does this in the background.
 
 ## Deployment
 
@@ -166,13 +168,17 @@ The live app runs on Railway with Postgres and Redis, and each push to `main` up
 
 ## Known limits
 
-- **The match is simulated.** There are four scripts, played in a loop, so a dedicated fan could learn them.
-- **Most AI commentary is written ahead.** The scripts repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
+- **No match here is being played right now.** The demo match is simulated from four scripts in a loop. The real matches are replays, and the app says so. Balls from a match in progress need a paid feed.
+- **Most AI commentary is written ahead.** The matches repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
 - **Balls are kept for 4 days or more.** `since=0` starts at the previous match, so that a new viewer does not have to load all of them.
 - **PGlite is for one instance.** Use Postgres in production.
 - **Without Redis, run one instance.** Two would each serve only their own balls quickly and would repair the rest from the database.
 - **One Redis per deployment.** Two deployments that share one Redis would compete for the same ball timer.
 - **Voice questions** need a browser with speech recognition. The button is hidden elsewhere.
+
+## Credits
+
+The balls of the real matches contain information from [Cricsheet](https://cricsheet.org), which is made available under the [ODC Attribution License](https://opendatacommons.org/licenses/by/1-0/). The teams and players of the demo match are invented.
 
 ## More
 

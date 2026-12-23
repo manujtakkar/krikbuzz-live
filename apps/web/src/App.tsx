@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { BallMessage } from "@krikbuzz/shared";
+import { currentInnings, formatOvers, getTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
 import { Announcer } from "./components/Announcer";
 import { Header } from "./components/Header";
 import { LoginDialog } from "./components/LoginDialog";
@@ -32,6 +32,7 @@ export function App() {
   const scroller = useRef<HTMLDivElement>(null);
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   useEffect(() => matchFeed.start(), []);
+  useScoreInTitle(view.feed.snapshot);
 
   // The badge on the Chat tab counts what was written since the fan last looked at the chat.
   const { chat } = view.feed;
@@ -53,7 +54,7 @@ export function App() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-[90rem] flex-col sideways:pb-[env(safe-area-inset-bottom)] lg:px-6">
-      <Header status={view.status} />
+      <Header view={view} />
       <div className="flex min-h-0 flex-1 flex-col sideways:grid sideways:grid-cols-2 sideways:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
         {/* On a phone held sideways this box is not there: the scoreboard lies across the top of both columns. */}
         <div className="sideways:contents lg:row-span-2 lg:flex lg:min-h-0 lg:flex-col lg:gap-3 lg:pb-5">
@@ -87,6 +88,17 @@ export function App() {
       <LoginDialog />
     </div>
   );
+}
+
+/** The score in the browser's tab, for a fan who is reading something else. */
+function useScoreInTitle(snapshot: StateMessage | null) {
+  const innings = snapshot && currentInnings(snapshot.state);
+  const score =
+    innings &&
+    `${getTeam(innings.battingTeamId).code} ${innings.runs}/${innings.wickets} (${formatOvers(innings.legalBalls)})`;
+  useEffect(() => {
+    document.title = score ? `${score} | Krikbuzz Live` : "Krikbuzz Live";
+  }, [score]);
 }
 
 function TabBar(props: { current: Tab; unread: number; onChange(tab: Tab): void }) {

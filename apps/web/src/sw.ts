@@ -15,17 +15,27 @@ precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api/, /^\/ws/] }));
 
 self.addEventListener("push", (event) => {
-  const { title, body } = event.data?.json() as { title: string; body: string };
-  // One tag, so a new alert replaces the last one instead of piling up.
-  const options = { body, tag: "wicket", renotify: true, icon: "/icon-192.png", badge: "/icon-192.png" };
-  event.waitUntil(self.registration.showNotification(title, options));
+  const { title, body, matchId, path } = event.data?.json() as Record<string, string>;
+  event.waitUntil(
+    self.registration.showNotification(title!, {
+      body,
+      // One tag for each match, so a new alert replaces the last one instead of piling up.
+      tag: `wicket-${matchId}`,
+      renotify: true,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: path,
+    } as NotificationOptions),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const path = event.notification.data as string;
   event.waitUntil(
-    self.clients
-      .matchAll({ type: "window" })
-      .then((windows) => (windows[0] ? windows[0].focus() : self.clients.openWindow("/"))),
+    self.clients.matchAll({ type: "window" }).then((windows) => {
+      const open = windows.find((each) => new URL(each.url).pathname === path);
+      return open ? open.focus() : self.clients.openWindow(path);
+    }),
   );
 });

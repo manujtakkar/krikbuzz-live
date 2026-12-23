@@ -1,6 +1,7 @@
 import {
   currentInnings,
   hasOverStarted,
+  matchOfTeam,
   OVERS_PER_INNINGS,
   type InningsNumber,
   type MatchState,
@@ -40,6 +41,6 @@ export function applyResult(predictions: Prediction[], result: PredictionResultM
 export const timeOf = (value: number | string) =>
   new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-/** Checked for contrast and colour blindness on our dark background. */
-const TEAM_COLORS: Record<string, string> = { lcl: "#c88a1a", hbh: "#5aa3e8" };
-export const teamColor = (teamId: string) => TEAM_COLORS[teamId]!;
+/** The first team of a match is gold and the second blue. Checked for contrast and colour blindness on our dark background. */
+export const teamColor = (teamId: string) =>
+  matchOfTeam(teamId).teams[0].id === teamId ? "#c88a1a" : "#5aa3e8";

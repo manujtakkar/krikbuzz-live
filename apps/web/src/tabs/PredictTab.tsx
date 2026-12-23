@@ -11,6 +11,7 @@ import {
 } from "@krikbuzz/shared";
 import { FormError, Notice, useRequestError } from "../components/Notice";
 import { api } from "../lib/api";
+import { MATCH } from "../lib/currentMatch";
 import { applyResult, nextPredictableOver } from "../lib/match";
 import type { FeedView } from "../lib/matchFeed";
 import { matchFeed } from "../lib/matchFeed";
@@ -113,7 +114,9 @@ function NextOver(props: {
     return (
       <section>
         <h2 className="text-2xl">No more overs to predict in this match</h2>
-        <p className="text-dust">The next match starts as soon as this one ends.</p>
+        <p className="text-dust">
+          {MATCH.record ? "It starts again" : "The next match starts"} as soon as this one ends.
+        </p>
       </section>
     );
   }

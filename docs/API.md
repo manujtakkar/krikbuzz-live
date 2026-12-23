@@ -71,7 +71,8 @@ Live numbers about the server that answers, so that nobody has to believe our cl
 }
 ```
 
-- `sockets` counts connections on this server, and `watching` counts fans over all servers.
+- `sockets` counts the connections on this server, for all matches.
+- `lastBall`, `watching` and `delivery` are about the demo match. `watching` counts its fans over all servers.
 - `delivery` covers the last 200 balls with at least one fan connected: the time from the start of the database write until the ball was handed to every socket on this server.
 - `ai.latest` holds the newest AI lines that the check refused, each with the reason: `{ "id", "purpose", "text", "problem", "about" }`.
 

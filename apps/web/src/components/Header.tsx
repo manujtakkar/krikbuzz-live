@@ -1,22 +1,24 @@
-import { saveSession, loginPrompt, sessionStore } from "../lib/session";
-import type { ConnectionStatus } from "../lib/matchFeed";
+import { MATCH } from "../lib/currentMatch";
+import type { ConnectionStatus, FeedView } from "../lib/matchFeed";
+import { loginPrompt, saveSession, sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
+import { MatchList } from "./MatchList";
 import { WicketAlerts } from "./WicketAlerts";
 
 const STATUS: Record<ConnectionStatus, { text: string; dot: string }> = {
   loading: { text: "Connecting", dot: "bg-dust" },
-  live: { text: "Live", dot: "bg-cherry-light" },
+  live: { text: MATCH.record ? "Replay" : "Live", dot: "bg-cherry-light" },
   "catching-up": { text: "Catching up", dot: "bg-lamp" },
   delayed: { text: "Delayed", dot: "bg-lamp" },
   reconnecting: { text: "Reconnecting", dot: "bg-lamp" },
   offline: { text: "Offline", dot: "bg-dust" },
 };
 
-export function Header({ status }: { status: ConnectionStatus }) {
+export function Header({ view }: { view: FeedView }) {
   const session = useStore(sessionStore);
-  const { text, dot } = STATUS[status];
+  const { text, dot } = STATUS[view.status];
   return (
-    <header className="flex items-center justify-between gap-2 px-3 py-1.5 sideways:py-0 lg:px-0 lg:py-4">
+    <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-1.5 sideways:flex-nowrap sideways:gap-x-4 sideways:py-1 lg:flex-nowrap lg:gap-x-6 lg:px-0 lg:py-3">
       {/* On phones the status goes below the name, because "Reconnecting" does not fit beside it. */}
       <div className="sm:flex sm:items-center sm:gap-2.5">
         <h1 className="font-board text-xl leading-none font-extrabold whitespace-nowrap lg:text-3xl">
@@ -30,6 +32,11 @@ export function Header({ status }: { status: ConnectionStatus }) {
           {text}
         </p>
       </div>
+      {/* A row of its own on phones. In the middle of the header where the screen is wide. */}
+      <MatchList
+        feed={view.feed}
+        className="order-last -mx-3 w-[calc(100%+1.5rem)] sideways:order-none sideways:mx-0 sideways:w-auto sideways:min-w-0 sideways:flex-1 lg:order-none lg:mx-0 lg:w-auto lg:min-w-0 lg:flex-1"
+      />
       <div className="flex shrink-0 items-center gap-1">
         <a
           href="/proof"

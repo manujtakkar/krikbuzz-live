@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { otherTeam, type BallMessage } from "@krikbuzz/shared";
 import {
+  BAT,
   FIELDERS,
   HIT_AT,
   KEEPER,
@@ -13,10 +14,11 @@ import {
   type Place,
   type Play,
 } from "../lib/ground";
+import { MATCH } from "../lib/currentMatch";
 import { languageStore } from "../lib/language";
 import { teamColor } from "../lib/match";
 import { useStore } from "../lib/store";
-import { BOARDS, FrontRow, GroundScenery } from "./GroundScenery";
+import { BOARDS, FrontRow, GroundScenery, ROPE } from "./GroundScenery";
 
 /**
  * The live ground. Every movement comes from the stored ball: its stroke, its direction and its runs.
@@ -95,8 +97,20 @@ function Action({ ball, play, isMoving }: { ball: BallMessage; play: Play; isMov
   const fielding = teamColor(otherTeam(ball.battingTeamId).id);
   const end = play.steps.at(-1)!.place;
   const isOut = ball.wicket !== null;
+  // A ball with no recorded direction is seen only on its way to the bat.
+  const opacity = play.isTracked ? 1 : 0;
   return (
     <g ref={root}>
+      {!play.isTracked && play.moment && play.moment !== "out" && (
+        <path
+          data-part="ring"
+          d={ROPE}
+          fill="none"
+          stroke="#ffcf5c"
+          strokeWidth="3"
+          style={{ transform: `scale(${RING[play.moment]})`, transformOrigin: RING_ORIGIN }}
+        />
+      )}
       {play.line.length > 0 && (
         <path
           data-part="line"
@@ -130,7 +144,7 @@ function Action({ ball, play, isMoving }: { ball: BallMessage; play: Play; isMov
         ry="1.4"
         fill="#04100b"
         fillOpacity="0.5"
-        style={{ transform: toTransform({ ...end, h: 0 }) }}
+        style={{ opacity, transform: toTransform({ ...end, h: 0 }) }}
       />
       <circle
         data-part="ball"
@@ -138,11 +152,18 @@ function Action({ ball, play, isMoving }: { ball: BallMessage; play: Play; isMov
         fill="#ffffff"
         stroke="#04100b"
         strokeWidth="0.7"
-        style={{ transform: toTransform(end) }}
+        style={{ opacity, transform: toTransform(end) }}
       />
     </g>
   );
 }
+
+/** How far a ring spreads from the bat when a boundary has no recorded direction: to the rope, or over it. */
+const RING = { four: 1, six: 1.14 };
+const RING_ORIGIN = `${project(BAT).x}px ${project(BAT).y}px`;
+
+/** When the bowler runs in again, so that they arrive as the next ball is due. Real matches go slower. */
+const RUN_IN_AT = MATCH.record ? 4_600 : 1_800;
 
 const BATTER: Place = { x: -0.03, z: PITCH_END - 0.04, h: 0 };
 const PARTNER: Place = { x: 0.045, z: -PITCH_END + 0.04, h: 0 };
@@ -181,26 +202,30 @@ function animate(root: SVGGElement, play: Play): Animation[] {
   const { steps, line, endsAt } = play;
   const move = (part: string, duration: number, places: { at: number; place: Place }[], delay = 0) =>
     root.querySelector(`[data-part="${part}"]`)?.animate(
-      places.map(({ at, place }) => ({ offset: at / duration, transform: toTransform(place) })),
+      places.map(({ at, place }) => ({ offset: at / duration, transform: toTransform(place), opacity: 1 })),
       { duration, delay, fill: "backwards" },
     );
 
   const animations = [
-    move("ball", endsAt, steps),
+    move("ball", steps.at(-1)!.at, steps),
     move(
       "shadow",
-      endsAt,
+      steps.at(-1)!.at,
       steps.map(({ at, place }) => ({ at, place: { ...place, h: 0 } })),
     ),
-    // Back to the mark, then in again just as the next ball is due.
-    move("bowler", 2_600, [
+    move("bowler", RUN_IN_AT + 700, [
       { at: 0, place: BOWLER },
       { at: 500, place: BOWLER },
       { at: 1_500, place: BOWLER_MARK },
-      { at: 1_800, place: BOWLER_MARK },
-      { at: 2_500, place: BOWLER },
-      { at: 2_600, place: BOWLER },
+      { at: RUN_IN_AT, place: BOWLER_MARK },
+      { at: RUN_IN_AT + 700, place: BOWLER },
     ]),
+    root
+      .querySelector('[data-part="ring"]')
+      ?.animate(
+        { transform: ["scale(0)", `scale(${play.moment === "six" ? RING.six : RING.four})`] },
+        { delay: HIT_AT, duration: endsAt - HIT_AT, easing: "ease-out", fill: "backwards" },
+      ),
   ];
   const fielder = FIELDERS.find(({ zone }) => zone === play.fielder);
   if (fielder) {

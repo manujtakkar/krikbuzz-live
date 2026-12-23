@@ -1,7 +1,7 @@
 import { pipeline, Readable } from "node:stream";
 import { createGzip } from "node:zlib";
 import type { FastifyInstance } from "fastify";
-import { matchOfTeam, otherTeam } from "@krikbuzz/shared";
+import { matchOfTeam, otherTeam, scoreOf } from "@krikbuzz/shared";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { parse } from "../http";
@@ -14,7 +14,6 @@ import {
   PAGE_SIZE,
   requireMatch,
   startForNewViewer,
-  toMatchScore,
   toStateMessage,
   type MatchRow,
 } from "../services/matches";
@@ -85,7 +84,7 @@ function toMatchSummary(match: MatchRow) {
   const battingFirst = state.innings[0]!.battingTeamId;
   const { teams, record } = matchOfTeam(battingFirst);
   return {
-    ...toMatchScore(match),
+    ...scoreOf(match.id, match.state),
     title: match.title,
     // Every match starts again after its last ball, so it is live even in the moment between two rounds.
     status: "live" as const,
