@@ -166,3 +166,4 @@ Choices made where the brief left room, and what each one costs.
 - **`railway` is not a dependency.** The live project was set up in the browser, and the config file is optional. It was type-checked against version 3.26.0 but has not been applied to a real project.
 - **Railway Trial only.** One project, `krikbuzz-live`, with a web service, Postgres and Redis, one replica each, in Singapore, with about 0.5 GB of memory per service. The web service never sleeps. The plan is never upgraded, and no payment method is added, without the owner doing it.
 - **CI runs the same commands as a developer,** plus the server tests on real Postgres and Redis. The steps were first run in a Linux container with 2 CPUs, like the ones GitHub offers.
+- **The demo script takes 2 minutes and two phones.** The first plan asked for 3 minutes. The owner changed that on 23 December.

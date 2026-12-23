@@ -174,9 +174,13 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
 
 ### Part D: Final check
 
-- [ ] 17. Test every screen at 360 px and desktop: loading, empty, error, offline, keyboard use and contrast. Fix what looks wrong.
+- [x] 17. Test every screen at 360 px and desktop: loading, empty, error, offline, keyboard use and contrast. Fix what looks wrong.
+      About 34 views at 360×640 and again at 1440×900, each checked with axe, for sideways overflow, small targets and page errors, and looked at. Focus was visible and in view at each of 26 Tab presses. No contrast fault.
+      Fixed: tabs said "Loading…" for ever when offline or when the server failed, and now say why; a refused chat message pushed the newest one under the form; the tab bar was outside every landmark; the names of the "4" and "6" cards did not contain their text; suggested questions stayed on screen offline though nobody could use them.
 - [ ] 18. Do a clean install, run everything, then repeat items 6 and 7 on the live link after the last deployment.
-- [ ] 19. Compare the code with every line of PROMPT.md and fix any gaps. Confirm no secret was ever committed.
+- [x] 19. Compare the code with every line of PROMPT.md and fix any gaps. Confirm no secret was ever committed.
+      Every endpoint and error code answered as written on the local production build. Gaps found: `DATA_DIR` was missing from `.env.example`, and the shorter demo was not in DECISIONS.md. Both fixed.
+      Every version of every file in the git history was searched for the secret values in `.env` and for nine patterns of keys, tokens and passwords: nothing but the example addresses in `.env.example` and the CI file.
 
 Finish with: a results table with real numbers, anything incomplete or unverified, and a list of what the owner must do.
 
