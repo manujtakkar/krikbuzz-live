@@ -121,6 +121,29 @@ We measured it instead of guessing. One server was limited to 1 CPU and 512 MB, 
 
 **What does not need to change:** the timers write the same number of balls however many fans there are, and AI calls depend on the number of balls, not fans, apart from chat checks and unusual questions.
 
+## Check it on your phones
+
+These steps need a real phone, a finger and a voice, so no test can do them for you. They take about ten minutes for both phones. Everything else in the list was tested on the live link with Chrome.
+
+**Android, in Chrome**
+
+1. Open the live link and wait until the top says "Live".
+2. Menu ⋮ → "Add to Home screen" (or "Install app") → "Install".
+3. Open Krikbuzz from the home screen. There is no address bar now.
+4. Tap "Alerts", then "Allow". The button says "Alerts on". Lock the phone and wait for a wicket. In the demo match one falls every 34 seconds on average. A tap on the alert opens the match. Tap "Alerts on" when you have seen enough of them.
+5. Turn on flight mode, swipe the app away and open it again. The top says "Offline", and the board says "Saved scorecard from" with the time. The Scorecard tab still works.
+6. Turn flight mode off. The balls go on by themselves, and a card says how many you missed.
+7. Log in, open "Ask" and tick "Read answers aloud". Tap "Speak", allow the microphone and say "Which over had the most runs?". Then say "Who will win?", which is refused.
+8. Go back to "Live" and tap anywhere once. The next wicket makes the phone vibrate. Browsers allow that only after a tap.
+
+**iPhone, iOS 16.4 or later, in Safari**
+
+1. Open the live link. Share menu → "Add to Home Screen" → "Add". If there is a switch "Open as Web App", leave it on.
+2. Open Krikbuzz from the Home Screen and log in there. The app on the Home Screen has a login of its own.
+3. Do steps 4 to 6 from above. In Safari itself, "Alerts" shows these steps instead, because Apple allows alerts only for apps on the Home Screen.
+4. For voice, Dictation has to be on: Settings → General → Keyboard → Enable Dictation. Some versions of iOS allow speech only in Safari and not in an app on the Home Screen. Then the app says so, and the same question works in Safari.
+5. iPhones do not let web apps vibrate. The stumps break without it.
+
 ## 3-minute demo
 
 Before you start: open the site on a phone and a laptop. Log in as a fan on the phone and as the admin on the laptop. Turn the sound of the laptop up. Run through it once, so you know what to expect.

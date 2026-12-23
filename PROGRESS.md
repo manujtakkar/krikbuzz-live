@@ -161,7 +161,9 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
 
 ### Part C: Bonuses and evidence
 
-- [ ] 13. Check everything possible of the installable app with offline scorecard, wicket notifications and voice Ask on the live link. Fix problems, then list the exact phone steps for the owner.
+- [x] 13. Check everything possible of the installable app with offline scorecard, wicket notifications and voice Ask on the live link. Fix problems, then list the exact phone steps for the owner.
+      Live link, Chrome, 24 December: no installability errors and Chrome offers to install it. Offline after a reload: "Offline", "Saved scorecard from 0:21", the same score and scorecard, and three other pages open too. A real alert ("Wicket! …") arrived 261 ms after the server wrote the ball. Three spoken questions were answered and read aloud within 0.5 s, and "Who will win?" was refused, with a stand-in for the microphone.
+      Fixed: iPhones had no "Alerts" button outside the installed app, and now it shows how to install it. Without Dictation, the app said "not heard clearly", and now it says that speech does not work there. The phone steps are in [WALKTHROUGH.md](docs/WALKTHROUGH.md#check-it-on-your-phones).
 - [ ] 14. Add GitHub Actions for lint, typecheck, tests and build, with a README badge.
 - [ ] 15. Update the README with the live link, screenshots, architecture, latest load test results, and a checklist linking every requirement (M1-M7, G1, G2, bonuses) to its code.
 - [ ] 16. Update docs/API.md, DECISIONS.md and WALKTHROUGH.md. Include a 2-minute demo script using two phones and simple answers on reconnect replay, stopping invented stats, and what breaks at 100,000 fans.
