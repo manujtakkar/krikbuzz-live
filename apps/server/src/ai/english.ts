@@ -178,15 +178,15 @@ const PLAIN: Templates<Words>["plain"] = {
   wide: [
     (w) => `Wide from ${w.bowler}. ${w.runs} to the total.`,
     (w) => `${w.bowler} strays, and the umpire signals wide. ${w.runs} added.`,
-    (w) => `Too wide from ${w.bowler}, and ${w.batter} lets it go. ${w.runs} extra.`,
+    (w) => `Too wide from ${w.bowler}, and ${w.batter} cannot reach it. ${w.runs} extra.`,
   ],
   noball: [
     (w) => `No-ball from ${w.bowler}, worth ${w.runs}. A free hit follows.`,
     (w) => `The umpire signals a no-ball. ${w.runs} added, and ${w.batter} gets a free hit.`,
   ],
   bye: [
-    (w) => `Past ${w.batter} and the keeper. ${w.runs} in byes.`,
-    (w) => `No bat on that one, and they run ${w.runs} in byes.`,
+    (w) => `Past ${w.batter}, and that is ${w.runs} in byes.`,
+    (w) => `No bat on that one. ${w.runs} in byes.`,
   ],
   legbye: [
     (w) => `Off the pads of ${w.batter}. ${w.runs} in leg-byes.`,
@@ -215,7 +215,7 @@ const PLAIN: Templates<Words>["plain"] = {
     (w) => `Lightning hands from ${w.fielder}! ${w.batter} is stumped off ${w.bowler}.`,
   ],
   runout: [
-    (w) => `Run out! Sharp throw from ${w.fielder}, and ${w.out} is short of the crease.`,
+    (w) => `Run out! ${w.fielder} is quick, and ${w.out} is short of the crease.`,
     (w) => `${w.out} is run out by ${w.fielder}, and has to go.`,
   ],
 };
