@@ -89,7 +89,7 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 | Extra | **Scores of real matches by league.** Needs a free key                                                                                                                                                                               | [service](apps/server/src/services/world.ts), [list](apps/web/src/components/WorldScores.tsx)                                                                                                                                                         | [server](apps/server/test/season.test.ts), [browser tests](e2e/redesign.spec.ts)                                                                       |
 | Extra | **Match effects and live reactions**                                                                                                                                                                                                 | [manager](apps/web/src/effects/manager.ts), [glass](apps/web/src/effects/glass.ts), [reactions](apps/server/src/realtime/reactions.ts)                                                                                                                | [effects](e2e/effects.spec.ts), [reactions](apps/server/test/reactions.test.ts)                                                                        |
 
-![The page "Test it yourself", with 250 of 250 deliveries passed and an invented fifty refused](docs/images/proof.jpg)
+![The page "Test it yourself", with live numbers of the server and four tests to start](docs/images/proof.jpg)
 
 ## Architecture
 
