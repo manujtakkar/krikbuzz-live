@@ -1,6 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { adminHeaders, openLive, openTab, seqs, status } from "./helpers";
 
+// One after another, because every test sees the balls that the others bowl.
+test.describe.configure({ mode: "default" });
+
 const canvas = (page: Page) => page.getByTestId("effects");
 const effectsSwitch = (page: Page) => page.getByRole("switch", { name: "Match effects" });
 
@@ -132,17 +135,59 @@ test("with less motion the scoreboard only gets a frame and a word that stand st
 }) => {
   const page = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
   await openLive(page);
-  await waitForQuiet(page);
-  await bowl(request, "6");
-  await expect(canvas(page)).toBeVisible();
   const picture = () => canvas(page).evaluate((node) => (node as HTMLCanvasElement).toDataURL());
-  const first = await picture();
-  await page.waitForTimeout(500);
-  expect(await picture()).toBe(first);
+  // Again if the match itself had a big moment in between, which changes the word.
+  await expect(async () => {
+    await waitForQuiet(page);
+    await bowl(request, "6");
+    await expect(canvas(page)).toBeVisible();
+    const first = await picture();
+    await page.waitForTimeout(500);
+    await expect(canvas(page)).toBeVisible();
+    expect((await picture()) === first).toBe(true);
+  }).toPass();
   const score = (await page.getByRole("region", { name: "Scoreboard" }).boundingBox())!;
   const area = (await drawnArea(page))!;
   expect(area.top).toBeGreaterThanOrEqual(Math.floor(score.y) - 1);
   expect(area.bottom).toBeLessThanOrEqual(score.y + score.height + 1);
   await waitForQuiet(page);
   await page.context().close();
+});
+
+test("a wicket shatters the stumps, shakes the scoreboard and makes a phone vibrate", async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript(() => {
+    const seen = Object.assign(window, { shakes: 0, vibrations: 0, widest: 0 });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...values: Parameters<typeof animate>) {
+      if (this.getAttribute("aria-label") === "Scoreboard") seen.shakes++;
+      return animate.apply(this, values);
+    };
+    navigator.vibrate = () => Boolean(++seen.vibrations);
+    const measure = () => {
+      seen.widest = Math.max(seen.widest, document.documentElement.scrollWidth);
+      requestAnimationFrame(measure);
+    };
+    requestAnimationFrame(measure);
+  });
+  await openLive(page);
+  await waitForQuiet(page);
+  // Browsers let a page vibrate only after a tap.
+  await openTab(page, "Chat");
+  const seen = () =>
+    page.evaluate(() => {
+      const { shakes, vibrations, widest } = window as unknown as Record<string, number>;
+      return { shakes: shakes!, vibrations: vibrations!, widest };
+    });
+  const before = await seen();
+  await bowl(request, "wicket");
+  await expect(canvas(page)).toBeVisible();
+  await expect.poll(async () => (await seen()).shakes).toBeGreaterThan(before.shakes);
+  const after = await seen();
+  expect(after.vibrations - before.vibrations).toBe(after.shakes - before.shakes);
+  await waitForQuiet(page);
+  // The page itself never gets wider, so it cannot start to scroll sideways.
+  expect((await seen()).widest).toBe(360);
 });

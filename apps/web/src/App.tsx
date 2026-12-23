@@ -56,7 +56,8 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex h-dvh max-w-[90rem] flex-col sideways:pb-[env(safe-area-inset-bottom)] lg:px-6">
+    // Cut off at the sides, so the page does not get wider when the scoreboard shakes.
+    <div className="mx-auto flex h-dvh max-w-[90rem] flex-col overflow-x-clip sideways:pb-[env(safe-area-inset-bottom)] lg:px-6">
       <Header view={view} />
       <div className="flex min-h-0 flex-1 flex-col sideways:grid sideways:grid-cols-2 sideways:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
         {/* On a phone held sideways this box is not there: the scoreboard lies across the top of both columns. */}

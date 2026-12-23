@@ -144,6 +144,8 @@ Choices made where the brief left room, and what each one costs.
 - **The score comes first.** An effect starts when the bat meets the ball on the ground, 0.4 seconds after the score has changed, and it is over before the next ball.
 - **On the tabs where fans read and type, only the glass of the scoreboard breaks.** It is in view on every tab, and nothing there can be tapped.
 - **A six is stored with one of eight directions.** It comes from random numbers of its own, so no result and no stored commentary changed. It always lies next to the zone that the commentary names. No scripted six goes to third man, because no scripted stroke hits one there. Older balls and the real matches have no direction and count as straight.
+- **The stumps are cut into their pieces before the ball hits.** The pieces fit together exactly, so they stand there like whole stumps and only have to let go. Cracks and splinters come from the number of the ball, so every fan sees the same ones.
+- **A phone vibrates only when it can and may.** iPhones have no vibration for web pages, and other browsers allow it only after the first tap.
 - **Nothing blinks.** The boards around the ground used to blink four times in 0.7 seconds. Now they light up once, because fast blinking can hurt people with photosensitive epilepsy.
 
 ## Deployment

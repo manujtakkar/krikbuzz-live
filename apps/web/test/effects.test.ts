@@ -3,6 +3,7 @@ import { createRng, DIRECTIONS } from "@krikbuzz/shared";
 import type { Effect, Scene } from "../src/effects/draw";
 import { glassBreak, IMPACTS, planGlass } from "../src/effects/glass";
 import { highlight } from "../src/effects/highlight";
+import { planStumps, stumpsShatter } from "../src/effects/stumps";
 import { HIT_AT } from "../src/lib/ground";
 
 const WORD = { text: "SIX", color: "#ffcf5c" };
@@ -10,7 +11,7 @@ const WORD = { text: "SIX", color: "#ffcf5c" };
 function sceneOf(width: number, height: number): Scene {
   return {
     stage: { x: 0, y: 0, width, height },
-    word: { x: width / 2, y: height / 2, size: 100 },
+    word: { x: width / 2, y: height / 2, size: 100, maxWidth: 80 },
     bat: { x: width / 2, y: height * 0.6 },
   };
 }
@@ -32,7 +33,7 @@ function paper() {
         for (const value of values.flat()) {
           if (typeof value === "number" && !Number.isFinite(value)) throw new Error(`${name}(${values})`);
         }
-        return { addColorStop: () => {} };
+        return { addColorStop: () => {}, width: 120 };
       }),
     set: (target, name: string, value) => {
       log.push(`${name} = ${value}`);
@@ -96,6 +97,40 @@ describe("the glass break", () => {
     expect(near.every(falls)).toBe(true);
     expect(far.length).toBeGreaterThan(5);
     expect(far.some(falls)).toBe(false);
+  });
+});
+
+describe("the shattering stumps", () => {
+  it("draws on every screen, jolts once at the hit, and is over before the next ball", () => {
+    for (const scene of Object.values(SCENES)) {
+      const effect = stumpsShatter(scene, { text: "OUT", color: "#ff9a8d" }, 7);
+      expect(playAll(effect).words).toContain("OUT");
+      expect(HIT_AT + effect.duration).toBeLessThan(2_000);
+      expect(effect.joltsAt).toBeGreaterThan(0);
+      expect(effect.joltsAt).toBeLessThan(effect.duration);
+    }
+  });
+
+  it("cuts three whole stumps into pieces that fit together", () => {
+    const bits = planStumps(createRng(5));
+    const pieces = bits.filter((bit) => bit.kind === "stump");
+    const columns = Map.groupBy(pieces, (bit) => bit.middle.x);
+    expect(columns.size).toBe(3);
+    for (const column of columns.values()) {
+      const edges = column.map(({ middle, corners }) => corners.map(({ x, y }) => [x, middle.y + y]));
+      const ys = edges.flat().map(([, y]) => y!);
+      expect(Math.min(...ys)).toBe(-1);
+      expect(Math.max(...ys)).toBeCloseTo(0);
+      // The last corners of a piece are the first corners of the one below it.
+      edges.slice(1).forEach((below, index) => {
+        const above = edges[index]!.slice(-4).reverse();
+        above.forEach(([x, y], corner) => {
+          expect(below[corner]![0]).toBeCloseTo(x!);
+          expect(below[corner]![1]).toBeCloseTo(y!);
+        });
+      });
+    }
+    expect(bits.filter((bit) => bit.kind === "bail")).toHaveLength(2);
   });
 });
 

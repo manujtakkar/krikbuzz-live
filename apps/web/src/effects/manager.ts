@@ -9,6 +9,7 @@ import type { Effect, Scene } from "./draw";
 import { glassBreak } from "./glass";
 import { highlight } from "./highlight";
 import { findScene } from "./scene";
+import { stumpsShatter } from "./stumps";
 
 /** Only one effect of each kind plays at a time. A new one replaces the old one. */
 type Kind = "ball";
@@ -46,7 +47,7 @@ export class EffectsManager {
   private onLive(message: ServerMessage): void {
     // Nobody sees it, and the browser would play it late.
     if (document.hidden) return;
-    if (message.type === "ball" && message.boundary === 6) this.playBall(message);
+    if (message.type === "ball" && (message.boundary === 6 || message.wicket)) this.playBall(message);
   }
 
   /** The score has changed already. The effect starts when the bat meets the ball on the ground. */
@@ -59,11 +60,17 @@ export class EffectsManager {
       if (lastSeqOf(matchFeed.get().feed) > ball.seq + 1) return;
       const scene = findScene(this.isSmall || isStill);
       if (!scene) return;
-      const word = { text: SHOUTS[languageStore.get()].six, color: "#ffcf5c" };
+      const shouts = SHOUTS[languageStore.get()];
+      const word = ball.wicket
+        ? { text: shouts.out, color: "#ff9a8d" }
+        : { text: shouts.six, color: "#ffcf5c" };
       const effect = isStill
         ? highlight(scene, word)
-        : glassBreak(scene, ball.direction ?? "straight", word, ball.seq);
+        : ball.wicket
+          ? stumpsShatter(scene, word, ball.seq)
+          : glassBreak(scene, ball.direction ?? "straight", word, ball.seq);
       this.play("ball", effect, scene);
+      if (effect.joltsAt) this.timer = setTimeout(jolt, effect.joltsAt);
     }, HIT_AT);
   }
 
@@ -114,6 +121,18 @@ export class EffectsManager {
     if (this.context) this.context.canvas.hidden = true;
     this.ballOnTop.set(null);
   }
+}
+
+/** The scoreboard shakes a little, and a phone vibrates for a moment. */
+function jolt(): void {
+  document
+    .querySelector('[data-part="score"]')
+    ?.animate(
+      { transform: ["none", "translateX(-4px)", "translateX(3px)", "translateX(-2px)", "none"] },
+      { duration: 320, easing: "ease-out" },
+    );
+  // Browsers allow this only after the first tap on the page, and iPhones do not have it.
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([60, 40, 90]);
 }
 
 export const effects = new EffectsManager();

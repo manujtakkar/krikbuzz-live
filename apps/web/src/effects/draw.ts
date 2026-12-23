@@ -1,6 +1,8 @@
 /** One thing that is drawn over the page for a moment. `time` is in milliseconds since its start. */
 export interface Effect {
   duration: number;
+  /** When the fan should feel it: the scoreboard shakes, and a phone vibrates. */
+  joltsAt?: number;
   draw(context: CanvasRenderingContext2D, time: number): void;
 }
 
@@ -17,8 +19,8 @@ export interface Box extends Point {
 export interface Scene {
   /** The part of the screen that the effect may use. */
   stage: Box;
-  /** The middle of the big word, and the size of its letters. */
-  word: Point & { size: number };
+  /** The middle of the big word, the size of its letters, and the most room it may take. */
+  word: Point & { size: number; maxWidth: number };
   /** Where the ball leaves the bat. */
   bat: Point;
 }
@@ -51,17 +53,23 @@ export function drawWord(
   // Only its size changes. A see-through word would show its own outline through the letters.
   const share = overshoot(progress(time, 0, 260)) * (1 - progress(time, goesAt - 160, goesAt) ** 2);
   if (time < 0 || share <= 0) return;
-  const size = scene.word.size * share;
+  const { x, y, maxWidth } = scene.word;
+  const setSize = (size: number) => {
+    context.font = `800 ${size}px "Big Shoulders Variable", "Hind", sans-serif`;
+  };
   context.save();
-  context.font = `800 ${size}px "Big Shoulders Variable", "Hind", sans-serif`;
+  // A word in Hindi is wider, so it may have to be smaller.
+  setSize(scene.word.size);
+  const size = scene.word.size * Math.min(1, maxWidth / context.measureText(word.text).width) * share;
+  setSize(size);
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.lineJoin = "round";
   context.lineWidth = size * 0.1;
   context.strokeStyle = "#0b1713";
-  context.strokeText(word.text, scene.word.x, scene.word.y);
+  context.strokeText(word.text, x, y);
   context.fillStyle = word.color;
-  context.fillText(word.text, scene.word.x, scene.word.y);
+  context.fillText(word.text, x, y);
   context.restore();
 }
 

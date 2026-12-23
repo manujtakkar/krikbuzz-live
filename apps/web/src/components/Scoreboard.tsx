@@ -101,7 +101,7 @@ function Score({ runs, wickets }: { runs: number; wickets: number }) {
       <span className="sr-only">
         {runs} for {wickets}
       </span>
-      <span aria-hidden="true" className="flex items-center gap-[0.05em]">
+      <span aria-hidden="true" data-part="digits" className="flex w-fit items-center gap-[0.05em]">
         {[...String(runs)].map((digit, index) => (
           // The key includes the digit, so a changed plate is replaced and drops into place.
           <span key={`${index}-${digit}`} className="plate drop-in">
