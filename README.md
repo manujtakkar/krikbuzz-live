@@ -49,7 +49,7 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 
 | On the live link                                  | Result                                                                                                    |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 50 clients for 60 seconds                         | All 1,350 deliveries, in order. The slowest came 524 ms after the first client and 642 ms after the write |
+| 50 clients for 60 seconds                         | All 1,350 deliveries, in order. The slowest came 108 ms after the first client and 237 ms after the write |
 | One ball every 2.2 seconds, watched for 5 minutes | 136 balls, and never more than 2.6 seconds between two                                                    |
 | Back after 8 seconds without network              | All missed balls in order, 31 ms after the connection opened                                              |
 | The rules, as a new fan meets them                | 11 of 11 passed: signup, login, prediction, a second one, chat limits, abuse, `simulate`, reconnect       |

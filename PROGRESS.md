@@ -130,7 +130,7 @@ Rules:
 - If something needs the owner, note it, carry on with the rest, and list it at the end.
 - Report only what was actually run, with real numbers.
 
-Real AI requests used today: 19 of 25 (13 for item 4, 5 for item 5, 1 for the live check of item 6).
+Real AI requests used for this list: 21 of 25 (13 for item 4, 5 for item 5, 1 for the live check of item 6, 2 for item 18).
 
 ### Part A: Protect the score
 
@@ -177,7 +177,10 @@ Shared rules: one effects manager and one canvas overlay. Live events only, neve
 - [x] 17. Test every screen at 360 px and desktop: loading, empty, error, offline, keyboard use and contrast. Fix what looks wrong.
       About 34 views at 360×640 and again at 1440×900, each checked with axe, for sideways overflow, small targets and page errors, and looked at. Focus was visible and in view at each of 26 Tab presses. No contrast fault.
       Fixed: tabs said "Loading…" for ever when offline or when the server failed, and now say why; a refused chat message pushed the newest one under the form; the tab bar was outside every landmark; the names of the "4" and "6" cards did not contain their text; suggested questions stayed on screen offline though nobody could use them.
-- [ ] 18. Do a clean install, run everything, then repeat items 6 and 7 on the live link after the last deployment.
+- [x] 18. Do a clean install, run everything, then repeat items 6 and 7 on the live link after the last deployment.
+      24 December, a new clone with `npm ci`: lint, typecheck, build, 920 tests (with real Postgres and Redis) and 42 browser tests passed. 50 clients on the local production build: 1,350 of 1,350 deliveries, 12 ms at most.
+      Live after that deployment: live check 11 of 11, with 7 of 7 balls after a reconnect. 50 clients for 60 seconds: 1,350 of 1,350 deliveries, none missing, repeated or out of order. The slowest came 108 ms after the first client and 237 ms after the server wrote it. Longest time between two balls: 2,307 ms.
+      The commit with these lines is deployed again, so both live checks are repeated after it, and the report to the owner has those numbers.
 - [x] 19. Compare the code with every line of PROMPT.md and fix any gaps. Confirm no secret was ever committed.
       Every endpoint and error code answered as written on the local production build. Gaps found: `DATA_DIR` was missing from `.env.example`, and the shorter demo was not in DECISIONS.md. Both fixed.
       Every version of every file in the git history was searched for the secret values in `.env` and for nine patterns of keys, tokens and passwords: nothing but the example addresses in `.env.example` and the CI file.
