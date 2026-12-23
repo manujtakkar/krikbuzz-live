@@ -118,6 +118,55 @@ The owner asked: "can we go with any real live matches and can show multiple liv
 - [x] Found on the way: the newest ball of a long over was cut off on small screens. A test now bowls an over of 12 balls or more and looks for it
 - [ ] Real live scores. This needs a key from a data provider, and only the owner can get one
 
+## Phase 12: The last list (from the owner, 23 December 2026)
+
+Work through parts A to D in order without stopping between them. Keep existing work.
+
+Rules:
+
+- Don't change the existing API contract. Balls always come before AI, chat and effects.
+- Never print, log or commit secrets. Automated tests use the fake LLM. At most 25 real AI requests today.
+- Commit each item separately. Push to `main` only at the end of each part, when lint, typecheck, tests and build all pass. Every push redeploys the live app, so wait for `/api/health`, then recheck the live feed.
+- If something needs the owner, note it, carry on with the rest, and list it at the end.
+- Report only what was actually run, with real numbers.
+
+Real AI requests used today: 0 of 25.
+
+### Part A: Protect the score
+
+- [ ] 1. Bowl every 2.2 seconds. On the live link, no gap may exceed 2.8 seconds over 5 minutes.
+- [ ] 2. Load 250,000 balls locally. Test `GET balls?since=0` and a WebSocket with `since=0`, 10 clients at once, while 50 others watch live. Return every ball after `since`, stay under 450 MB of memory, and deliver live balls within 1 second. Use chunking, streaming and backpressure if needed.
+- [ ] 3. Use Groq when Gemini fails or reaches its limit. Test with a fake failure. It must also work with no `GROQ_API_KEY` set.
+- [ ] 4. Write 40 Ask tests: 20 answerable, 20 to refuse, including invented players, winner predictions, false claims, Hinglish and prompt injection. Run at most 15 against the real AI. Fix every wrong answer.
+- [ ] 5. Add 30 moderation tests: English and Hinglish abuse, disguised spellings, and cricket phrases like "killer shot" that must be allowed.
+- [ ] 6. Verify on the live link: signup, login, prediction, duplicate prediction (409), sixth chat message (429), abusive chat (422), a fan calling simulate (403), and reconnect replay with every missed ball once and in order.
+- [ ] 7. Run the 50-client load test on the live link for 60 seconds. Every ball must reach every client within 1 second.
+
+### Part B: Match effects
+
+Shared rules: one effects manager and one canvas overlay. Live events only, never replayed balls or page load. Under 2 seconds each. Never block taps, scrolling or typing. Small version on Chat, Predict and Ask. Simple highlight with reduced motion, no rapid flashing, hidden from screen readers. One "Match effects" on/off setting. Our own artwork, no heavy libraries.
+
+- [ ] 8. Glass break on a six: an optional stored `direction` with 8 zones (straight, long-off, cover, point, third man, fine leg, square leg, long-on), from a separate seeded random stream so results and cached commentary don't change. The ball flies to that side of the screen, cracks spread from the impact, shards fall, "SIX" appears. Older balls use straight.
+- [ ] 9. Wicket: stumps shatter, slight scoreboard shake, short vibration where supported.
+- [ ] 10. Live crowd: 4 reactions (fire, shocked, clap, heartbreak) sent over the WebSocket without login, limited to 5 per second per connection. Broadcast combined totals at most once per second as type `reactions` with no `seq`. Share across instances through Redis, don't store them, and skip them for slow connections. Floating emojis capped at 25, plus a crowd noise meter.
+- [ ] 11. Prediction moment: the card flips to show the runs, bucket and points. Confetti only for 10 points. Animate the fan's leaderboard move and announce the result once.
+- [ ] 12. Rerun the 50-client test locally with every client sending reactions.
+
+### Part C: Bonuses and evidence
+
+- [ ] 13. Check everything possible of the installable app with offline scorecard, wicket notifications and voice Ask on the live link. Fix problems, then list the exact phone steps for the owner.
+- [ ] 14. Add GitHub Actions for lint, typecheck, tests and build, with a README badge.
+- [ ] 15. Update the README with the live link, screenshots, architecture, latest load test results, and a checklist linking every requirement (M1-M7, G1, G2, bonuses) to its code.
+- [ ] 16. Update docs/API.md, DECISIONS.md and WALKTHROUGH.md. Include a 2-minute demo script using two phones and simple answers on reconnect replay, stopping invented stats, and what breaks at 100,000 fans.
+
+### Part D: Final check
+
+- [ ] 17. Test every screen at 360 px and desktop: loading, empty, error, offline, keyboard use and contrast. Fix what looks wrong.
+- [ ] 18. Do a clean install, run everything, then repeat items 6 and 7 on the live link after the last deployment.
+- [ ] 19. Compare the code with every line of PROMPT.md and fix any gaps. Confirm no secret was ever committed.
+
+Finish with: a results table with real numbers, anything incomplete or unverified, and a list of what the owner must do.
+
 ## Not verified
 
 These need the owner, a device or a login:
