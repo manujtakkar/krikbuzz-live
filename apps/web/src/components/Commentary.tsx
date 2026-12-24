@@ -11,7 +11,7 @@ export function Commentary({ ball, language }: { ball: BallMessage; language: La
       {line.source === "ai" && (
         <abbr
           title="Written by AI from the ball data, and checked against it"
-          className="ml-1.5 rounded-sm border border-line px-1 align-middle text-xs text-dust no-underline"
+          className="ml-1.5 rounded-sm border border-current px-1 align-middle text-xs no-underline"
         >
           AI
         </abbr>
