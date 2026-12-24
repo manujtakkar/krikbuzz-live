@@ -86,8 +86,6 @@ ${[...ENGLISH_WORDS.safe].join(" ")}
 
 Reply with only this JSON: {"lines": [{"i": 0, "text": "..."}, ...]} with one entry for every ball.`;
 
-const OPENINGS = ["a shout", "the batter", "the ball", "the bowler", "the place or the result"];
-
 /** The model is not told the over, because then it would write about it. */
 function brief({ ball: _ball, wicket, ...facts }: BallFacts): object {
   return {
@@ -259,7 +257,6 @@ const WITH_SHOT: Templates<Words>["withShot"] = {
 export const ENGLISH: Voice = {
   language: "en",
   prompt: PROMPT,
-  openings: OPENINGS,
   brief,
   findProblem,
   template: (facts, variant) =>

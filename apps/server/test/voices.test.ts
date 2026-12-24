@@ -179,6 +179,13 @@ describe("Hindi check", () => {
     ["हवा में बल्ला घुमाया तालेकर ने, पर गेंद निकल गई कीपर के पास!", missed],
     ["भोटकर ने बिछाया जाल और तालेकर फंस गए, कात्रक का शानदार कैच।", caught],
     ["ज़ोर की आवाज़ और उंगली ऊपर! तालेकर एलबीडब्ल्यू, भोटकर खुशी से झूम उठे।", lbw],
+    // Gemini wrote lines like these, and the check refused them for a harmless word.
+    ["डॉट बॉल! भोटकर की गेंद पर तालेकर का ठोस डिफेंस।", block],
+    ["वाइड बॉल! अतिरिक्त रन मिला टीम को।", wide],
+    ["जबर्दस्त शॉट! तालेकर का कवर की तरफ ड्राइव, चौका।", four],
+    ["गेंद निकल गई, तालेकर बल्ला घुमाने से चूके, कोई रन नहीं।", missed],
+    ["तालेकर ने मिडविकेट की तरफ फ़्लिक किया और एक रन पूरा किया।", single],
+    ["तालेकर का मिडविकेट की ओर फ़्लिक, और एक रन पूरा हुआ।", single],
   ])("accepts: %s", (line, facts) => {
     expect(HINDI.findProblem(line, facts)).toBeNull();
   });
@@ -204,6 +211,13 @@ describe("Hindi check", () => {
     ["the wrong kind of wicket", "तालेकर बोल्ड, गिल्लियां बिखर गईं!", caught],
     ["a streak", "लगातार चौके, तालेकर का जलवा!", four],
     ["one more", "एक और चौका तालेकर के बल्ले से!", four],
+    ["one more run", "तालेकर के खाते में और एक रन!", single],
+    ["one more four", "तालेकर का ड्राइव, और एक चौका!", four],
+    ["and one run when there were four", "तालेकर ने ड्राइव किया और एक रन लिया।", four],
+    ["our note about the batter", "बल्लेबाज़ का नाम तालेकर, कवर की ओर ड्राइव, चौका!", four],
+    ["our note about the bowler", "गेंदबाज़ का नाम भोटकर, तालेकर की चूक, कोई रन नहीं।", missed],
+    ["our note about the place", "जगह कवर, तालेकर का ड्राइव, चौका!", four],
+    ["our note about the shout", "जोश भरी पुकार! तालेकर का ड्राइव, चौका!", four],
     ["a superlative", "मैच का सबसे बड़ा चौका!", four],
     ["the state of the match", "मैच जीत लिया, तालेकर का चौका!", four],
     ["the role of a player", "कप्तान तालेकर का चौका!", four],

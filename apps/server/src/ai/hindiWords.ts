@@ -197,7 +197,7 @@ const SAFE = `
 
 निकाल चीरता देखता देखती पूछा पूछे बनकर बन खुला खोला खोले गोली तीर रॉकेट बिजली धूल आग बवाल तहलका जान ध्यान चैन सांसें
 तोहफ़ा तोहफ़े इनाम सज़ा कीमत सवाल दीवार चट्टान पलक झपकते पल बिछाया बिछाई बांधकर बांधा बांधे चौकन्ना चौकन्ने खुद अकेले
-मुस्कान बल्लेबाजी घुमाई घुमाते थमा थमी थम छाया छा जैसा जैसी जैसे मानो मान बांहें बाहें फैलाईं फैलाए फैलाकर जाने जाना
+मुस्कान बल्लेबाजी घुमाई घुमाते घुमाने बॉल जबर्दस्त थमा थमी थम छाया छा जैसा जैसी जैसे मानो मान बांहें बाहें फैलाईं फैलाए फैलाकर जाने जाना
 आने आना बढ़ाया बढ़ाई बढ़े पहुंचे पहुंचकर सरका सरकाया सरकाकर थपकी थपकाया दे डाला डाली कूटा कूट ठोंका ठोंक तोड़ा तोड़
 फोड़ा पटका पटक रौंदा उधेड़ा उधेड़ झोंक झोंका झोंकी थर्राया
 
@@ -226,6 +226,9 @@ const isNoBall = ({ extraType }: BallFacts) => extraType === "noball";
 const never = () => false;
 
 const CONDITIONS: Condition[] = [
+  // Our own notes to the model, read out: "Batter's name Miller", "Place square leg".
+  ["(?:बल्लेबाज|गेंदबाज) का नाम|^जगह", never],
+
   // Phrases whose words mean something else when they stand alone.
   ["कोई (?:गलती|चूक|भूल) नहीं", isWicket],
   ["हवा में (?:बल्ला|बल्ले)|बाल बाल(?: बचे| बचा)?", ({ stroke }) => stroke === "miss"],
@@ -286,6 +289,8 @@ const CONDITIONS: Condition[] = [
 
   // Totals and scores. The facts only hold the runs of this one ball.
   ["(?:स्कोर|स्कोरबोर्ड)(?: \\S+){0,3} \\d+|(?:\\d+|शून्य) (?:रन )?पर|\\d+ के पार", never],
+  // After a comma or a verb, "और एक रन" is "and one run". Elsewhere it is "one more run".
+  ["(?<=, |किया |खेला |मारा )और एक रन", ({ runs, batRuns }) => runs === 1 || batRuns === 1],
   ["एक और|और एक", never],
 
   // Runs and extras.

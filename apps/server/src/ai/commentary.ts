@@ -5,12 +5,16 @@ import { parseJsonReply, type Llm } from "./llm";
 
 export const BATCH_SIZE = 20;
 
+/**
+ * What a line can begin with. Taking turns keeps neighbours from sounding the same. These are in English
+ * for Hindi too: when they were in Hindi, the model read them out ("Batter's name Miller, ...").
+ */
+const OPENINGS = ["a shout", "the batter", "the ball", "the bowler", "the place or the result"];
+
 /** Everything that differs between two languages. The steps around it are the same for both. */
 export interface Voice {
   language: "en" | "hi";
   prompt: string;
-  /** What a line can begin with. Taking turns keeps neighbours from sounding the same. */
-  openings: string[];
   /** The facts as the model sees them. */
   brief(facts: BallFacts): object;
   /** Returns the reason a line is not acceptable, or null when it says nothing beyond the facts. */
@@ -66,16 +70,15 @@ export async function writeLines(
   timeoutMs: number,
   onRejected?: OnRejected,
 ): Promise<Result[]> {
-  const { prompt, openings } = voice;
   const balls = jobs.map(({ facts, refused }, i) => ({
     i,
     ...voice.brief(facts),
-    open: openings[i % openings.length],
+    open: OPENINGS[i % OPENINGS.length],
     refused,
   }));
   const answer = await llm.complete({
     purpose: "commentary",
-    system: prompt,
+    system: voice.prompt,
     user: JSON.stringify(balls),
     // Devanagari takes about three times as many tokens as English.
     maxTokens: (voice.language === "hi" ? 220 : 80) * jobs.length + 100,

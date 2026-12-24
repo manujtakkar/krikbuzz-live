@@ -119,7 +119,8 @@ Good lines, each for the ball before it:
 ${listExamples(HINDI_EXAMPLES, brief)}
 
 Rules:
-- "open" says what the line begins with, so that neighbours sound different.
+- "open" says what the line begins with, so that neighbours sound different. It is a note to you, not words
+  to say: for "the batter" begin with the name itself, never with बल्लेबाज़ का नाम.
 - Write only in Devanagari, also for cricket words: चौका, छक्का, कवर, ड्राइव. Use no Latin letters.
 - Each ball stands alone. You know nothing about other balls, the over, the match or the players' form. So
   never write फिर, लगातार, एक और, पहला, आखिरी, शुरुआत, ओवर, पारी or मैच.
@@ -137,8 +138,6 @@ Besides those and the facts of the ball, it knows only:
 ${[...HINDI_WORDS.safe].join(" ")}
 
 Reply with only this JSON: {"lines": [{"i": 0, "text": "..."}, ...]} with one entry for every ball.`;
-
-const OPENINGS = ["जोश भरी पुकार", "बल्लेबाज़ का नाम", "गेंद", "गेंदबाज़ का नाम", "जगह या नतीजा"];
 
 const SAYS_OUT = /विकेट|आउट|पवेलियन|बोल्ड|कैच|लपक|एलबीडब्ल्यू|पगबाधा|स्टंपिंग|गिल्लियां|चारों खाने चित|लौटना|चलते बने/;
 
@@ -276,7 +275,6 @@ const WITH_SHOT: Templates<Words>["withShot"] = {
 export const HINDI: Voice = {
   language: "hi",
   prompt: PROMPT,
-  openings: OPENINGS,
   brief,
   findProblem,
   template: (facts, variant) =>
