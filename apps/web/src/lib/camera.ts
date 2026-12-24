@@ -1,11 +1,13 @@
 import { Store } from "./store";
 
 /** "flat" is the drawn ground, which every device can show. */
-export type Camera = "tv" | "batter" | "drone" | "flat";
+export type Camera = "tv" | "bowler" | "batter" | "drone" | "auto" | "flat";
 export const CAMERAS: readonly { id: Camera; name: string }[] = [
   { id: "tv", name: "TV" },
+  { id: "bowler", name: "Bowler" },
   { id: "batter", name: "Batter" },
   { id: "drone", name: "Drone" },
+  { id: "auto", name: "Auto" },
   { id: "flat", name: "Flat" },
 ];
 

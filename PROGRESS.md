@@ -201,6 +201,15 @@ Asked for by the owner on 24 December: a unique modern cricket look, a bat as th
 - [x] The score folds over on plates, as on an old scoreboard, also on the big screen in the stadium.
 - [ ] The stadium is tried on a real phone.
 
+## Phase 14: Real cricket
+
+Asked for by the owner on 24 December: real scores, leagues, player statistics, rankings and team pages.
+
+- [x] Matches, results, fixtures, scorecards and points tables from CricketData, within its daily limit.
+- [x] Players, teams, search, comparison, leaders and form rankings from Cricsheet.
+- [x] A bowler camera and an automatic camera in the stadium.
+- [ ] Ask answers questions about this data.
+
 ## Not verified
 
 These need the owner, a device or a login:

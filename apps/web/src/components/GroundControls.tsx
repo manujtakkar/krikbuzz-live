@@ -65,7 +65,7 @@ export function CameraButtons({ isShown }: { isShown: boolean }) {
   const next = CAMERAS[(CAMERAS.findIndex(({ id }) => id === camera) + 1) % CAMERAS.length]!;
   return (
     <>
-      {/* One button on small screens, where four would cover the pitch. */}
+      {/* One button on small screens, where six would cover the pitch. */}
       <button
         className={`${button} absolute bottom-2 left-2 lg:hidden`}
         onClick={() => chooseCamera(next.id)}

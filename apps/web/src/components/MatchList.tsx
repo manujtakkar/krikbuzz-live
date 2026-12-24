@@ -1,17 +1,24 @@
 import { useEffect, useRef } from "react";
 import { MATCHES, pathOf, scoreOf, type MatchInfo, type MatchScore } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
-import { WorldScores } from "./WorldScores";
 import type { Feed } from "../lib/feed";
 
 const CHIP =
   "grid h-11 min-w-44 content-center rounded-xl bg-night px-3 lg:bg-pitch text-dust hover:bg-board focus-visible:-outline-offset-3 sideways:h-10";
 
+/** The way to real cricket. It comes first, because on a phone the end of this row is out of sight. */
+const DOORS = [
+  { href: "/matches", name: "Matches", icon: "M3.500 5h13v11h-13zM3.500 8.500h13M7 3v3.500M13 3v3.500" },
+  { href: "/stats", name: "Stats", icon: "M4.500 16.500v-5M10 16.500v-13M15.500 16.500v-8" },
+];
+const DOOR =
+  "grid h-11 w-16 place-content-center justify-items-center rounded-xl bg-board text-xs font-semibold hover:bg-line focus-visible:-outline-offset-3 sideways:h-10";
+
 /** Every match with its score, always in sight. A link opens the page of that match. */
 export function MatchList(props: { feed: Feed; isOffline: boolean; className?: string }) {
   const { feed, isOffline, className = "" } = props;
   const current = useRef<HTMLAnchorElement>(null);
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), []);
+  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), []);
   // The list comes every few seconds, but the match on this page moves with every ball.
   const scores = new Map(feed.scores.map((score) => [score.id, score]));
   if (feed.snapshot) scores.set(MATCH.id, scoreOf(MATCH.id, feed.snapshot.state));
@@ -19,6 +26,25 @@ export function MatchList(props: { feed: Feed; isOffline: boolean; className?: s
     <nav aria-label="Matches" className={className}>
       {/* `relative` keeps the text for screen readers inside. Without it the whole page could scroll sideways. */}
       <ul className="relative flex gap-1.5 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] sideways:px-0 lg:px-0">
+        {DOORS.map(({ href, name, icon }) => (
+          <li key={href} className="shrink-0">
+            <a href={href} className={DOOR}>
+              <svg
+                viewBox="0 0 20 20"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d={icon} />
+              </svg>
+              {name}
+            </a>
+          </li>
+        ))}
         {MATCHES.map((match) => {
           const isCurrent = match === MATCH;
           return (
@@ -35,9 +61,6 @@ export function MatchList(props: { feed: Feed; isOffline: boolean; className?: s
             </li>
           );
         })}
-        <li className="shrink-0 empty:hidden">
-          <WorldScores className={CHIP} />
-        </li>
       </ul>
     </nav>
   );

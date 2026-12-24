@@ -16,7 +16,7 @@ import {
 import { createArena, SIZE, type Arena } from "./arena";
 import { createFigure, moveFigure, type Figure } from "./figures";
 
-export const VIEWS = ["tv", "batter", "drone"] as const;
+export const VIEWS = ["tv", "bowler", "batter", "drone", "auto"] as const;
 export type CameraView = (typeof VIEWS)[number];
 
 const INK = "#160b1f";
@@ -343,17 +343,29 @@ export class StadiumScene {
     this.arena.setBoards("KRIKBUZZ LIVE", INK, "#ff9a5c");
   }
 
+  /** Over the bowler's shoulder until the ball is hit, wide while it travels, and from above in between. */
+  private bestView(time: number, isFollowing: boolean): CameraView {
+    if (isFollowing) return "tv";
+    return time < 4_000 ? "bowler" : "drone";
+  }
+
   private moveCamera(time: number, now: number, seconds: number): void {
     const { play } = this;
+    const isFollowing = play !== null && play.line.length > 1 && time > HIT_AT && time < play.endsAt + 750;
+    const view = this.view === "auto" ? this.bestView(time, isFollowing) : this.view;
     const isNarrow = this.size.width / this.size.height < 1.2;
     const spot = new THREE.Vector3();
     const look = new THREE.Vector3();
     let zoom = 36;
-    if (this.view === "batter") {
+    if (view === "batter") {
       spot.set(1.1, 2.5, -7.6);
       look.set(-0.2, 0.9, 4);
       zoom = 50;
-    } else if (this.view === "drone") {
+    } else if (view === "bowler") {
+      spot.set(-1.3, 3.1, 10.5);
+      look.set(0.2, 0.8, -4);
+      zoom = 44;
+    } else if (view === "drone") {
       const angle = now / 16_000;
       spot.set(Math.sin(angle) * 19, 17, Math.cos(angle) * 19);
       look.set(0, 0, 0);
@@ -364,17 +376,17 @@ export class StadiumScene {
       zoom = 47;
     }
     // While the ball is on its way, the camera follows it.
-    if (play && play.line.length > 1 && time > HIT_AT && time < play.endsAt + 750) {
+    if (play && isFollowing) {
       const ball = this.ball.position;
-      look.lerp(ball, this.view === "batter" ? 0.5 : 0.35);
-      if (this.view === "tv") {
+      look.lerp(ball, view === "batter" || view === "bowler" ? 0.5 : 0.35);
+      if (view === "tv") {
         spot.x += ball.x * 0.35;
         spot.z -= play.moment ? 7 : 4;
         spot.y -= play.moment ? 1.6 : 0.4;
       }
-      if (this.view === "batter") spot.y += 1.4;
+      if (view === "batter") spot.y += 1.4;
     }
-    if (this.view === "tv") spot.add(new THREE.Vector3(this.lean.x * 2.2, -this.lean.y * 1.1, 0));
+    if (view === "tv") spot.add(new THREE.Vector3(this.lean.x * 2.2, -this.lean.y * 1.1, 0));
     if (this.turn !== 0) spot.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.turn);
 
     const ease = 1 - Math.exp(-seconds * 2.6);

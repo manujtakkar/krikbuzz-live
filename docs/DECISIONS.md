@@ -181,3 +181,13 @@ Choices made where the brief left room, and what each one costs.
 - **Railway Trial only.** One project, `krikbuzz-live`, with a web service, Postgres and Redis, one replica each, in Singapore, with about 0.5 GB of memory per service. The web service never sleeps. The plan is never upgraded, and no payment method is added, without the owner doing it.
 - **CI runs the same commands as a developer,** plus the server tests on real Postgres and Redis. The steps were first run in a Linux container with 2 CPUs, like the ones GitHub offers.
 - **The demo script takes 2 minutes and two phones.** The first plan asked for 3 minutes. The owner changed that on 23 December.
+
+## Real cricket
+
+- **Two sources, each for what it does best.** Cricsheet is open data without a limit, but a day or two behind. It gives statistics, rankings and old scorecards. CricketData is close to live, but its free plan allows 100 requests a day. It gives scores, fixtures and points tables.
+- **The daily limit is spread over the day.** The server asks only when a fan looks, stores every answer in the database, and works out how long to wait from what is left. The provider reports its own count, and the higher count is used. A match page asks only for a match that a list has shown, so nobody can spend the requests on invented addresses.
+- **Import in small steps.** Files are unzipped as a stream, 32 KB at a time, with a pause after each step. With 6,360 made-up matches it took 20 seconds, delayed the server by at most 56 ms while four matches were running, and used 47 MB of the database.
+- **Our own form rankings.** The rankings of the ICC are not open data, so we do not copy them. Teams use Elo. Players use recent runs or wickets, weighted by pace, by the strength of the opponent and by age. The page explains the formula and links to the ICC.
+- **Players are matched by the identifier of Cricsheet, never by name.** Scorecards from CricketData have no such identifier, so their names are not links.
+- **No official badges or photos.** Teams have a badge that we draw, with a colour made from the name.
+- **Known gaps:** Cricsheet leaves out most matches of Afghanistan, and lists players with initials, such as "V Kohli". The search accepts "virat kohli" by the surname and the first letter.

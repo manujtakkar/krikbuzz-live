@@ -474,7 +474,7 @@ test("the scorecard draws both innings and every scoring shot", async ({ page })
 test("lists every match with its score, and each match has a page of its own", async ({ page }) => {
   await openLive(page);
   const list = page.getByRole("navigation", { name: "Matches" });
-  await expect(list.getByRole("link")).toHaveCount(4);
+  await expect(list.getByRole("link")).toHaveCount(6);
   await expect(list.getByRole("link", { name: "Demo match" })).toHaveAttribute("aria-current", "page");
   // The other matches go on too, while this one is on the screen.
   const final = list.getByRole("link", { name: "Replay, T20 World Cup final 2024" });

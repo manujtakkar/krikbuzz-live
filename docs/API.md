@@ -251,11 +251,24 @@ What every player and team did over the last 50 finished matches, counted from t
 
 `table` has the best team first. `form` has up to five results, oldest first.
 
-### `GET /api/world`
+### Real cricket
 
-Scores of real matches around the world. Without a `CRICKET_API_KEY` on the server, the answer is `{ "isConnected": false, "updatedAt": null, "matches": [] }`.
+All of these are public. An unknown id gives 404.
 
-With a key, each match has `id`, `league`, `title`, `status`, `venue`, `stage` (`upcoming`, `live` or `finished`) and `teams`, each with `name`, `code` and `score` (text or null). `updatedAt` is when the data provider was last asked, which is at most every 16 minutes.
+| Endpoint                                               | Answer                                                                                                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/world`                                       | `{ isConnected, updatedAt, matches }`: live matches, results of the last four days and fixtures. Without a `CRICKET_API_KEY`, `isConnected` is `false` and the list is empty |
+| `GET /api/world/matches/:id`                           | `{ match, toss, innings, missing, updatedAt }`. `missing` says why there is no scorecard: `not-started`, `not-offered` or `try-later`, else `null`                           |
+| `GET /api/world/series/:id`                            | `{ id, name, matches, table, updatedAt }`. `table` is empty when the provider has none                                                                                       |
+| `GET /api/stats`                                       | `{ isReady, updatedAt, competitions }`. `isReady` is `false` until the first files are read                                                                                  |
+| `GET /api/stats/rankings/:competition`                 | `teams`, `batters`, `bowlers` and `allRounders`, up to 20 each. These are our own form rankings, not those of the ICC                                                        |
+| `GET /api/stats/competitions/:competition?season=2026` | Seasons, leaders and the latest results. Without `season`, all time                                                                                                          |
+| `GET /api/stats/players/:id`                           | Records by competition, and the last 12 matches                                                                                                                              |
+| `GET /api/stats/teams/:id`                             | Results, top players and the record against other teams                                                                                                                      |
+| `GET /api/stats/games/:id`                             | The full scorecard of a match from the archive                                                                                                                               |
+| `GET /api/stats/search?q=kohli`                        | Up to 20 players and 8 teams                                                                                                                                                 |
+
+The competitions are `t20i-men`, `odi-men`, `ipl`, `t20i-women`, `odi-women` and `wpl`. One address can open 40 match and series pages in 10 minutes, and 240 statistics pages a minute.
 
 ## Accounts
 

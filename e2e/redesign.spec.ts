@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import type { WorldScores } from "@krikbuzz/shared";
 import { bowl, openLive, openTab } from "./helpers";
 
 test("a player's card turns over, and shows this match", async ({ page }) => {
@@ -22,7 +21,7 @@ test("the camera changes, and the choice is remembered", async ({ page }) => {
   await page.waitForTimeout(1_500);
   test.skip((await camera.count()) === 0, "no 3D on this computer");
   await expect(page.getByTestId("stadium")).toBeVisible();
-  for (const name of ["TV", "Batter", "Drone"]) {
+  for (const name of ["TV", "Bowler", "Batter", "Drone", "Auto"]) {
     await page.getByRole("button", { name: new RegExp(`^${name} camera`) }).click();
   }
   await expect(page.getByTestId("stadium")).toHaveCount(0);
@@ -42,31 +41,6 @@ test("without WebGL the flat ground is there", async ({ page }) => {
   await openLive(page);
   await expect(page.getByTestId("stadium")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /^The ground after ball/ })).toBeVisible();
-});
-
-test("real matches are listed by league when the server has them, and not otherwise", async ({ page }) => {
-  const button = page.getByRole("button", { name: /Around the world/ });
-  await openLive(page);
-  await expect(button).toHaveCount(0);
-  const teams = [
-    { name: "Northland", code: "NOR", score: "171/6 (20)" },
-    { name: "Southland", code: "SOU", score: null },
-  ];
-  const world: WorldScores = {
-    isConnected: true,
-    updatedAt: Date.now(),
-    matches: [
-      { id: "a", league: "Test League", title: "", status: "Innings break", venue: "", stage: "live", teams },
-    ],
-  };
-  await page.route("**/api/world", (route) => route.fulfill({ json: world }));
-  await page.reload();
-  await button.click();
-  const dialog = page.getByRole("dialog", { name: "Around the world" });
-  await expect(dialog.getByRole("heading", { name: "Test League" })).toBeVisible();
-  await expect(dialog).toContainText("171/6 (20)");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
 });
 
 test("a changed digit folds over on its plate, with the old digit on the front", async ({
