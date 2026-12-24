@@ -182,6 +182,8 @@ describe("Hindi check", () => {
     // Gemini wrote lines like these, and the check refused them for a harmless word.
     ["डॉट बॉल! भोटकर की गेंद पर तालेकर का ठोस डिफेंस।", block],
     ["वाइड बॉल! अतिरिक्त रन मिला टीम को।", wide],
+    ["वाइड गेंद और एक रन जुड़ा।", wide],
+    ["डॉट बॉल भोटकर की सटीक गेंद पर तालेकर के खिलाफ़।", block],
     ["जबर्दस्त शॉट! तालेकर का कवर की तरफ ड्राइव, चौका।", four],
     ["गेंद निकल गई, तालेकर बल्ला घुमाने से चूके, कोई रन नहीं।", missed],
     ["तालेकर ने मिडविकेट की तरफ फ़्लिक किया और एक रन पूरा किया।", single],
@@ -214,6 +216,8 @@ describe("Hindi check", () => {
     ["one more run", "तालेकर के खाते में और एक रन!", single],
     ["one more four", "तालेकर का ड्राइव, और एक चौका!", four],
     ["and one run when there were four", "तालेकर ने ड्राइव किया और एक रन लिया।", four],
+    ["a ball left alone", "कोई रन नहीं, तालेकर ने गेंद को जाने दिया।", block],
+    ["an appeal nobody recorded", "ज़ोरदार अपील! तालेकर ने डिफ़ेंस किया, रन नहीं।", block],
     ["our note about the batter", "बल्लेबाज़ का नाम तालेकर, कवर की ओर ड्राइव, चौका!", four],
     ["our note about the bowler", "गेंदबाज़ का नाम भोटकर, तालेकर की चूक, कोई रन नहीं।", missed],
     ["our note about the place", "जगह कवर, तालेकर का ड्राइव, चौका!", four],
