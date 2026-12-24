@@ -345,13 +345,14 @@ test("opens offline with the last scorecard, and later says what was missed", as
   await expect.poll(async () => Math.max(...(await seqs(page)))).toBeGreaterThan(loaded);
   await context.setOffline(true);
   await expect(status(page)).toHaveText("Offline");
-  const overs = page.getByRole("region", { name: "Scoreboard" }).locator("dl");
-  const lastSeen = await overs.innerText();
+  const overs = page.getByRole("region", { name: "Scoreboard" }).locator("dd .sr-only");
+  const lastSeen = await overs.allTextContents();
+  expect(lastSeen.length).toBeGreaterThanOrEqual(2);
   const lastSeq = Math.max(...(await seqs(page)));
   await page.reload();
   await expect(status(page)).toHaveText("Offline");
   await expect(page.getByText(/Saved scorecard from \d+/)).toBeVisible();
-  expect(await overs.innerText(), "the saved score is older than the last one seen").toBe(lastSeen);
+  expect(await overs.allTextContents(), "the saved score is older than the last one seen").toEqual(lastSeen);
   await openTab(page, "Scorecard");
   await expect(page.getByRole("heading", { name: /batting/ })).toBeVisible();
 
@@ -491,7 +492,7 @@ test("lists every match with its score, and each match has a page of its own", a
   expect(shown).toEqual(shown.map((_, index) => shown[0]! - index));
   // The list, the scoreboard and the browser's tab never show different scores.
   const scores = await page.evaluate(() => {
-    const overs = document.querySelector('[aria-label="Scoreboard"] dl dd')!.textContent;
+    const overs = document.querySelector('[aria-label="Scoreboard"] dl dd .sr-only')!.textContent;
     return [document.querySelector('[aria-current="page"]')!.textContent, document.title, overs] as const;
   });
   expect(scores[0]).toContain(`(${scores[2]})`);
