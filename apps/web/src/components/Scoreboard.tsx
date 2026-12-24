@@ -108,11 +108,17 @@ function ThisOver({ over }: { over: OverSummary | undefined }) {
 
 function Score({ runs, wickets }: { runs: number; wickets: number }) {
   return (
-    <p className="text-[3.5rem] leading-none sideways:text-[2.1rem] lg:text-[3.6rem] xl:text-[clamp(4rem,6.4vw,6.4rem)]">
+    <p className="text-[3.5rem] leading-none max-[359px]:text-[3rem] sideways:text-[2.1rem] lg:text-[2.4rem] xl:text-[clamp(3.3rem,11.5vw-5.8rem,6rem)]">
       <span className="sr-only">
         {runs} for {wickets}
       </span>
-      <span aria-hidden="true" data-part="digits" className="mt-1 flex w-fit items-center">
+      <span
+        aria-hidden="true"
+        data-part="digits"
+        className="mt-1 flex w-fit items-center"
+        // A score such as 160/10 needs one more plate than any other.
+        style={{ fontSize: `${runs}${wickets}`.length > 4 ? "0.8em" : undefined }}
+      >
         <Plates value={String(runs)} />
         <span className="loud px-[0.05em] text-[0.62em] opacity-70">/</span>
         <Plates value={String(wickets)} />

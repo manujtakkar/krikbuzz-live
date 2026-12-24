@@ -195,8 +195,9 @@ Asked for by the owner on 24 December: a unique modern cricket look, a bat as th
 - [x] A new theme on every page, with new icons and a new link preview.
 - [x] A bat as the mouse pointer, which swings on a click.
 - [x] Players tab: season leaders, league table, and cards that turn over.
-- [x] Scores of real matches by league. Tested with made-up answers of the provider only.
-- [ ] The owner adds `CRICKET_API_KEY` in Railway, and the list is checked with real scores.
+- [x] Scores of real matches by league.
+- [x] The owner added `CRICKET_API_KEY`, and the list was checked with 25 real matches on 24 December. Found there and fixed: the provider sometimes names one side for both innings.
+- [x] The score folds over on plates, as on an old scoreboard, also on the big screen in the stadium.
 - [ ] The stadium is tried on a real phone.
 
 ## Not verified

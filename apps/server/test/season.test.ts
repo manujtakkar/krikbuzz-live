@@ -135,6 +135,18 @@ describe("scores of real matches", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("give the second innings to the other side when the provider names one side twice", async () => {
+    const inning = match.score[0]!.inning;
+    const score = match.score.map((each) => ({ ...each, inning }));
+    const world = new WorldService(
+      "secret-key",
+      log,
+      reply({ status: "success", data: [{ ...match, score }] }),
+    );
+    const [first] = (await world.get(REFRESH_MS)).matches;
+    expect(first!.teams.map((team) => team.score)).toEqual(["171/6 (20)", "160/4 (18.3)"]);
+  });
+
   it("keep the last answer when the provider fails, and never log the key", async () => {
     let isBroken = false;
     const load = vi.fn(async (url: string) => {

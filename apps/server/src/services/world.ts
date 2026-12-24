@@ -71,11 +71,20 @@ export class WorldService {
 }
 
 const ORDER = { live: 0, finished: 1, upcoming: 2 };
-const byStage = (a: WorldMatch, b: WorldMatch) => ORDER[a.stage] - ORDER[b.stage];
+const hasScore = (match: WorldMatch) => match.teams.some(({ score }) => score !== null);
+/** What is on now comes first, and there the matches that already have a score. */
+const byStage = (a: WorldMatch, b: WorldMatch) =>
+  ORDER[a.stage] - ORDER[b.stage] || Number(hasScore(b)) - Number(hasScore(a));
 
 function toWorldMatch(match: z.output<typeof answer>["data"][number]): WorldMatch {
   // "India vs Australia, 3rd T20I, Australia tour of India, 2026": the league follows the second comma.
   const [title = match.name, occasion = "", ...league] = match.name.split(", ");
+  const battedBy = match.score.map(({ inning }) =>
+    match.teams.findIndex((name) => inning.toLowerCase().startsWith(name.toLowerCase())),
+  );
+  // The provider sometimes names one side for both innings. The second innings is always the other side's.
+  if (match.teams.length === 2 && battedBy.length === 2 && battedBy[0] === battedBy[1] && battedBy[0] !== -1)
+    battedBy[1] = 1 - battedBy[0]!;
   return {
     id: match.id,
     league: league.join(", ") || occasion || "Other matches",
@@ -83,8 +92,8 @@ function toWorldMatch(match: z.output<typeof answer>["data"][number]): WorldMatc
     status: match.status,
     venue: match.venue,
     stage: match.matchEnded ? "finished" : match.matchStarted ? "live" : "upcoming",
-    teams: match.teams.map((name) => {
-      const innings = match.score.filter((each) => each.inning.toLowerCase().startsWith(name.toLowerCase()));
+    teams: match.teams.map((name, team) => {
+      const innings = match.score.filter((_, index) => battedBy[index] === team);
       return {
         name,
         code: match.teamInfo.find((each) => each.name === name)?.shortname ?? name.slice(0, 3).toUpperCase(),
