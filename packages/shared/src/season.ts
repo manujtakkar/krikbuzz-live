@@ -34,21 +34,3 @@ export interface Season {
   /** Best first. */
   table: TeamSeason[];
 }
-
-/** One real match somewhere in the world, as the data provider reports it. */
-export interface WorldMatch {
-  id: string;
-  league: string;
-  title: string;
-  status: string;
-  venue: string;
-  stage: "upcoming" | "live" | "finished";
-  teams: { name: string; code: string; score: string | null }[];
-}
-
-export interface WorldScores {
-  /** False when the server has no key for the data provider. */
-  isConnected: boolean;
-  updatedAt: number | null;
-  matches: WorldMatch[];
-}

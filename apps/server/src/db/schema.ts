@@ -193,3 +193,91 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.matchId, t.endpoint] })],
 );
+
+/** Answers of CricketData. They survive a restart, because every question counts towards a daily limit. */
+export const cricketAnswers = pgTable("cricket_answers", {
+  key: text("key").primaryKey(),
+  body: jsonb("body").notNull(),
+  fetchedAt: bigint("fetched_at", { mode: "number" }).notNull(),
+});
+
+/** Real matches from Cricsheet, one row each. */
+export const games = pgTable(
+  "games",
+  {
+    id: text("id").primaryKey(),
+    competition: text("competition").notNull(),
+    season: text("season").notNull(),
+    date: date("date").notNull(),
+    event: text("event").notNull(),
+    venue: text("venue").notNull(),
+    teamA: text("team_a").notNull(),
+    teamB: text("team_b").notNull(),
+    /** Null for a tie, a draw and no result. */
+    winner: text("winner"),
+    isTie: boolean("is_tie").notNull(),
+    result: text("result").notNull(),
+    innings: jsonb("innings").$type<GameInnings[]>().notNull(),
+  },
+  (t) => [
+    index("games_competition_idx").on(t.competition, t.date),
+    index("games_team_a_idx").on(t.teamA, t.date),
+    index("games_team_b_idx").on(t.teamB, t.date),
+  ],
+);
+
+export interface GameInnings {
+  team: string;
+  runs: number;
+  wickets: number;
+  balls: number;
+  extras: number;
+}
+
+/** What one player did in one innings. Every statistic is a sum over these rows. */
+export const gameLines = pgTable(
+  "game_lines",
+  {
+    gameId: text("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    innings: integer("innings").notNull(),
+    playerId: text("player_id").notNull(),
+    /** The side of this player. */
+    team: text("team").notNull(),
+    /** Place in the batting order, or null for a bowler. */
+    batted: integer("batted"),
+    runs: integer("runs").notNull().default(0),
+    balls: integer("balls").notNull().default(0),
+    fours: integer("fours").notNull().default(0),
+    sixes: integer("sixes").notNull().default(0),
+    isOut: boolean("is_out").notNull().default(false),
+    how: text("how"),
+    /** Order in which the bowlers came on, or null for a batter. */
+    bowled: integer("bowled"),
+    bowlBalls: integer("bowl_balls").notNull().default(0),
+    bowlRuns: integer("bowl_runs").notNull().default(0),
+    wickets: integer("wickets").notNull().default(0),
+    maidens: integer("maidens").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.innings, t.playerId] }),
+    index("game_lines_player_idx").on(t.playerId),
+  ],
+);
+
+export const people = pgTable("people", {
+  /** The identifier of Cricsheet. Two players can have the same name, but not the same identifier. */
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** The side of the newest match. */
+  team: text("team").notNull(),
+  lastPlayed: date("last_played").notNull(),
+});
+
+/** Which files of Cricsheet have been read, and when. */
+export const statFiles = pgTable("stat_files", {
+  name: text("name").primaryKey(),
+  readAt: bigint("read_at", { mode: "number" }).notNull(),
+  games: integer("games").notNull(),
+});

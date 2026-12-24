@@ -19,6 +19,7 @@ import { askRoutes } from "./routes/ask";
 import { authRoutes, createGuards } from "./routes/auth";
 import { chatRoutes } from "./routes/chat";
 import { checkRoutes } from "./routes/check";
+import { cricketRoutes } from "./routes/cricket";
 import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
 import { predictionRoutes } from "./routes/predictions";
@@ -38,13 +39,20 @@ import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
 import { SeasonStats } from "./services/season";
+import { CricketApi } from "./services/cricketApi";
 import { WorldService } from "./services/world";
+import { StatsImporter } from "./stats/importer";
+import { StatsService } from "./stats/service";
 
 const DAY_MS = 24 * 60 * 60_000;
 /** When everything is stored, a run is only a few reads from the database. */
 const WARM_INTERVAL_MS = 10 * 60_000;
 /** At most 6 calls a minute, retries included. */
 export const WARM_PAUSE_MS = 20_000;
+
+/** After a start, the matches and the first fans come first. */
+const IMPORT_DELAY_MS = 20_000;
+const IMPORT_INTERVAL_MS = 3 * 60 * 60_000;
 
 export interface AppOptions {
   /** Starts the timers that bowl the matches. Tests turn them off and bowl by hand. */
@@ -176,7 +184,17 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   healthRoutes(http);
   authRoutes(http, auth, guards);
   matchRoutes(http, db, history);
-  seasonRoutes(http, new SeasonStats(db), new WorldService(env.CRICKET_API_KEY, log, options.worldFetch));
+  seasonRoutes(http, new SeasonStats(db));
+  const cricketApi = new CricketApi(
+    env.CRICKET_API_KEY,
+    db,
+    log,
+    env.CRICKET_DAILY_LIMIT,
+    options.worldFetch,
+  );
+  const stats = new StatsService(db);
+  const importer = new StatsImporter(db, log);
+  cricketRoutes(http, { world: new WorldService(cricketApi), stats, limiter });
   predictionRoutes(http, db, guards);
   simulateRoutes(http, db, guards, async (matchId, outcome) => {
     const result = await bowl(matchId, { outcome });
@@ -194,9 +212,27 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   // Start only when everything is ready, so the first ball finds every listener in place.
   let warmTimer: NodeJS.Timeout | undefined;
+  let importTimer: NodeJS.Timeout | undefined;
   if (options.autoBowl ?? true) {
     for (const runner of runners) runner.start();
     if (env.COMMENTARY_WARMING) warmTimer = keepCommentaryWarm();
+    if (env.STATS_IMPORT) importTimer = setTimeout(keepStatsFresh, IMPORT_DELAY_MS);
+  }
+
+  /** Reads new real matches now, and looks again every few hours. */
+  function keepStatsFresh(): void {
+    const lease = leaseOn("stats", 10 * 60_000);
+    const run = async () => {
+      if (!(await lease.hold())) return;
+      if (await importer.run(lease)) stats.forget();
+      await lease.release();
+    };
+    background(run(), "Reading statistics failed");
+    importTimer = setInterval(() => {
+      // Another instance can have read new files, so the numbers in memory end with each look.
+      stats.forget();
+      background(run(), "Reading statistics failed");
+    }, IMPORT_INTERVAL_MS);
   }
 
   /** Fills the commentary cache now, and looks again later in case the budget ran out part-way. */
@@ -219,6 +255,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
     bowl,
     async close() {
       clearInterval(warmTimer);
+      clearInterval(importTimer);
+      importer.stop();
       commentary.stop();
       await Promise.all(runners.map((runner) => runner.stop()));
       hub.close();

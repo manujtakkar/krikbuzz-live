@@ -39,6 +39,10 @@ const envSchema = z
     GROQ_RESERVED_PER_DAY: z.coerce.number().int().min(0).default(60),
     /** For scores of real matches. Without it, the app does not offer them. */
     CRICKET_API_KEY: optionalText,
+    /** Requests a day that the plan allows. The provider reports its own limit too, and the lower one counts. */
+    CRICKET_DAILY_LIMIT: z.coerce.number().int().min(0).default(100),
+    /** Reads the open files of Cricsheet for statistics and rankings. On in production unless switched off. */
+    STATS_IMPORT: z.stringbool().optional(),
     COMMENTARY_WARMING: z.stringbool().default(false),
     VAPID_PUBLIC_KEY: optionalText,
     VAPID_PRIVATE_KEY: optionalText,
@@ -65,6 +69,7 @@ const envSchema = z
   })
   .transform((env) => ({
     ...env,
+    STATS_IMPORT: env.STATS_IMPORT ?? env.NODE_ENV === "production",
     JWT_SECRET: env.JWT_SECRET ?? "development-only-secret-not-for-production",
   }));
 

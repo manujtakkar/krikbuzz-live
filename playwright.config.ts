@@ -31,6 +31,8 @@ export default defineConfig({
       REDIS_URL: "",
       GEMINI_API_KEY: "",
       GROQ_API_KEY: "",
+      CRICKET_API_KEY: "",
+      STATS_IMPORT: "false",
       DATA_DIR: `test-results/data-${Date.now()}`,
       // Faster than the live match, so tests that wait for an over or for a full list end sooner.
       BALL_INTERVAL_MS: "1000",

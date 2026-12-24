@@ -43,6 +43,13 @@
       "when": 1798048627340,
       "tag": "0005_six_direction",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798117004862,
+      "tag": "0006_real_cricket",
+      "breakpoints": true
     }
   ]
 }
