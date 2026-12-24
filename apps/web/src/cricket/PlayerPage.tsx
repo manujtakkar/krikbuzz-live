@@ -93,6 +93,10 @@ function Records({ player }: { player: Player }) {
           <Tiles rows={bowl} />
         </Section>
       )}
+      <p className="text-sm text-dust">
+        Counted from the matches in the Cricsheet archive. It leaves out most matches against Afghanistan and
+        some older ones, so official totals and best scores can be higher.
+      </p>
     </div>
   );
 }

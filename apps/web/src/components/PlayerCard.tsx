@@ -69,9 +69,9 @@ function tilt(event: React.PointerEvent<HTMLButtonElement>) {
 function Shirt({ number, color }: { number: number; color: string }) {
   return (
     <svg viewBox="0 0 120 112" className="absolute inset-x-0 top-1 w-full" aria-hidden="true">
-      <path d="M42 14Q60 26 78 14L104 27 114 60 96 66 93 52V130H27V52L24 66 6 60 16 27Z" fill="#160b1f" />
+      <path d="M42 14Q60 26 78 14L104 27 114 60 96 66 93 52V130H27V52L24 66 6 60 16 27Z" fill="#0d0e1f" />
       <path d="M42 14Q60 26 78 14L74 10Q60 19 46 10Z" fill="#fff6ea" />
-      <path d="M93 52V130H84V30ZM16 27 6 60 13 62.500 25 24Z" fill="#3b1c49" />
+      <path d="M93 52V130H84V30ZM16 27 6 60 13 62.500 25 24Z" fill="#1f224a" />
       <path d="M8.500 52 26 58 24 66 6 60ZM111.500 52 94 58 96 66 114 60Z" fill={color} />
       <text
         x="59"

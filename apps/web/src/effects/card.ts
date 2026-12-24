@@ -31,12 +31,12 @@ export function sidesOf(
         : `Rank ${ranks.before} → ${ranks.now}`;
   const [background, ink] =
     points === EXACT_POINTS
-      ? ["#ffc53d", "#160b1f"]
+      ? ["#ffc53d", "#0d0e1f"]
       : points
-        ? ["#fff6ea", "#160b1f"]
-        : ["#1b0d26", "#d3bcd2"];
+        ? ["#fff6ea", "#0d0e1f"]
+        : ["#0f1126", "#b5b8da"];
   return [
-    { texts: [`Over ${over}`, bandText(bucket), "Your call"], background: "#1b0d26", ink: "#fff6ea" },
+    { texts: [`Over ${over}`, bandText(bucket), "Your call"], background: "#0f1126", ink: "#fff6ea" },
     {
       texts: [
         `${actualRuns} ${actualRuns === 1 ? "run" : "runs"} (${bandOf(actualRuns!)})`,

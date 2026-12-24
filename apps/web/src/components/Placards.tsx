@@ -4,11 +4,11 @@ import { project, VIEW } from "../lib/ground";
 import { seat } from "./GroundScenery";
 
 const LOOK: Record<Placard, { text: string; ink: string; name: string }> = {
-  "4": { text: "4", ink: "#3b1c49", name: "4, four" },
+  "4": { text: "4", ink: "#1f224a", name: "4, four" },
   "6": { text: "6", ink: "#c2184f", name: "6, six" },
   OUT: { text: "OUT", ink: "#c2184f", name: "Out" },
-  "👏": { text: "👏", ink: "#160b1f", name: "Clap" },
-  "🥁": { text: "🥁", ink: "#160b1f", name: "Drums" },
+  "👏": { text: "👏", ink: "#0d0e1f", name: "Clap" },
+  "🥁": { text: "🥁", ink: "#0d0e1f", name: "Drums" },
 };
 
 /** Cards that fans hold up right now. Each card is one tap by one real fan, somewhere. */

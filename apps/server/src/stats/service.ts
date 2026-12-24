@@ -16,7 +16,7 @@ import {
 } from "@krikbuzz/shared";
 import type { Db } from "../db/client";
 import { gameLines, games, people, statFiles } from "../db/schema";
-import { MIN_TEAM_GAMES, ratePlayers, rateTeams, type PlayerRating } from "./ratings";
+import { MIN_TEAM_GAMES, nationStart, ratePlayers, rateTeams, type PlayerRating } from "./ratings";
 import { COMPETITIONS } from "./sheet";
 
 const TOP = 20;
@@ -100,7 +100,7 @@ export class StatsService {
         .from(games)
         .where(eq(games.competition, competitionId))
         .orderBy(games.date, games.id);
-      const { teams, before } = rateTeams(all);
+      const { teams, before } = rateTeams(all, /^(t20i|odi)-/.test(competitionId) ? nationStart : undefined);
       // The two years end with the newest match we have, so an old file still gives a full table.
       const since = dayOf(Date.parse(competition.to) - TWO_YEARS_MS);
       const recent = new Map(all.filter(({ date }) => date >= since).map((game) => [game.id, game]));

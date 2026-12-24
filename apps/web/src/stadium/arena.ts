@@ -13,9 +13,9 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   vec3 d = normalize(vPlace);
   float h = clamp(d.y, 0.0, 1.0);
-  vec3 low = mix(vec3(1.0, 0.60, 0.27), vec3(0.42, 0.15, 0.36), uNight);
-  vec3 mid = mix(vec3(0.91, 0.27, 0.38), vec3(0.16, 0.07, 0.25), uNight);
-  vec3 top = mix(vec3(0.24, 0.10, 0.34), vec3(0.03, 0.02, 0.09), uNight);
+  vec3 low = mix(vec3(1.0, 0.60, 0.27), vec3(0.26, 0.17, 0.42), uNight);
+  vec3 mid = mix(vec3(0.91, 0.27, 0.38), vec3(0.09, 0.09, 0.26), uNight);
+  vec3 top = mix(vec3(0.16, 0.13, 0.40), vec3(0.03, 0.02, 0.09), uNight);
   vec3 color = mix(low, mid, smoothstep(0.02, 0.24, h));
   color = mix(color, top, smoothstep(0.18, 0.62, h));
   float sun = max(0.0, dot(d, normalize(vec3(-0.42, 0.12, -1.0))));
@@ -116,7 +116,7 @@ export function createArena(crowdColors: [string, string], people: number): Aren
   );
   display.position.set(0, 9.2, -20.8);
   display.rotation.x = 0.1;
-  const steel = new THREE.MeshLambertMaterial({ color: "#2a1230" });
+  const steel = new THREE.MeshLambertMaterial({ color: "#141631" });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(12.1, 5.1, 0.5), steel);
   frame.position.set(0, 9.2, -21.15);
   frame.rotation.x = 0.1;
@@ -127,7 +127,7 @@ export function createArena(crowdColors: [string, string], people: number): Aren
     group.add(post);
   }
 
-  let shown: ScreenLines = { team: "", score: "", note: "", color: "#1b0a26" };
+  let shown: ScreenLines = { team: "", score: "", note: "", color: "#0e1024" };
   let turn = { before: "", share: 1 };
   return {
     group,
@@ -159,7 +159,7 @@ export function createArena(crowdColors: [string, string], people: number): Aren
 }
 
 function drawScreen({ context: c, texture }: Painting, lines: ScreenLines, before: string, share: number) {
-  c.fillStyle = "#1b0a26";
+  c.fillStyle = "#0e1024";
   c.fillRect(0, 0, 768, 300);
   c.fillStyle = lines.color;
   c.beginPath();
@@ -169,7 +169,7 @@ function drawScreen({ context: c, texture }: Painting, lines: ScreenLines, befor
   c.lineTo(0, 300);
   c.fill();
   c.textBaseline = "middle";
-  c.fillStyle = "#1b0a26";
+  c.fillStyle = "#0e1024";
   c.font = "italic 900 92px 'Archivo Variable', sans-serif";
   c.fillText(lines.team, 18, 152, 200);
   c.fillStyle = lines.color;
@@ -200,7 +200,7 @@ function drawPlate(c: CanvasRenderingContext2D, x: number, now: string, before: 
     c.beginPath();
     c.rect(0, side === 1 ? 2 : -half, 86, half - 2);
     c.clip();
-    c.fillStyle = side === 1 ? "#3d254a" : "#4a2f58";
+    c.fillStyle = side === 1 ? "#282a4b" : "#33355a";
     c.fillRect(0, -half, 86, half * 2);
     c.fillStyle = "#fff6ea";
     c.font = "850 132px 'Archivo Variable', sans-serif";
@@ -308,14 +308,14 @@ function stands(): THREE.Object3D[] {
   const middle: [number, number][] = [[...low.to], [16.2, 3.4], [16.5, 4.1], [...high.from]];
   const outside = new THREE.Mesh(
     new THREE.RingGeometry(11.4, 130, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: "#1d0f28" }),
+    new THREE.MeshBasicMaterial({ color: "#111229" }),
   );
   outside.position.y = -0.05;
   return [
     outside,
-    ring(inner, "#3a1845", 0.15),
-    ring([[...low.from], [...low.to]], "#4b2058", 0.1),
-    ring(middle, "#2a1033", 0.1),
+    ring(inner, "#1c1f45", 0.15),
+    ring([[...low.from], [...low.to]], "#242859", 0.1),
+    ring(middle, "#141632", 0.1),
     // Lines of light between the tiers and along the top.
     ring(
       [
@@ -325,13 +325,13 @@ function stands(): THREE.Object3D[] {
       "#ff4d7e",
       1,
     ),
-    ring([[...high.from], [...high.to]], "#421b50", 0.1),
+    ring([[...high.from], [...high.to]], "#20234f", 0.1),
     ring(
       [
         [21.5, 7.2],
         [21.6, 7.9],
       ],
-      "#2a1033",
+      "#141632",
       0.12,
     ),
     ring(
@@ -350,7 +350,7 @@ function crowd(colors: [string, string], people: number, uniforms: Arena["unifor
   const place = new Float32Array(people * 3);
   const color = new Float32Array(people * 3);
   const seed = new Float32Array(people);
-  const shirts = [colors[0], colors[1], colors[0], colors[1], "#fff0dc", "#ff4d7e", "#8a5aa8", "#ffc53d"].map(
+  const shirts = [colors[0], colors[1], colors[0], colors[1], "#fff0dc", "#ff4d7e", "#5d62a5", "#ffc53d"].map(
     (each) => new THREE.Color(each),
   );
   for (let i = 0; i < people; i++) {
@@ -389,9 +389,9 @@ function crowd(colors: [string, string], people: number, uniforms: Arena["unifor
 }
 
 function floodlights(): THREE.Object3D[] {
-  const steel = new THREE.MeshLambertMaterial({ color: "#3b2046" });
+  const steel = new THREE.MeshLambertMaterial({ color: "#232547" });
   const lamps = paint(256, 160);
-  lamps.context.fillStyle = "#4a3040";
+  lamps.context.fillStyle = "#33354c";
   lamps.context.fillRect(0, 0, 256, 160);
   lamps.context.fillStyle = "#fffbe8";
   for (let x = 0; x < 6; x++) {

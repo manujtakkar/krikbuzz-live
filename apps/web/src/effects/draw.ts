@@ -66,7 +66,7 @@ export function drawWord(
   context.textBaseline = "middle";
   context.lineJoin = "round";
   context.lineWidth = size * 0.1;
-  context.strokeStyle = "#160b1f";
+  context.strokeStyle = "#0d0e1f";
   context.strokeText(word.text, x, y);
   context.fillStyle = word.color;
   context.fillText(word.text, x, y);
@@ -86,7 +86,7 @@ export function drawBall(context: CanvasRenderingContext2D, at: Point, radius: n
   context.beginPath();
   context.arc(0, 0, radius, 0, 2 * Math.PI);
   context.fill();
-  context.strokeStyle = "#3b1c49";
+  context.strokeStyle = "#1f224a";
   context.lineWidth = Math.max(0.6, radius * 0.07);
   context.setLineDash([radius * 0.12, radius * 0.09]);
   for (const bend of [-0.16, 0, 0.16]) {

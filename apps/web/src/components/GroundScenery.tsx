@@ -21,12 +21,12 @@ export const GroundScenery = memo(function GroundScenery() {
           <stop offset="1" stopColor="#fff0d0" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#160b1f" stopOpacity="0" />
-          <stop offset="1" stopColor="#160b1f" />
+          <stop offset="0" stopColor="#0d0e1f" stopOpacity="0" />
+          <stop offset="1" stopColor="#0d0e1f" />
         </linearGradient>
         <linearGradient id="stand-shade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#160b1f" />
-          <stop offset="1" stopColor="#160b1f" stopOpacity="0" />
+          <stop offset="0" stopColor="#0d0e1f" />
+          <stop offset="1" stopColor="#0d0e1f" stopOpacity="0" />
         </linearGradient>
       </defs>
 
@@ -46,7 +46,7 @@ export const GroundScenery = memo(function GroundScenery() {
       ))}
       <rect x="-400" y="-4" width="1200" height="26" fill="url(#stand-shade)" />
       <rect x="-400" y="110" width="1200" height="90" fill="url(#dusk)" />
-      <rect x="-400" y="199" width="1200" height="80" fill="#160b1f" />
+      <rect x="-400" y="199" width="1200" height="80" fill="#0d0e1f" />
       <ellipse cx="30" cy="-8" rx="150" ry="70" fill="url(#lamp)" />
       <ellipse cx="370" cy="-8" rx="150" ry="70" fill="url(#lamp)" />
 
@@ -84,7 +84,7 @@ export const ROPE = circle(1);
 
 /** The heads of the row in front of you. Your own card goes up from here. */
 export const FrontRow = memo(function FrontRow() {
-  return <path d={HEADS} stroke="#0e0615" strokeWidth="13" strokeLinecap="round" aria-hidden="true" />;
+  return <path d={HEADS} stroke="#080914" strokeWidth="13" strokeLinecap="round" aria-hidden="true" />;
 });
 const HEADS = Array.from({ length: 58 }, (_, index) => {
   const rng = createRng(index + 90);
@@ -110,9 +110,9 @@ const BOARD_ARC = ARC.filter((angle) => Math.abs(angle) <= 110);
 export const BOARDS = ring([1.075, 0], [1.08, 0.055], BOARD_ARC);
 const BOARD_LINE = pathThrough(BOARD_ARC.map((angle) => onCircle(angle, 1.078, 0.014)));
 const TIERS: { from: Edge; to: Edge; fill: string }[] = [
-  { from: [1.12, 0.05], to: [1.32, 0.2], fill: "#4b2058" },
-  { from: [1.32, 0.2], to: [1.34, 0.25], fill: "#2a1033" },
-  { from: [1.34, 0.25], to: [1.62, 0.5], fill: "#421b50" },
+  { from: [1.12, 0.05], to: [1.32, 0.2], fill: "#242859" },
+  { from: [1.32, 0.2], to: [1.34, 0.25], fill: "#141632" },
+  { from: [1.34, 0.25], to: [1.62, 0.5], fill: "#20234f" },
 ];
 
 const strip = (z1: number, z2: number) =>
@@ -153,7 +153,7 @@ export function seat(rng: () => number, widest = 135): Place {
 }
 
 /** A few paths of many dots, which is far cheaper to draw than a thousand elements. */
-const CROWD = ["#fff6ea", "#ff8a3d", "#4cc3ff", "#d3bcd2", "#ff4d7e"].map((color, index) => {
+const CROWD = ["#fff6ea", "#ff8a3d", "#4cc3ff", "#b5b8da", "#ff4d7e"].map((color, index) => {
   const rng = createRng(index + 1);
   const dots = Array.from({ length: 210 }, () => {
     const { x, y } = project(seat(rng));

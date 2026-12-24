@@ -105,7 +105,7 @@ function Nav({ page, className }: { page: string; className: string }) {
           key={href}
           href={href}
           aria-current={pages.includes(page) ? "page" : undefined}
-          className="grid min-h-13 place-content-center justify-items-center gap-0.5 text-[0.7rem] font-semibold text-dust hover:text-chalk focus-visible:-outline-offset-3 aria-[current=page]:bg-ball aria-[current=page]:text-night sm:flex sm:min-h-10 sm:items-center sm:gap-1.5 sm:rounded-full sm:px-4 sm:text-sm"
+          className="grid min-h-13 place-content-center justify-items-center gap-0.5 text-[0.7rem] font-semibold text-dust hover:text-chalk focus-visible:-outline-offset-3 aria-[current=page]:bg-board aria-[current=page]:text-chalk max-sm:aria-[current=page]:shadow-[inset_0_3px_0_var(--color-ball)] sm:flex sm:min-h-10 sm:items-center sm:gap-1.5 sm:rounded-full sm:px-4 sm:text-sm"
         >
           <svg
             viewBox="0 0 20 20"

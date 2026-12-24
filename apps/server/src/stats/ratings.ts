@@ -29,6 +29,15 @@ export interface RatedLine {
 
 const DAY_MS = 24 * 60 * 60_000;
 const START = 1500;
+/** The smaller nations mostly play each other. With the same start, the best of them would pass the big ones. */
+const SMALL_START = 1200;
+const FULL_MEMBERS = new Set([
+  ...["Afghanistan", "Australia", "Bangladesh", "England", "India", "Ireland", "New Zealand", "Pakistan"],
+  ...["South Africa", "Sri Lanka", "West Indies", "Zimbabwe"],
+]);
+/** Where a national team starts. The teams of a league all start at 1500. */
+export const nationStart = (name: string): number =>
+  FULL_MEMBERS.has(name.replace(/ Women$/, "")) ? START : SMALL_START;
 const STEP = 32;
 /** The performance of half a year ago counts half as much as the one of today. */
 const HALF_LIFE_DAYS = 180;
@@ -45,7 +54,10 @@ export interface TeamRating {
 }
 
 /** Elo, as in chess: beating a strong side earns more. `games` must be sorted, the oldest first. */
-export function rateTeams(games: RatedGame[]): {
+export function rateTeams(
+  games: RatedGame[],
+  startOf: (name: string) => number = () => START,
+): {
   teams: Map<string, TeamRating>;
   /** How strong each side was before each match. */
   before: Map<string, [number, number]>;
@@ -53,7 +65,7 @@ export function rateTeams(games: RatedGame[]): {
   const teams = new Map<string, TeamRating>();
   const before = new Map<string, [number, number]>();
   const of = (name: string) => {
-    const team = teams.get(name) ?? { rating: START, matches: 0, form: [], last: "" };
+    const team = teams.get(name) ?? { rating: startOf(name), matches: 0, form: [], last: "" };
     teams.set(name, team);
     return team;
   };

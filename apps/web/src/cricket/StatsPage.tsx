@@ -91,8 +91,8 @@ function RankingsView({ id, list }: { id: string; list: List }) {
             .
           </p>
           <p>
-            <b>Teams</b> start at 1500 points. A win takes points from the other side, and more of them when
-            the other side was stronger. Chess uses the same method.
+            <b>Teams</b> start at 1500 points, and the smaller nations at 1200. A win takes points from the
+            other side, and more of them when the other side was stronger. Chess uses the same method.
           </p>
           <p>
             <b>Batters</b> earn runs, plus a bonus for scoring faster than usual. <b>Bowlers</b> earn 20
@@ -114,8 +114,8 @@ function Ranking({ rankings, list }: { rankings: Rankings; list: List }) {
     return (
       <RankList
         unit="points"
-        // Everybody starts at 1500, so bars from zero would all look the same.
-        from={1200}
+        // The ratings lie close together, so bars from zero would all look the same.
+        from={1000}
         rows={rankings.teams.map((team) => ({
           ...{ key: team.teamId, href: `/teams/${team.teamId}`, name: team.name, color: colorOf(team.name) },
           ...{ note: `${team.matches} matches`, value: team.rating, aside: <Form form={team.form} /> },

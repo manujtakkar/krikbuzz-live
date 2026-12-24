@@ -231,10 +231,9 @@ const NATIONS = new Set(
 const isNation = (name: string) =>
   NATIONS.has(name.replace(/ (Women|U19|A|Women U19|U19 Women)$/i, "").trim());
 
-function commonOf(teams: string[], matchType: string, date: string, title: string) {
+function commonOf(teams: string[], date: string, title: string) {
   const startsAt = date ? Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(date) ? date : `${date}Z`) : NaN;
   return {
-    format: matchType ? (matchType.toLowerCase() === "test" ? "Test" : matchType.toUpperCase()) : "",
     startsAt: Number.isNaN(startsAt) ? null : startsAt,
     isInternational: teams.length === 2 && teams.every(isNation),
     isWomen: /\bwomen\b/i.test(`${title} ${teams.join(" ")}`),
@@ -251,13 +250,30 @@ function fromList(match: z.output<typeof listedMatch>): WorldMatch {
     const [, full = match[name], code] = /^(.*?)\s*\[([^\]]*)\]$/.exec(match[name]) ?? [];
     return { name: full, code: code || codeOf(full), score: match[score] || null };
   });
+  // This list does not say who batted first, but a result does: runs defend a score, and wickets chase one.
+  const [, winner = "", unit] = /^(.*) won by \d+ (run|wic|wkt)/i.exec(match.status) ?? [];
+  const isWinnerFirst = teams[0]!.name.toLowerCase() === winner.toLowerCase();
+  if (winner && isWinnerFirst !== (unit!.toLowerCase() === "run")) teams.reverse();
   const names = teams.map(({ name }) => name);
   return {
     ...{ id: match.id, league: match.series || "Other matches", title: names.join(" vs ") },
     ...{ status: match.status, venue: "", seriesId: null, teams },
     stage: match.ms === "live" ? "live" : match.ms === "result" ? "finished" : "upcoming",
-    ...commonOf(names, match.matchType, match.dateTimeGMT, match.series),
+    ...commonOf(names, match.dateTimeGMT, match.series),
+    format: formatOf(match.matchType, teams),
   };
+}
+
+/** The provider calls some matches over 50 overs T20. The overs that were bowled know better. */
+function formatOf(matchType: string, teams: WorldMatch["teams"]): string {
+  const kind = matchType.toLowerCase();
+  const overs = teams.flatMap(({ score }) =>
+    [...(score ?? "").matchAll(/\(([\d.]+)\)/g)].map(([, each]) => Number(each)),
+  );
+  if (kind === "test") return "Test";
+  if (overs.some((each) => each > 50)) return "";
+  if (kind !== "odi" && overs.some((each) => each > 20)) return "One-day";
+  return kind.toUpperCase();
 }
 
 const codeOf = (name: string) => name.slice(0, 3).toUpperCase();
@@ -297,7 +313,8 @@ function toWorldMatch(match: CurrentMatch): WorldMatch {
     status: match.status,
     venue: match.venue,
     stage: match.matchEnded ? "finished" : match.matchStarted ? "live" : "upcoming",
-    ...commonOf(match.teams, match.matchType, match.dateTimeGMT, match.name),
+    ...commonOf(match.teams, match.dateTimeGMT, match.name),
+    format: formatOf(match.matchType, teams),
     seriesId: match.series_id,
     teams,
   };

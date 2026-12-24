@@ -75,14 +75,14 @@ function Boards({ moment }: { moment: Play["moment"] }) {
   const text = moment ? `${SHOUTS.en[moment]}     `.repeat(16) : "KRIKBUZZ LIVE        ".repeat(7);
   return (
     <g aria-hidden="true">
-      <path d={BOARDS} fill="#1b0d26" />
+      <path d={BOARDS} fill="#0f1126" />
       {moment && <path d={BOARDS} fill={moment === "out" ? "#c4154e" : "#ffc53d"} className="at-moment" />}
       <text
         fontSize="5"
         letterSpacing="0.6"
         textAnchor="middle"
         className={`font-board font-extrabold ${moment ? "at-moment" : ""}`}
-        fill={moment === "out" ? "#fff6ea" : moment ? "#160b1f" : "#ff9a5c"}
+        fill={moment === "out" ? "#fff6ea" : moment ? "#0d0e1f" : "#ff9a5c"}
       >
         <textPath href="#board-line" startOffset="50%">
           {text}
@@ -253,7 +253,7 @@ function Shout({ moment, isMoving }: { moment: NonNullable<Play["moment"]>; isMo
       className={`font-board font-extrabold ${isMoving ? "shout" : ""}`}
       fontSize="46"
       fill={moment === "out" ? "#ff7a9f" : "#ffc53d"}
-      stroke="#160b1f"
+      stroke="#0d0e1f"
       strokeWidth="5"
       paintOrder="stroke"
       aria-hidden="true"

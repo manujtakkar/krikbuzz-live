@@ -12,11 +12,43 @@ export function dayText(date: string | number): string {
 export const timeText = (at: number) =>
   new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+/** Colours that fans know from the shirts, light enough for dark letters. */
+const SHIRTS: Record<string, string> = {
+  India: "#5aa9ff",
+  Australia: "#ffd23f",
+  England: "#b4c8f5",
+  Pakistan: "#4fcf8b",
+  "South Africa": "#63d3a0",
+  "New Zealand": "#cfd6e6",
+  "West Indies": "#f08a9b",
+  "Sri Lanka": "#ffbe5c",
+  Bangladesh: "#5fd27a",
+  Afghanistan: "#6fa8f5",
+  Ireland: "#7fe08a",
+  Zimbabwe: "#ff9b85",
+  Scotland: "#b3a4ff",
+  Netherlands: "#ffa24d",
+  Nepal: "#ff8fa6",
+  "Chennai Super Kings": "#ffd84a",
+  "Mumbai Indians": "#6cb2ff",
+  "Royal Challengers Bengaluru": "#ff8a80",
+  "Kolkata Knight Riders": "#bda2ff",
+  "Delhi Capitals": "#7fa8ff",
+  "Punjab Kings": "#ff9c9c",
+  "Rajasthan Royals": "#ff9fd0",
+  "Sunrisers Hyderabad": "#ffa45c",
+  "Gujarat Titans": "#8fb3d9",
+  "Lucknow Super Giants": "#7fdcef",
+};
+/** For everybody else. These sit well next to each other on the dark page. */
+const PALETTE = ["#8fb8ff", "#ffb27a", "#7fdcc4", "#ffd57a", "#c3aeff", "#ff9fb2", "#8fd9f2", "#b9dd84"];
+
 /** The same colour for a team on every page. We draw our own badges, because the real ones are protected. */
-export function colorOf(name: string): string {
+export function colorOf(team: string): string {
+  const name = team.replace(/ Women$/, "");
   let hash = 7;
-  for (const letter of name.replace(/ Women$/, "")) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
-  return `hsl(${hash % 360} 78% 72%)`;
+  for (const letter of name) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
+  return SHIRTS[name] ?? PALETTE[hash % PALETTE.length]!;
 }
 const initials = (name: string) => {
   const words = name.replace(/ Women$/, "").split(/[\s-]+/);
@@ -80,7 +112,7 @@ export function Choice<T extends string | null>(props: {
           key={id}
           aria-pressed={id === value}
           onClick={() => onChange(id)}
-          className={`min-h-11 shrink-0 rounded-full bg-pitch px-4 text-sm font-bold text-dust hover:text-chalk focus-visible:-outline-offset-3 ${isQuiet ? "aria-pressed:bg-chalk aria-pressed:text-night" : "aria-pressed:bg-ball aria-pressed:text-night"}`}
+          className={`min-h-11 shrink-0 rounded-full bg-pitch px-4 text-sm font-bold text-dust hover:text-chalk focus-visible:-outline-offset-3 ${isQuiet ? "aria-pressed:bg-board aria-pressed:text-chalk aria-pressed:ring-1 aria-pressed:ring-dust aria-pressed:ring-inset" : "aria-pressed:bg-chalk aria-pressed:text-night"}`}
         >
           {name}
         </button>

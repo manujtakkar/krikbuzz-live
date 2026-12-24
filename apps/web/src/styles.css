@@ -7,16 +7,20 @@
 @import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/archivo/wdth-italic.css";
 
-/* A day-night match with a pink ball: sunset plum, floodlight amber, and the colour of the batting side. */
+/*
+ * A day-night match with a pink ball. The page is the blue hour, so the warm stadium stands out against it.
+ * Each colour has one meaning: pink is live or the main action, amber is the number that matters, and chalk
+ * is what is chosen. Orange and blue belong to the two teams.
+ */
 @theme {
-  --color-night: #160b1f;
-  --color-pitch: #241230;
-  --color-board: #3b1c49;
-  --color-board-dark: #2a1436;
-  --color-plate: #1b0d26;
-  --color-line: #5f3b68;
+  --color-night: #0d0e1f;
+  --color-pitch: #181b3b;
+  --color-board: #282c5c;
+  --color-board-dark: #1a1d40;
+  --color-plate: #0f1126;
+  --color-line: #4b4f80;
   --color-chalk: #fff6ea;
-  --color-dust: #d3bcd2;
+  --color-dust: #b5b8da;
   --color-lamp: #ffc53d;
   --color-ball: #ff4d7e;
   --color-cherry: #c4154e;
@@ -40,7 +44,7 @@
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
   body {
-    background: linear-gradient(#3d1a56, #7a2a62 40%, var(--color-night)) no-repeat var(--color-night);
+    background: linear-gradient(#222553, #7a2a62 40%, var(--color-night)) no-repeat var(--color-night);
     color: var(--color-chalk);
     -webkit-tap-highlight-color: transparent;
   }
@@ -84,7 +88,7 @@
   inset: 0;
   overflow: hidden;
   border-radius: 0.09em;
-  background: linear-gradient(#34203f, #1b0d26 49%, #2c1a37 51%, #180b22);
+  background: linear-gradient(#232540, #0f1126 49%, #1c1e38 51%, #0d0f21);
   text-align: center;
   backface-visibility: hidden;
 }
@@ -161,7 +165,7 @@
   color: var(--color-chalk);
 }
 .dialog::backdrop {
-  background: #160b1fcc;
+  background: #0d0e1fcc;
 }
 .field {
   width: 100%;

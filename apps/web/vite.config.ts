@@ -22,8 +22,8 @@ export default defineConfig({
         name: "Krikbuzz Live",
         short_name: "Krikbuzz",
         description: "Live ball-by-ball T20 scores, predictions and chat",
-        theme_color: "#160b1f",
-        background_color: "#160b1f",
+        theme_color: "#0d0e1f",
+        background_color: "#0d0e1f",
         display: "standalone",
         start_url: "/",
         icons: [

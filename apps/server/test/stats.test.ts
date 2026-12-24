@@ -15,7 +15,7 @@ import {
 } from "@krikbuzz/shared";
 import { sourceOf } from "../src/services/ballSources";
 import { StatsImporter } from "../src/stats/importer";
-import { ratePlayers, rateTeams, type RatedGame } from "../src/stats/ratings";
+import { nationStart, ratePlayers, rateTeams, type RatedGame } from "../src/stats/ratings";
 import { readSheet } from "../src/stats/sheet";
 import { request, startTestApp, type TestApp } from "./helpers";
 
@@ -289,6 +289,17 @@ describe("the form rankings", () => {
       return after - teams.get(winner)!.rating;
     };
     expect(change("B")).toBeGreaterThan(change("A"));
+  });
+
+  it("do not lift a small nation that only beats other small ones above the big ones", () => {
+    const games = [...Array(24).keys()].map((index) =>
+      index % 2
+        ? game(index, "Uganda", "Rwanda", "Uganda")
+        : game(index, "India", "England", index % 4 ? "India" : "England"),
+    );
+    const { teams } = rateTeams(games, nationStart);
+    expect(teams.get("England")!.rating).toBeGreaterThan(teams.get("Uganda")!.rating);
+    expect(nationStart("India Women")).toBe(nationStart("India"));
   });
 
   it("put more runs, faster runs and newer runs first, and leave out who has hardly played", () => {

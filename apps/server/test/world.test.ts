@@ -115,6 +115,27 @@ describe("scores of real matches", () => {
     });
   });
 
+  it("in the short list have the right order and format, whatever the provider says", async () => {
+    const result = (t1s: string, t2s: string, status: string) => ({
+      ...fixture,
+      ...{ ms: "result", dateTimeGMT: "2026-12-23T04:30:00", matchType: "t20", t1s, t2s, status },
+    });
+    const first = async (entry: object) => {
+      await app.database.db.delete(cricketAnswers);
+      const [match] = (await start({ currentMatches: [], cricScore: [entry] }).world.get(NOON)).matches;
+      return [match!.teams[0]!.name, match!.format];
+    };
+    expect(await first(result("169/5 (16.3)", "168/8 (20)", "India won by 5 wkts"))).toEqual([
+      "Sri Lanka",
+      "T20",
+    ]);
+    expect(await first(result("69/10 (22.3)", "279/6 (50)", "Sri Lanka won by 210 runs"))).toEqual([
+      "Sri Lanka",
+      "One-day",
+    ]);
+    expect(await first(result("171/6 (20)", "160/9 (20)", "India won by 11 runs"))).toEqual(["India", "T20"]);
+  });
+
   it("give the second innings to the other side when the provider names one side twice", async () => {
     const score = live.score.map((each) => ({ ...each, inning: "Northland Inning 1" }));
     const { world } = start({ ...LISTS, currentMatches: [{ ...live, score }] });

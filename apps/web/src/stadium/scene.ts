@@ -19,7 +19,7 @@ import { createFigure, moveFigure, type Figure } from "./figures";
 export const VIEWS = ["tv", "bowler", "batter", "drone", "auto"] as const;
 export type CameraView = (typeof VIEWS)[number];
 
-const INK = "#160b1f";
+const INK = "#0d0e1f";
 const LAMP = "#ffc53d";
 const PINK = "#ff4d7e";
 

@@ -140,7 +140,7 @@ function TabBar(props: { current: Tab; unread: number; onChange(tab: Tab): void 
             aria-controls="panel"
             tabIndex={tab === current ? 0 : -1}
             onClick={() => onChange(tab)}
-            className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 pb-0.5 text-[0.7rem] font-semibold text-dust [font-stretch:88%] transition-colors hover:text-chalk aria-selected:bg-ball aria-selected:text-night sideways:min-h-10 lg:min-h-14 lg:rounded-xl lg:text-xs"
+            className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 pb-0.5 text-[0.7rem] font-semibold text-dust [font-stretch:88%] transition-colors hover:text-chalk aria-selected:bg-board aria-selected:text-chalk aria-selected:shadow-[inset_0_3px_0_var(--color-ball)] lg:aria-selected:shadow-[inset_0_-3px_0_var(--color-ball)] sideways:min-h-10 lg:min-h-14 lg:rounded-xl lg:text-xs"
           >
             <svg
               viewBox="0 0 20 20"
