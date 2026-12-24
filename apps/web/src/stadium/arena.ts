@@ -53,13 +53,22 @@ void main() {
   gl_FragColor = vec4(isHead ? mix(vColor, vec3(0.62, 0.42, 0.32), 0.7) : vColor, vAlpha);
 }`;
 
+interface ScreenLines {
+  team: string;
+  score: string;
+  note: string;
+  color: string;
+}
+
 export interface Arena {
   group: THREE.Group;
   uniforms: Record<"uNight" | "uTime" | "uCheer" | "uScale", { value: number }>;
   /** Writes on the boards around the rope. */
   setBoards(text: string, background: string, ink: string): void;
   /** Writes on the big screen above the far stand. */
-  setScreen(lines: { team: string; score: string; note: string; color: string }): void;
+  setScreen(lines: ScreenLines): void;
+  /** Folds the plates of the big screen a little further. */
+  turnScreen(seconds: number): void;
   boards: THREE.Texture;
 }
 
@@ -105,11 +114,11 @@ export function createArena(crowdColors: [string, string], people: number): Aren
     new THREE.PlaneGeometry(11.5, 4.5),
     new THREE.MeshBasicMaterial({ map: screen.texture }),
   );
-  display.position.set(0, 9.7, -20.8);
+  display.position.set(0, 9.2, -20.8);
   display.rotation.x = 0.1;
   const steel = new THREE.MeshLambertMaterial({ color: "#2a1230" });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(12.1, 5.1, 0.5), steel);
-  frame.position.set(0, 9.7, -21.15);
+  frame.position.set(0, 9.2, -21.15);
   frame.rotation.x = 0.1;
   group.add(display, frame);
   for (const x of [-4, 4]) {
@@ -118,6 +127,8 @@ export function createArena(crowdColors: [string, string], people: number): Aren
     group.add(post);
   }
 
+  let shown: ScreenLines = { team: "", score: "", note: "", color: "#1b0a26" };
+  let turn = { before: "", share: 1 };
   return {
     group,
     uniforms,
@@ -134,31 +145,78 @@ export function createArena(crowdColors: [string, string], people: number): Aren
       for (let i = 0; i < count; i++) c.fillText(text, (i * 2048) / count + 45, 34);
       texture.needsUpdate = true;
     },
-    setScreen({ team, score, note, color }) {
-      const { context: c, texture } = screen;
-      c.fillStyle = "#1b0a26";
-      c.fillRect(0, 0, 768, 300);
-      c.fillStyle = color;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(270, 0);
-      c.lineTo(200, 300);
-      c.lineTo(0, 300);
-      c.fill();
-      c.textBaseline = "middle";
-      c.fillStyle = "#1b0a26";
-      c.font = "italic 900 92px 'Archivo Variable', sans-serif";
-      c.fillText(team, 18, 152, 200);
-      c.fillStyle = "#fff6ea";
-      c.font = "italic 900 150px 'Archivo Variable', sans-serif";
-      c.fillText(score, 290, 118, 450);
-      c.fillStyle = color;
-      c.font = "700 46px 'Archivo Variable', sans-serif";
-      c.fillText(note, 262, 240, 480);
-      texture.needsUpdate = true;
+    setScreen(lines) {
+      if (lines.score !== shown.score) turn = { before: shown.score, share: 0 };
+      shown = lines;
+      drawScreen(screen, shown, turn.before, turn.share);
+    },
+    turnScreen(seconds) {
+      if (turn.share === 1) return;
+      turn.share = Math.min(1, turn.share + seconds / 0.78);
+      drawScreen(screen, shown, turn.before, turn.share);
     },
   };
 }
+
+function drawScreen({ context: c, texture }: Painting, lines: ScreenLines, before: string, share: number) {
+  c.fillStyle = "#1b0a26";
+  c.fillRect(0, 0, 768, 300);
+  c.fillStyle = lines.color;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(270, 0);
+  c.lineTo(200, 300);
+  c.lineTo(0, 300);
+  c.fill();
+  c.textBaseline = "middle";
+  c.fillStyle = "#1b0a26";
+  c.font = "italic 900 92px 'Archivo Variable', sans-serif";
+  c.fillText(lines.team, 18, 152, 200);
+  c.fillStyle = lines.color;
+  c.font = "700 46px 'Archivo Variable', sans-serif";
+  c.fillText(lines.note, 262, 240, 480);
+  let x = 284;
+  [...lines.score].forEach((sign, index) => {
+    if (sign === "/") {
+      c.fillStyle = "#fff6ea";
+      c.font = "900 90px 'Archivo Variable', sans-serif";
+      c.fillText(sign, x + 2, 104);
+      x += 44;
+    } else {
+      drawPlate(c, x, sign, before[index] ?? " ", share);
+      x += 92;
+    }
+  });
+  texture.needsUpdate = true;
+}
+
+/** The lower half of the old plate folds up over the upper half, with the new digit on its back. */
+function drawPlate(c: CanvasRenderingContext2D, x: number, now: string, before: string, share: number) {
+  const [middle, half] = [104, 72];
+  const drawHalf = (digit: string, side: -1 | 1, height: number) => {
+    c.save();
+    c.translate(x, middle);
+    c.scale(1, height);
+    c.beginPath();
+    c.rect(0, side === 1 ? 2 : -half, 86, half - 2);
+    c.clip();
+    c.fillStyle = side === 1 ? "#3d254a" : "#4a2f58";
+    c.fillRect(0, -half, 86, half * 2);
+    c.fillStyle = "#fff6ea";
+    c.font = "850 132px 'Archivo Variable', sans-serif";
+    c.textAlign = "center";
+    c.fillText(digit, 43, 8);
+    c.restore();
+  };
+  // 1 lies on the lower half, 0 points at the crowd, and -1 lies on the upper half.
+  const leaf = now === before ? -1 : Math.cos(share * share * Math.PI);
+  drawHalf(leaf > -1 ? before : now, -1, 1);
+  drawHalf(now, 1, 1);
+  if (leaf > 0) drawHalf(before, 1, leaf);
+  else if (leaf > -1) drawHalf(now, -1, -leaf);
+}
+
+type Painting = ReturnType<typeof paint>;
 
 function paint(width: number, height: number) {
   const canvas = document.createElement("canvas");

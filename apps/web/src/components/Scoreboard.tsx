@@ -12,6 +12,7 @@ import { MATCH } from "../lib/currentMatch";
 import { teamColor, timeOf } from "../lib/match";
 import type { ConnectionStatus, FeedView } from "../lib/matchFeed";
 import { BallChip } from "./BallChip";
+import { Plates } from "./Plates";
 import { WinMeter } from "./WinMeter";
 
 /** Always visible: everything a fan needs at a glance. */
@@ -111,19 +112,10 @@ function Score({ runs, wickets }: { runs: number; wickets: number }) {
       <span className="sr-only">
         {runs} for {wickets}
       </span>
-      <span aria-hidden="true" data-part="digits" className="flex w-fit items-baseline">
-        {[...String(runs)].map((digit, index) => (
-          // The key includes the digit, so a changed plate is replaced and drops into place.
-          <span key={`${index}-${digit}`} className="digit roll-in">
-            {digit}
-          </span>
-        ))}
-        <span className="loud px-[0.04em] text-[0.62em] opacity-70">/</span>
-        {[...String(wickets)].map((digit, index) => (
-          <span key={`${index}-${digit}`} className="digit roll-in">
-            {digit}
-          </span>
-        ))}
+      <span aria-hidden="true" data-part="digits" className="mt-1 flex w-fit items-center">
+        <Plates value={String(runs)} />
+        <span className="loud px-[0.05em] text-[0.62em] opacity-70">/</span>
+        <Plates value={String(wickets)} />
       </span>
     </p>
   );
@@ -133,7 +125,10 @@ function Stat({ name, value }: { name: string; value: string }) {
   return (
     <>
       <dt>{name}</dt>
-      <dd className="text-right font-extrabold">{value}</dd>
+      <dd className="text-right font-extrabold">
+        <span className="sr-only">{value}</span>
+        <Plates value={value} />
+      </dd>
     </>
   );
 }

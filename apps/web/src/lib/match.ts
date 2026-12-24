@@ -79,7 +79,8 @@ export function screenLines(state: MatchState) {
   const chase = chaseEquation(state);
   return {
     team: getTeam(innings.battingTeamId).code,
-    score: `${innings.runs}/${innings.wickets}`,
+    // Always three plates for the runs, blank ones first, as on a real board.
+    score: `${String(innings.runs).padStart(3)}/${innings.wickets}`,
     note: chase ? `Need ${chase.runs} from ${chase.balls}` : `Overs ${formatOvers(innings.legalBalls)}`,
     color: teamColor(innings.battingTeamId),
   };

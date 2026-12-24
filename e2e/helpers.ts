@@ -37,3 +37,10 @@ export async function adminHeaders(request: APIRequestContext) {
   const { token } = await (await request.post("/api/auth/login", { data: admin })).json();
   return { authorization: `Bearer ${token}` };
 }
+
+/** Bowls a real ball with this outcome, which every open page then gets live. */
+export async function bowl(request: APIRequestContext, outcome: string) {
+  const headers = await adminHeaders(request);
+  const response = await request.post("/api/matches/demo/simulate", { headers, data: { outcome } });
+  expect(response.ok()).toBe(true);
+}

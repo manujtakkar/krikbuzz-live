@@ -269,6 +269,7 @@ export class StadiumScene {
     this.cheer = Math.max(0, this.cheer - seconds * 0.4);
     uniforms.uCheer.value = Math.min(1, this.cheer);
     boards.offset.x = (now / 60_000) % 1;
+    this.arena.turnScreen(seconds);
     this.sparkUniforms.uAge.value += seconds;
 
     const time = now - this.startedAt;

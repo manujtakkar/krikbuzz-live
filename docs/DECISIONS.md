@@ -145,6 +145,7 @@ Choices made where the brief left room, and what each one costs.
 
 - **The theme is a match that starts at sunset and ends under floodlights.** The owner found the green design too plain and asked for one that people remember. Green is now only the grass, and the scoreboard wears the colour of the side that bats.
 - **The stadium uses three.js, although we wanted no heavy libraries.** Writing WebGL by hand would be more code than anyone could explain in a walkthrough. The effects still use no library. The 3D part is a file of its own, which is loaded after the score and is not part of the offline app.
+- **The score is on folding plates, as on the old boards at the ground.** Only the plates whose digit changes fold. The new score is in the page at once for screen readers, and with reduced motion the plates change without folding.
 - **The stadium has no downloaded models or pictures.** Stands, players, crowd and sky are shapes and short shaders in `stadium/`.
 - **The flat ground stayed.** Devices without a graphics chip, without WebGL or with reduced motion get it. When frames come too slowly, the stadium first draws fewer pixels, and then gives way to the flat ground. A fan can also choose it.
 - **Both grounds use the same positions** from `lib/ground.ts`, so they can never disagree about where a ball went.

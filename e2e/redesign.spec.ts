@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { WorldScores } from "@krikbuzz/shared";
-import { openLive, openTab } from "./helpers";
+import { bowl, openLive, openTab } from "./helpers";
 
 test("a player's card turns over, and shows this match", async ({ page }) => {
   await openLive(page);
@@ -67,4 +67,27 @@ test("real matches are listed by league when the server has them, and not otherw
   await expect(dialog).toContainText("171/6 (20)");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test("a changed digit folds over on its plate, with the old digit on the front", async ({
+  page,
+  request,
+}) => {
+  await openLive(page);
+  const board = () =>
+    page.evaluate(() => {
+      const digits = document.querySelector('[data-part="digits"]')!;
+      const read = (part: string) =>
+        [...digits.querySelectorAll(`.plate-leaf > ${part}`)].map((half) => half.textContent);
+      const spoken = digits.previousElementSibling!.textContent!;
+      return { spoken, front: read(".plate-lower"), back: read(".plate-upper") };
+    });
+  const before = await board();
+  expect(before.back.join("")).toBe(before.spoken.replace(" for ", ""));
+  await bowl(request, "1");
+  await expect.poll(async () => (await board()).spoken).not.toBe(before.spoken);
+  const { spoken, front, back } = await board();
+  expect(back.join("")).toBe(spoken.replace(" for ", ""));
+  const ones = spoken.split(" for ")[0]!.length - 1;
+  expect(front[ones]).not.toBe(back[ones]);
 });

@@ -1,19 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { adminHeaders, openLive, openTab, seqs, status } from "./helpers";
+import { bowl, openLive, openTab, seqs, status } from "./helpers";
 
 // One after another, because every test sees the balls that the others bowl.
 test.describe.configure({ mode: "default" });
 
 const canvas = (page: Page) => page.getByTestId("effects");
 const effectsSwitch = (page: Page) => page.getByRole("switch", { name: "Match effects" });
-
-/** Bowls a real ball with this outcome, which every open page then gets live. */
-async function bowl(request: APIRequestContext, outcome: string) {
-  const headers = await adminHeaders(request);
-  const response = await request.post("/api/matches/demo/simulate", { headers, data: { outcome } });
-  expect(response.ok()).toBe(true);
-}
 
 /** The part of the screen that has something drawn on it now, or null. */
 const drawnArea = (page: Page) =>
