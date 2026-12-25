@@ -10,6 +10,7 @@ import {
   seqs,
   signUp,
   status,
+  openMenu,
 } from "./helpers";
 
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Players", "Ask"];
@@ -247,10 +248,11 @@ test("shows the last ball in words without scrolling, in Hindi too, and remember
   const [english, hindi] = ["English", "Hindi"].map((name) =>
     page.getByRole("button", { name: `Show commentary in ${name}` }),
   ) as [Locator, Locator];
-  await expect(english).toHaveAttribute("aria-pressed", "true");
+  // One button, which always offers the other language.
+  await expect(english).toHaveCount(0);
   await hindi.click();
-  await expect(hindi).toHaveAttribute("aria-pressed", "true");
-  await expect(english).toHaveAttribute("aria-pressed", "false");
+  await expect(english).toBeVisible();
+  await expect(hindi).toHaveCount(0);
   await expect(rows(page).first().locator('[lang="hi"]')).toHaveText(/[\u0900-\u097F]/);
   await expect(caption).toHaveText(/[\u0900-\u097F]/);
   // The room that common phones have left between the bars of their browsers.
@@ -588,13 +590,16 @@ test("wicket alerts are for one match, and the others keep theirs", async ({ pag
   const isSubscribed = () => page.evaluate(() => localStorage.getItem("subscribed") !== null);
 
   await openLive(page, "/m/ind-sa-2024");
+  await openMenu(page);
   await toggle(true);
   await page.goto("/");
+  await openMenu(page);
   await expect(alerts).toHaveAttribute("aria-pressed", "false");
   await toggle(true);
   await toggle(false);
   expect(await isSubscribed(), "the other match has lost its alerts").toBe(true);
   await page.goto("/m/ind-sa-2024");
+  await openMenu(page);
   await expect(alerts).toHaveAttribute("aria-pressed", "true");
   await toggle(false);
   expect(await isSubscribed()).toBe(false);
@@ -611,6 +616,7 @@ test("an iPhone is told to install the app first, because Apple allows alerts on
   });
   await page.route("**/api/push/config", (route) => route.fulfill({ json: { publicKey: "a-key" } }));
   await openLive(page);
+  await openMenu(page);
   await page.getByRole("button", { name: "Wicket alerts" }).click();
   const steps = page.getByRole("dialog", { name: "Wicket alerts on an iPhone" });
   await expect(steps.getByRole("listitem")).toHaveCount(3);

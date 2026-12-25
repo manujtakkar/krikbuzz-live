@@ -191,3 +191,15 @@ Choices made where the brief left room, and what each one costs.
 - **Players are matched by the identifier of Cricsheet, never by name.** Scorecards from CricketData have no such identifier, so their names are not links.
 - **No official badges or photos.** Teams have a badge that we draw, with a colour made from the name.
 - **Known gaps:** Cricsheet leaves out most matches of Afghanistan, so some totals are below the official ones and the player page says so. For example, the 122 of Virat Kohli is missing. It also lists players with initials, such as "V Kohli". The search accepts "virat kohli" by the surname and the first letter.
+
+## Watching
+
+- **We never relay a broadcast.** The live pictures of a match belong to its broadcaster. A match page shows YouTube's own player when an admin has added an official stream, and otherwise links to the services that hold rights in India. The server asks YouTube for the title and the channel, and refuses a video that may not be shown on other pages. Nothing is loaded from YouTube before a fan presses play.
+- **The full screen is the page, not an element,** so the match effects still lie over it. An iPhone has no full screen for pages, so there the page turns the picture by a quarter itself.
+- **"9D" is what a phone can really do:** turn it to look around, the sound of the crowd, and a knock when the bat meets the ball. "VR" draws one picture for each eye, for a headset that holds a phone. Both keep to one seat, because a camera that moves by itself makes people sick, and VR has no shaking picture.
+- **Controls that a fan needs once are in a menu:** effects, alerts and logging out. The ground keeps the sound, the camera and the full screen.
+
+## Commentary and Ask
+
+- **True is not enough.** Many AI lines were correct and dull, such as "plays a miss" or "bowls, plays and results in a dot ball". The check now also refuses what reads like a report. It works on stored lines too, so a template takes their place at once, until the model has written a better one.
+- **Ask reads real matches only where the match has no answer,** or where the question names a league or a career. The rules find the league, the player and the thing, the model may only choose a function, and every number is counted in the database. Players of the demo match are made up, so a question with one of their names is never answered with a real person.

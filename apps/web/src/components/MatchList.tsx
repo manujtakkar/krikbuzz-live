@@ -12,7 +12,7 @@ const DOORS = [
   { href: "/stats", name: "Stats", icon: "M4.500 16.500v-5M10 16.500v-13M15.500 16.500v-8" },
 ];
 const DOOR =
-  "grid h-11 w-16 place-content-center justify-items-center rounded-xl bg-board text-xs font-semibold hover:bg-line focus-visible:-outline-offset-3 sideways:h-10";
+  "grid h-11 w-15 place-content-center justify-items-center gap-0.5 rounded-xl text-xs font-semibold text-dust hover:bg-board hover:text-chalk focus-visible:-outline-offset-3 sideways:h-10";
 
 /** Every match with its score, always in sight. A link opens the page of that match. */
 export function MatchList(props: { feed: Feed; isOffline: boolean; className?: string }) {
@@ -25,7 +25,7 @@ export function MatchList(props: { feed: Feed; isOffline: boolean; className?: s
   return (
     <nav aria-label="Matches" className={className}>
       {/* `relative` keeps the text for screen readers inside. Without it the whole page could scroll sideways. */}
-      <ul className="relative flex gap-1.5 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] sideways:px-0 lg:px-0">
+      <ul className="relative flex gap-1 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] sideways:px-0 lg:px-0">
         {DOORS.map(({ href, name, icon }) => (
           <li key={href} className="shrink-0">
             <a href={href} className={DOOR}>

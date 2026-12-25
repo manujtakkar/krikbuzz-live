@@ -16,12 +16,18 @@ import {
 import { createArena, SIZE, type Arena } from "./arena";
 import { createFigure, moveFigure, type Figure } from "./figures";
 
-export const VIEWS = ["tv", "bowler", "batter", "drone", "auto"] as const;
+export const VIEWS = ["tv", "bowler", "batter", "drone", "auto", "free"] as const;
 export type CameraView = (typeof VIEWS)[number];
 
 const INK = "#0d0e1f";
 const LAMP = "#ffc53d";
 const PINK = "#ff4d7e";
+
+const UP = new THREE.Vector3(0, 1, 0);
+/** A phone reports how it lies on a table. This turns that into how somebody looks through it. */
+const THROUGH_THE_SCREEN = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
+/** Between the eyes. A little more than in real life, because the players are far away. */
+const EYES_APART = 0.14;
 
 /** From the distances of `lib/ground` to the 3D world, where the far side has a negative z. */
 const toWorld = ({ x, z, h }: Place) => new THREE.Vector3(x * SIZE, h * SIZE + 0.1, -z * SIZE);
@@ -82,6 +88,16 @@ export class StadiumScene {
   private view: CameraView = "tv";
   private turn = 0;
   private readonly lean = new THREE.Vector2();
+  /** Where the fan has put the camera that they steer: around the ground, up, and away from it. */
+  private readonly orbit = { around: 0.5, up: 0.5, far: 24 };
+  /** In 9D and in a headset the fan looks around from one seat, with the phone or with a finger. */
+  private isLookingAround = false;
+  private readonly glance = { x: 0, y: 0 };
+  private head: THREE.Quaternion | null = null;
+  /** The way the phone pointed at first. That is the way to the pitch. */
+  private headStart: number | null = null;
+  private stereo: THREE.StereoCamera | null = null;
+  private shake = 0;
   private readonly look = new THREE.Vector3(0, 0.5, 0);
   private readonly spot = new THREE.Vector3(-14, 22, 40);
   private frame = 0;
@@ -204,11 +220,53 @@ export class StadiumScene {
   setView(view: CameraView): void {
     this.view = view;
     this.turn = 0;
+    this.glance.x = this.glance.y = 0;
+    this.headStart = null;
   }
 
-  /** Turns the camera around the ground, after a drag to the side. */
-  drag(pixels: number): void {
-    this.turn -= pixels * 0.005;
+  /** "9d" looks around from a seat, and "vr" does it with a picture for each eye. */
+  setMode(mode: "3d" | "9d" | "vr"): void {
+    this.isLookingAround = mode !== "3d";
+    this.arena.uniforms.uInside.value = this.isLookingAround ? 1 : 0;
+    this.glance.x = this.glance.y = 0;
+    this.head = this.headStart = null;
+    this.stereo = mode === "vr" ? new THREE.StereoCamera() : null;
+    if (this.stereo) {
+      this.stereo.aspect = 0.5;
+      this.stereo.eyeSep = EYES_APART;
+    }
+    this.renderer.setScissorTest(mode === "vr");
+    this.resize(this.size);
+  }
+
+  /** The angles of the phone, in degrees, and how far its picture is turned from the way it is built. */
+  turnHead(
+    { alpha, beta, gamma }: { alpha: number; beta: number; gamma: number },
+    screenAngle: number,
+  ): void {
+    const rad = THREE.MathUtils.degToRad;
+    const next = new THREE.Quaternion()
+      .setFromEuler(new THREE.Euler(rad(beta), rad(alpha), -rad(gamma), "YXZ"))
+      .multiply(THROUGH_THE_SCREEN)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -rad(screenAngle)));
+    if (this.head) this.head.slerp(next, 0.4);
+    else this.head = next;
+  }
+
+  /** A drag turns the camera around the ground. The free camera also goes up and down, and 9D looks around. */
+  drag(x: number, y: number): void {
+    if (this.isLookingAround) {
+      this.glance.x += x * 0.004;
+      this.glance.y = THREE.MathUtils.clamp(this.glance.y + y * 0.004, -0.9, 0.9);
+    } else if (this.view === "free") {
+      this.orbit.around -= x * 0.006;
+      this.orbit.up = THREE.MathUtils.clamp(this.orbit.up + y * 0.005, 0.06, 1.45);
+    } else this.turn -= x * 0.005;
+  }
+
+  /** Above 1 comes closer. Only the free camera does it. */
+  zoom(by: number): void {
+    this.orbit.far = THREE.MathUtils.clamp(this.orbit.far / by, 5, 34);
   }
 
   /** The camera leans a little towards the pointer. Both values go from -1 to 1. */
@@ -222,6 +280,7 @@ export class StadiumScene {
     const { width, height, right, bottom } = size;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, SHARPNESS[this.sharpness]!));
     this.renderer.setSize(width, height, false);
+    this.renderer.setViewport(0, 0, width, height);
     this.camera.aspect = width / height;
     this.camera.setViewOffset(width, height, right / 2, bottom / 2, width, height);
     this.camera.updateProjectionMatrix();
@@ -275,8 +334,25 @@ export class StadiumScene {
     const time = now - this.startedAt;
     if (this.play && this.moves) this.movePlay(this.play, this.moves, time, seconds);
     this.moveCamera(time, now, seconds);
-    this.renderer.render(this.scene, this.camera);
+    this.render();
   };
+
+  private render(): void {
+    const { renderer, scene, camera, stereo } = this;
+    const { width, height } = this.size;
+    if (!stereo) return renderer.render(scene, camera);
+    camera.updateMatrixWorld();
+    stereo.update(camera);
+    const half = width / 2;
+    for (const [eye, x] of [
+      [stereo.cameraL, 0],
+      [stereo.cameraR, half],
+    ] as const) {
+      renderer.setViewport(x, 0, half, height);
+      renderer.setScissor(x, 0, half, height);
+      renderer.render(scene, eye);
+    }
+  }
 
   private movePlay(play: Play, moves: NonNullable<typeof this.moves>, time: number, seconds: number): void {
     const { bowler, batter, partner } = this.players;
@@ -328,6 +404,8 @@ export class StadiumScene {
   private celebrate(play: Play, end: number): void {
     const { moment } = play;
     this.cheer = moment === "six" ? 2 : 1.5;
+    // Not in a headset, where a picture that shakes by itself makes people sick.
+    if (this.isLookingAround && !this.stereo) this.shake = 1;
     if (moment === "six") this.arena.setBoards("SIX!  MAXIMUM", LAMP, INK);
     if (moment === "four") this.arena.setBoards("FOUR!", "#fff6ea", INK);
     if (moment === "out") this.arena.setBoards("WICKET!", PINK, INK);
@@ -370,13 +448,24 @@ export class StadiumScene {
       spot.set(Math.sin(angle) * 19, 17, Math.cos(angle) * 19);
       look.set(0, 0, 0);
       zoom = 46;
+    } else if (view === "free") {
+      const { around, up, far } = this.orbit;
+      spot.setFromSphericalCoords(far, Math.PI / 2 - up, around);
+      spot.y += 0.8;
+      look.set(0, 0.8, 0);
+      zoom = 46;
     } else {
-      spot.set(Math.sin(now / 9_000) * 1.8, 7.6, isNarrow ? 30 : 25);
-      look.set(0, 5.4, -10);
+      // A phone held sideways is so wide that the ground would be small from the usual place.
+      const isWide = this.size.width / this.size.height > 1.9;
+      spot.set(Math.sin(now / 9_000) * 1.8, isWide ? 7 : 7.6, isNarrow ? 30 : isWide ? 20 : 25);
+      look.set(0, isWide ? 4 : 5.4, -10);
       zoom = 47;
+      // The best seat to look around from: the front row, straight behind the bowler.
+      if (this.isLookingAround) spot.set(0, 3.4, SIZE * 1.02);
     }
+    if (this.isLookingAround) return this.lookAround(spot, look, seconds);
     // While the ball is on its way, the camera follows it.
-    if (play && isFollowing) {
+    if (play && isFollowing && view !== "free") {
       const ball = this.ball.position;
       look.lerp(ball, view === "batter" || view === "bowler" ? 0.5 : 0.35);
       if (view === "tv") {
@@ -397,6 +486,38 @@ export class StadiumScene {
     if (Math.abs(this.camera.fov - zoom) > 0.05) {
       this.camera.fov += (zoom - this.camera.fov) * ease;
       this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** From one seat, which does not move. The fan decides where to look. */
+  private lookAround(spot: THREE.Vector3, look: THREE.Vector3, seconds: number): void {
+    const { camera, head, glance } = this;
+    this.shake = Math.max(0, this.shake - seconds * 1.6);
+    this.spot.lerp(spot, 1 - Math.exp(-seconds * 3));
+    this.look.copy(look);
+    camera.position.copy(this.spot);
+    if (this.shake > 0) {
+      const push = this.shake * this.shake * 0.16;
+      camera.position.x += (Math.random() - 0.5) * push;
+      camera.position.y += (Math.random() - 0.5) * push;
+    }
+    if (head) {
+      const way = look.clone().sub(spot);
+      const phone = new THREE.Vector3(0, 0, -1).applyQuaternion(head);
+      this.headStart ??= Math.atan2(-phone.x, -phone.z);
+      const toPitch = Math.atan2(-way.x, -way.z) - this.headStart + glance.x;
+      camera.quaternion.setFromAxisAngle(UP, toPitch).multiply(head);
+    } else {
+      // From the stand the ground lies a little lower than where the television camera looks.
+      camera.lookAt(look.setY(Math.min(look.y, 1.6)));
+      camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, glance.x));
+      camera.rotateX(glance.y);
+    }
+    // Wide enough to feel as if one were there.
+    const zoom = this.stereo ? 78 : 62;
+    if (Math.abs(camera.fov - zoom) > 0.05) {
+      camera.fov += (zoom - camera.fov) * (1 - Math.exp(-seconds * 4));
+      camera.updateProjectionMatrix();
     }
   }
 

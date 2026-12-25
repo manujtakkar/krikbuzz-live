@@ -208,7 +208,17 @@ Asked for by the owner on 24 December: real scores, leagues, player statistics, 
 - [x] Matches, results, fixtures, scorecards and points tables from CricketData, within its daily limit.
 - [x] Players, teams, search, comparison, leaders and form rankings from Cricsheet.
 - [x] A bowler camera and an automatic camera in the stadium.
-- [ ] Ask answers questions about this data.
+- [x] Ask answers questions about this data.
+
+## Phase 15: Watching
+
+Asked for by the owner on 25 December: a cleaner page, a full screen sideways in 3D and "9D", and live video.
+
+- [x] A menu, fewer boxes over the ground, and a calmer list of balls.
+- [x] Full screen with six cameras, 9D and VR. The turning of the phone is tested with simulated sensor values.
+- [x] An official YouTube stream on the page of a real match, and links to the services with the rights.
+- [x] Commentary that reads like a report is refused.
+- [ ] 9D and VR on a real phone, and a real stream added by the owner.
 
 ## Not verified
 

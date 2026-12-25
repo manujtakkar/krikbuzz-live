@@ -8,6 +8,7 @@ import type { RateLimiter } from "../infra/rateLimiter";
 import { answerQuestion } from "../services/ask";
 import { getSummaries } from "../services/inningsSummary";
 import { requireMatch } from "../services/matches";
+import type { StatsService } from "../stats/service";
 import { userOf, type Guards } from "./auth";
 import type { MatchParams } from "./matches";
 
@@ -18,7 +19,7 @@ const askBody = z.object({
 
 export function askRoutes(
   app: FastifyInstance,
-  deps: { db: Db; llm: Llm; limiter: RateLimiter },
+  deps: { db: Db; llm: Llm; limiter: RateLimiter; stats: StatsService },
   guards: Guards,
 ): void {
   app.post<MatchParams>("/api/matches/:id/ask", { onRequest: guards.requireUser }, async (request) => {
@@ -26,7 +27,7 @@ export function askRoutes(
     const { question } = parse(askBody, request.body);
     const limit = await deps.limiter.hit(`ask:${userOf(request).id}`, ASK_LIMIT);
     if (!limit.allowed) throw rateLimited("You are asking too fast. Try again soon.", limit.retryAfterMs);
-    return answerQuestion({ db: deps.db, llm: deps.llm, log: app.log }, request.params.id, question);
+    return answerQuestion({ ...deps, log: app.log }, request.params.id, question);
   });
 
   app.get<MatchParams>("/api/matches/:id/summaries", async (request) => {

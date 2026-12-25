@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, max, min, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, max, min, or, sql } from "drizzle-orm";
 import {
   oversOf,
   type Competition,
@@ -167,11 +167,8 @@ export class StatsService {
     });
   }
 
-  private async leaders(
-    where: ReturnType<typeof and>,
-    what: "runs" | "wickets" | "sixes",
-  ): Promise<Leader[]> {
-    const value = whole(sql`SUM(${gameLines[what]})`);
+  private async leaders(where: ReturnType<typeof and>, what: Count): Promise<Leader[]> {
+    const value = whole(COUNTS[what]);
     const rows = await this.db
       .select({ playerId: gameLines.playerId, value, team: sql<string>`MAX(${gameLines.team})` })
       .from(gameLines)
@@ -182,6 +179,41 @@ export class StatsService {
       .limit(LEADERS);
     const known = await this.persons(rows.map(({ playerId }) => playerId));
     return rows.map((row) => ({ ...row, name: known.get(row.playerId)?.name ?? "Unknown player" }));
+  }
+
+  /** The players with the most of something in a competition, in all of it or in one calendar year. */
+  best(competitionId: string, year: string | null, what: Count): Promise<Leader[]> {
+    return this.keep(`best:${competitionId}:${year}:${what}`, () =>
+      this.leaders(and(eq(games.competition, competitionId), year ? within(year) : undefined), what),
+    );
+  }
+
+  /** Every match of two sides, newest first. */
+  meetings(a: string, b: string, competitionId: string | null): Promise<GameSummary[]> {
+    return this.keep(`meetings:${[a, b].sort().join()}:${competitionId}`, async () => {
+      const rows = await this.db
+        .select()
+        .from(games)
+        .where(
+          and(
+            or(and(eq(games.teamA, a), eq(games.teamB, b)), and(eq(games.teamA, b), eq(games.teamB, a))),
+            competitionId ? eq(games.competition, competitionId) : undefined,
+          ),
+        )
+        .orderBy(desc(games.date), desc(games.id));
+      return rows.map(toSummary);
+    });
+  }
+
+  /** The last match of a year, which is the final in a league. */
+  async final(competitionId: string, year: string): Promise<GameSummary | null> {
+    const [game] = await this.db
+      .select()
+      .from(games)
+      .where(and(eq(games.competition, competitionId), within(year)))
+      .orderBy(desc(games.date), desc(games.id))
+      .limit(1);
+    return game ? toSummary(game) : null;
   }
 
   private async persons(ids: string[]): Promise<Map<string, typeof people.$inferSelect>> {
@@ -264,7 +296,7 @@ export class StatsService {
   }
 
   /** Every team by its address. */
-  private teams(): Promise<Map<string, string>> {
+  teams(): Promise<Map<string, string>> {
     return this.keep("teams", async () => {
       const [a, b] = await Promise.all([
         this.db.selectDistinct({ name: games.teamA }).from(games),
@@ -312,6 +344,17 @@ export class StatsService {
 
   /** Cricsheet writes "RG Sharma", and a fan writes "rohit sharma". The surname and the first letter must fit. */
   async search(query: string): Promise<SearchResults> {
+    // Players of today come before those of twenty years ago.
+    return this.find(query, sql`${people.lastPlayed} DESC`);
+  }
+
+  /** The player a fan means by "Kohli": the one with that name who played most. */
+  async findPlayer(name: string): Promise<SearchResults["players"][number] | null> {
+    const often = sql`(SELECT COUNT(*) FROM ${gameLines} WHERE ${gameLines.playerId} = ${people.id}) DESC`;
+    return (await this.find(name, often)).players[0] ?? null;
+  }
+
+  private async find(query: string, order: ReturnType<typeof sql>): Promise<SearchResults> {
     const words = query
       .toLowerCase()
       .split(/[^\p{L}\p{N}'-]+/u)
@@ -331,8 +374,7 @@ export class StatsService {
             : undefined,
         ),
       )
-      // Players of today come before those of twenty years ago.
-      .orderBy(desc(people.lastPlayed), people.name)
+      .orderBy(order, people.name)
       .limit(TOP);
     const teams = [...(await this.teams())]
       .filter(([, name]) => words.every((word) => name.toLowerCase().includes(word)))
@@ -342,6 +384,22 @@ export class StatsService {
     return { players: rows, teams };
   }
 }
+
+/** What `best` can count. Each is one number for one player. */
+export const COUNTS = {
+  runs: sql`SUM(${gameLines.runs})`,
+  wickets: sql`SUM(${gameLines.wickets})`,
+  sixes: sql`SUM(${gameLines.sixes})`,
+  fours: sql`SUM(${gameLines.fours})`,
+  hundreds: sql`COUNT(*) FILTER (WHERE ${gameLines.runs} >= 100)`,
+  fifties: sql`COUNT(*) FILTER (WHERE ${gameLines.runs} BETWEEN 50 AND 99)`,
+  highest: sql`MAX(${gameLines.runs})`,
+  matches: sql`COUNT(DISTINCT ${gameLines.gameId})`,
+};
+export type Count = keyof typeof COUNTS;
+
+/** By date, because the IPL of 2008 is the season "2007/08" at Cricsheet, and that of 2020 is "2020/21". */
+const within = (year: string) => and(gte(games.date, `${year}-01-01`), lte(games.date, `${year}-12-31`));
 
 const scoreOf = (innings: Game["innings"][number]) =>
   `${innings.runs}/${innings.wickets} (${oversOf(innings.balls)})`;

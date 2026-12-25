@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { bowl, openLive, openTab, seqs, status } from "./helpers";
+import { bowl, openLive, openMenu, openTab, seqs, status } from "./helpers";
 
 // One after another, because every test sees the balls that the others bowl.
 test.describe.configure({ mode: "default" });
@@ -108,9 +108,11 @@ test("sixes from before the page was opened, or from a lost connection, play not
 
 test("one switch turns the effects off, and the choice is remembered", async ({ page, request }) => {
   await openLive(page);
+  await openMenu(page);
   await expect(effectsSwitch(page)).toBeChecked();
   await effectsSwitch(page).click();
   await page.reload();
+  await openMenu(page);
   await expect(effectsSwitch(page)).not.toBeChecked();
   await expect(status(page)).toHaveText("Live");
   const before = Math.max(...(await seqs(page)));

@@ -13,6 +13,7 @@ import {
   timeText,
 } from "./parts";
 import { Link, useLoad } from "./router";
+import { Watch } from "./Watch";
 
 const MISSING = {
   "not-started": "The scorecard opens when the match starts.",
@@ -25,13 +26,14 @@ export function MatchPage({ id }: { id: string }) {
   const page = useLoad(`match:${id}`, () => api.worldMatch(id), 60_000);
   return (
     <Await loaded={page} what="match" isWholePage>
-      {({ match, toss, innings, missing, updatedAt }) => (
-        <div className="grid gap-4">
+      {({ match, video, toss, innings, missing, updatedAt }) => (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Hero match={match} />
           <p className="text-sm text-dust">
             {[match.venue, toss].filter(Boolean).map((each) => `${each}. `)}
             {updatedAt && `Updated at ${timeText(updatedAt)}, from CricketData.`}
           </p>
+          {match.stage !== "finished" || video ? <Watch matchId={match.id} video={video} /> : null}
           {missing ? <Empty>{MISSING[missing]}</Empty> : <Scorecards innings={innings} />}
           {match.seriesId && (
             <Link

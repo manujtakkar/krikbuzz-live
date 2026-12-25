@@ -40,6 +40,8 @@ export class EffectsManager {
   readonly ballOnTop = new Store<number | null>(null);
   /** True on the tabs where fans read and type. There an effect stays inside the scoreboard. */
   private isSmall = false;
+  /** True while the full screen is turned or split for two eyes, where they would lie across the picture. */
+  private isMuted = false;
   private context: CanvasRenderingContext2D | null = null;
   private readonly running = new Map<Kind, { effect: Effect; stage: Box | null; startedAt: number }>();
   private emojis: FloatingEmojis | null = null;
@@ -69,9 +71,14 @@ export class EffectsManager {
     this.isSmall = isSmall;
   }
 
+  setMuted(isMuted: boolean): void {
+    if (isMuted) this.clear();
+    this.isMuted = isMuted;
+  }
+
   private onLive(message: ServerMessage): void {
     // Nobody sees it, and the browser would play it late.
-    if (document.hidden) return;
+    if (document.hidden || this.isMuted) return;
     if (message.type === "ball" && (message.boundary === 6 || message.wicket)) this.playBall(message);
     if (message.type === "prediction_result") this.playResult(message);
     if (message.type === "reactions") {
@@ -83,6 +90,7 @@ export class EffectsManager {
 
   /** My own reaction rises from the button at once, without waiting for the server. */
   showMine(reaction: Reaction, button: HTMLElement): void {
+    if (this.isMuted) return;
     this.mine[reaction] = (this.mine[reaction] ?? 0) + 1;
     const { x, y, width } = button.getBoundingClientRect();
     this.floatEmojis((emojis, time) => emojis.addMine(reaction, { x: x + width / 2, y }, time));

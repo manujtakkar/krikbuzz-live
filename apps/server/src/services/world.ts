@@ -136,7 +136,7 @@ export class WorldService {
   }
 
   /** Null for a match that no list has shown, so nobody can spend our requests on invented addresses. */
-  async match(id: string, now = Date.now()): Promise<WorldMatchPage | null> {
+  async match(id: string, now = Date.now()): Promise<Omit<WorldMatchPage, "video"> | null> {
     const question = `match_scorecard?${new URLSearchParams({ id })}`;
     let stored = await this.api.stored(question);
     if (!this.seen.has(id)) await this.get(now);

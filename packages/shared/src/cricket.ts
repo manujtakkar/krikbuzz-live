@@ -56,8 +56,16 @@ export interface InningsCard {
   bowling: BowlingLine[];
 }
 
+/** A video on YouTube that an admin chose for a match: the stream of a board or a broadcaster. */
+export interface MatchVideo {
+  youtubeId: string;
+  title: string;
+  channel: string;
+}
+
 export interface WorldMatchPage {
   match: WorldMatch;
+  video: MatchVideo | null;
   toss: string | null;
   innings: InningsCard[];
   /** Why there is no scorecard. Null when there is one. */

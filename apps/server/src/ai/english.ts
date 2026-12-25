@@ -63,9 +63,12 @@ one line of 8 to 18 words that makes the listener see it: a strong verb, short w
 Good lines, each for the ball before it:
 ${listExamples(ENGLISH_EXAMPLES, brief)}
 
-Dull lines. Never write like this:
-Talekar plays a drive towards long on for 1 run.
-Talekar has a miss, taking a dot ball from Bhotkar.
+Dull lines. They read like a report, and the program refuses every line like these:
+Talekar plays a drive towards long on for 1 run. (Say: Talekar strolls through for a single. Or: They take one.)
+Talekar has a miss, taking a dot ball from Bhotkar. (Say: Past the bat! Or: Beaten all ends up.)
+Bhotkar bowls, Talekar plays and gets a dot ball, no run.
+The batter Talekar hits a boundary for four runs. The result is a boundary.
+Bhotkar delivers and Talekar executes a block off the bat.
 
 Rules:
 - "open" says what the line begins with, so that neighbours sound different.
@@ -100,6 +103,25 @@ function brief({ ball: _ball, wicket, ...facts }: BallFacts): object {
   };
 }
 
+/**
+ * True lines that no commentator would say. The model likes to join the facts with "plays a", "bowls," and
+ * "for 1 run". A template is better than any of these, and it takes over until the model writes a good one.
+ */
+const DULL = new RegExp(
+  [
+    String.raw`^the (?:place|result)\b`,
+    String.raw`\b(?:bowls|delivers)(?:,| and\b| as\b| to\b| an?\b)`,
+    String.raw`\b(?:plays|plays out|executes|has|takes|gets|bowls) (?:an? |the )?(?:miss|block|drive|pull|cut|sweep|flick|glance|loft|edge|dot)\b`,
+    String.raw`\b(?:for|with|hits|takes|gets|collects|scores|concedes) (?:\d+|one|four|six) runs?\b`,
+    String.raw`\boff the bat\b|\bresult(?:s|ing)? in\b|\bfor a dot\b|\bthis delivery\b|\bis played by\b`,
+    String.raw`\bmiss(?:es|ed) (?:the|his|a) (?:stroke|shot)\b|\bmissed stroke\b|\bmissed by\b`,
+    String.raw`\bout,? (?:caught|bowled|lbw|stumped)\b|\bwicket, caught by\b|\bfrom a loft\b|\bbowls .* out\b`,
+  ].join("|"),
+  "i",
+);
+/** "The batter Klaasen", as in a list of facts. */
+const TITLE = /\b[Tt]he (?:batter|batsman|bowler) \p{Lu}/u;
+
 const SAYS_OUT = new RegExp(
   "\\b(?:out|wicket|gone|bowled|caught|catch|lbw|stumped|dismissed|departs|falls|walks?|timber|castled|trapped|" +
     "clean(?:s|ed) up|has to go|way back|got him|makes no mistake)\\b",
@@ -110,6 +132,8 @@ function findProblem(text: string, facts: BallFacts): string | null {
   if (text.length < 8 || text.length > MAX_LENGTH) return "too short or too long";
   const problem = checkLine(ENGLISH_WORDS, text, facts);
   if (problem) return problem;
+  const [dull] = DULL.exec(text) ?? TITLE.exec(text) ?? [];
+  if (dull) return `"${dull}" reads like a report, not like a voice on the radio`;
   return facts.wicket && !SAYS_OUT.test(text) ? "it leaves out the wicket" : null;
 }
 

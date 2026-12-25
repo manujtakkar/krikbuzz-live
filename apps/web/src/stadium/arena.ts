@@ -28,7 +28,7 @@ void main() {
 }`;
 
 const CROWD_VERTEX = `attribute vec3 aColor; attribute float aSeed;
-uniform float uTime, uCheer, uNight, uScale;
+uniform float uTime, uCheer, uNight, uScale, uInside;
 varying vec3 vColor; varying float vAlpha;
 void main() {
   vec3 p = position;
@@ -36,7 +36,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float far = -mv.z;
   // Whoever sits right in front of the camera would hide the match.
-  vAlpha = smoothstep(9.0, 15.0, far);
+  vAlpha = mix(smoothstep(9.0, 15.0, far), smoothstep(1.0, 2.5, far), uInside);
   // Some fans hold up a phone. The lights come and go slowly.
   float phone = step(0.94, aSeed) * uNight * smoothstep(0.2, 1.0, sin(uTime * 0.7 + aSeed * 900.0));
   vColor = mix(aColor * mix(1.0, 0.62, uNight), vec3(1.0, 0.97, 0.88), phone);
@@ -62,7 +62,7 @@ interface ScreenLines {
 
 export interface Arena {
   group: THREE.Group;
-  uniforms: Record<"uNight" | "uTime" | "uCheer" | "uScale", { value: number }>;
+  uniforms: Record<"uNight" | "uTime" | "uCheer" | "uScale" | "uInside", { value: number }>;
   /** Writes on the boards around the rope. */
   setBoards(text: string, background: string, ink: string): void;
   /** Writes on the big screen above the far stand. */
@@ -76,6 +76,8 @@ export interface Arena {
 export function createArena(crowdColors: [string, string], people: number): Arena {
   const group = new THREE.Group();
   const uniforms = {
+    /** 1 for a fan who looks around from a seat. The people near the camera stay then. */
+    uInside: { value: 0 },
     uNight: { value: 0 },
     uTime: { value: 0 },
     uCheer: { value: 0 },

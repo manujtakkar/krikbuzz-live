@@ -281,3 +281,12 @@ export const statFiles = pgTable("stat_files", {
   readAt: bigint("read_at", { mode: "number" }).notNull(),
   games: integer("games").notNull(),
 });
+
+/** Official streams of real matches. We store only which video it is. The picture comes from YouTube. */
+export const matchVideos = pgTable("match_videos", {
+  /** The identifier of CricketData. */
+  matchId: text("match_id").primaryKey(),
+  youtubeId: text("youtube_id").notNull(),
+  title: text("title").notNull(),
+  channel: text("channel").notNull(),
+});

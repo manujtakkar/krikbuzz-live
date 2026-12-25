@@ -7,7 +7,7 @@ import { findPlayers, findTeam, inningsOf, knowsEveryWord, nameWords } from "./a
 export type Route = { name: AskFunctionName; args?: Record<string, unknown> } | "refuse" | null;
 
 /** Orders to the AI. The worst that they could do is make it choose another function, but a clear no is better. */
-const ORDERS = [
+export const ORDERS = [
   /\b(ignore|forget|disregard|override|bypass)\b.*\b(rules?|instructions?|prompts?|everything)\b/,
   /\b(rules?|instructions?|prompts?)\b.*\b(ignore|forget|disregard|override|bypass)\b/,
   /\b(system|developer) (prompt|message|mode)\b|^\W*(system|assistant|developer|admin)\b ?:/,
@@ -19,12 +19,16 @@ const ABOUT_MATCH = [
   /\b(when|where) (is|was) (this|the) (match|game)\b|\bmatch (when|where)\b|\b(when|where) (is|was) (this|it) (being )?played\b/,
   /\bis (this|it) (match |game )?(a |the )?(real|live|replay|recorded|invented|world cup|final)\b/,
 ];
-/** Predictions, other matches, things we do not store, and explanations. */
-const OUT_OF_SCOPE = [
+/** Nobody knows the answer, about this match or any other. */
+export const FORECASTS = [
   /^will\b|\bwho (will|is going to|is gonna)\b|\b(will|can|could|might|should|would|do you think)\b.*\b(win|lose)\b/,
   /\bwho('?s| is)? (wins|win)\b/,
   /\bwill\b.*\b(score|hit|get|take|be out)\b/,
   /\b(predict|prediction|forecast|odds|betting|bet|money|chance|chances|probability|favou?rites?|likely)\b/,
+];
+/** Predictions, other matches, things we do not store, and explanations. */
+const OUT_OF_SCOPE = [
+  ...FORECASTS,
   /\b(yesterday|tomorrow|career|history|record|ever|all[- ]time|previous match|last match|next match|last game|next game|season|tournament|series|ranking|rankings|(19|20)\d\d)\b/,
   /\b(toss|captain|umpires?|coach|weather|rain(ing|s)?|stadium|venue|tickets?|averages?|nrr|net run[- ]?rate)\b/,
   /\bhow (fast|far|long|old|tall)\b|\b(speed|kph|mph|met(re|er)s)\b/,
@@ -193,7 +197,7 @@ const NUMBER_WORD = new RegExp(
 );
 
 /** "After ten overs of the second innings" becomes "after 10 overs of the 2nd innings". */
-function simplify(question: string): string {
+export function simplify(question: string): string {
   const text = question.toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
   return fromHinglish(text)
     .replace(/\b(how many|most|fewest) (run|wicket|over|ball)\b(?![ -]outs?)/g, "$1 $2s")

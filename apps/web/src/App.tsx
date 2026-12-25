@@ -4,14 +4,16 @@ import { Announcer } from "./components/Announcer";
 import { BatCursor } from "./components/BatCursor";
 import { EffectsLayer } from "./components/EffectsLayer";
 import { Header } from "./components/Header";
+import { effects } from "./effects/manager";
 import { LoginDialog } from "./components/LoginDialog";
 import { Scoreboard } from "./components/Scoreboard";
 import { Stadium } from "./components/Stadium";
 import { matchFeed } from "./lib/matchFeed";
-import { TWO_COLUMNS, useMedia } from "./lib/media";
+import { HELD_UPRIGHT, TWO_COLUMNS, useMedia } from "./lib/media";
 import { myPredictions } from "./lib/predictions";
 import { replay } from "./lib/replay";
 import { useStore } from "./lib/store";
+import { theatreStore } from "./lib/theatre";
 import { AskTab } from "./tabs/AskTab";
 import { ChatTab } from "./tabs/ChatTab";
 import { LiveTab } from "./tabs/LiveTab";
@@ -41,6 +43,10 @@ export function App() {
   useEffect(() => matchFeed.start(), []);
   useEffect(() => myPredictions.start(), []);
   useScoreInTitle(view.feed.snapshot);
+  const theatre = useStore(theatreStore);
+  const isHeldUpright = useMedia(HELD_UPRIGHT);
+  const hidesEffects = theatre !== null && (isHeldUpright || theatre.mode === "vr");
+  useEffect(() => effects.setMuted(hidesEffects), [hidesEffects]);
 
   // The badge on the Chat tab counts what was written since the fan last looked at the chat.
   const { chat } = view.feed;
@@ -94,7 +100,7 @@ export function App() {
           </div>
         </main>
       </div>
-      <EffectsLayer isSmall={QUIET_TABS.includes(tab)} />
+      <EffectsLayer isSmall={theatre === null && QUIET_TABS.includes(tab)} />
       <Announcer feed={view.feed} />
       <LoginDialog />
       <BatCursor />
@@ -140,7 +146,7 @@ function TabBar(props: { current: Tab; unread: number; onChange(tab: Tab): void 
             aria-controls="panel"
             tabIndex={tab === current ? 0 : -1}
             onClick={() => onChange(tab)}
-            className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 pb-0.5 text-[0.7rem] font-semibold text-dust [font-stretch:88%] transition-colors hover:text-chalk aria-selected:bg-board aria-selected:text-chalk aria-selected:shadow-[inset_0_3px_0_var(--color-ball)] lg:aria-selected:shadow-[inset_0_-3px_0_var(--color-ball)] sideways:min-h-10 lg:min-h-14 lg:rounded-xl lg:text-xs"
+            className="relative grid min-h-13 place-content-center justify-items-center gap-0.5 pb-0.5 text-[0.7rem] font-semibold text-dust [font-stretch:88%] transition-colors hover:text-chalk aria-selected:text-chalk [&[aria-selected=true]>svg]:text-ball lg:aria-selected:bg-board sideways:min-h-10 lg:min-h-14 lg:rounded-xl lg:text-xs"
           >
             <svg
               viewBox="0 0 20 20"

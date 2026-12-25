@@ -14,6 +14,12 @@ interface Answer {
   grounded: boolean;
 }
 
+const ABOUT_REAL_CRICKET = [
+  "How many runs has Kohli made in the IPL?",
+  "India vs Pakistan in T20Is",
+  "Who has the most IPL wickets?",
+];
+
 /** Newest first. Kept outside the tab, so the answers are still there after a look at another one. */
 const answers = new Store<Answer[]>([]);
 
@@ -38,7 +44,7 @@ export function AskTab({ view }: { view: FeedView }) {
   );
 
   async function ask(text: string) {
-    if (!text.trim() || !requireLogin("Ask anything about this match.")) return;
+    if (!text.trim() || !requireLogin("Ask about this match, or about real cricket.")) return;
     setIsBusy(true);
     error.clear();
     try {
@@ -82,8 +88,10 @@ export function AskTab({ view }: { view: FeedView }) {
           void ask(question);
         }}
       >
-        <h2 className="text-2xl">Ask about this match</h2>
-        <p className="text-dust">Answers come from the live scorecard, not from guesswork.</p>
+        <h2 className="text-2xl">Ask about cricket</h2>
+        <p className="text-dust">
+          This match, or real players and teams. Every number is counted, not guessed.
+        </p>
         <div className="flex gap-2">
           <label className="min-w-0 flex-1">
             <span className="sr-only">Your question</span>
@@ -135,7 +143,14 @@ export function AskTab({ view }: { view: FeedView }) {
         aria-label="Suggested questions"
         className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0"
       >
-        {(state && !isOffline ? suggestQuestions(state) : []).map((suggestion) => (
+        {(state && !isOffline
+          ? [
+              ...suggestQuestions(state).slice(0, 3),
+              ...ABOUT_REAL_CRICKET,
+              ...suggestQuestions(state).slice(3),
+            ]
+          : []
+        ).map((suggestion) => (
           <li key={suggestion} className="shrink-0">
             <button
               className="min-h-11 rounded-2xl bg-pitch px-3 text-left text-sm ring-1 ring-line ring-inset hover:bg-board disabled:text-dust"
@@ -149,7 +164,7 @@ export function AskTab({ view }: { view: FeedView }) {
       </ul>
 
       <section aria-label="Answers" aria-live="polite" aria-busy={isBusy}>
-        {isBusy && <p className="py-2 text-dust">Checking the scorecard…</p>}
+        {isBusy && <p className="py-2 text-dust">Counting…</p>}
         {given.map((each, i) => (
           <article key={each.id} ref={i === 0 ? newest : null} className="border-t border-line/60 py-3">
             <h3 className="font-sans text-sm font-medium text-dust">{each.question}</h3>

@@ -40,6 +40,7 @@ import { createPushSender, PushService, type PushSender } from "./services/push"
 import { MatchRunner } from "./services/runner";
 import { SeasonStats } from "./services/season";
 import { CricketApi } from "./services/cricketApi";
+import { MatchVideos } from "./services/matchVideos";
 import { WorldService } from "./services/world";
 import { StatsImporter } from "./stats/importer";
 import { StatsService } from "./stats/service";
@@ -68,6 +69,8 @@ export interface AppOptions {
   pushSender?: PushSender;
   /** Replaces the provider of real scores in tests. */
   worldFetch?: typeof fetch;
+  /** Replaces YouTube in tests. */
+  videoFetch?: typeof fetch;
 }
 
 export interface App {
@@ -194,7 +197,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   );
   const stats = new StatsService(db);
   const importer = new StatsImporter(db, log);
-  cricketRoutes(http, { world: new WorldService(cricketApi), stats, limiter });
+  const videos = new MatchVideos(db, options.videoFetch);
+  cricketRoutes(http, { world: new WorldService(cricketApi), stats, videos, limiter }, guards);
   predictionRoutes(http, db, guards);
   simulateRoutes(http, db, guards, async (matchId, outcome) => {
     const result = await bowl(matchId, { outcome });
@@ -204,7 +208,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
 
   const moderator = new Moderator(llm, log, options.moderationWaitMs);
   chatRoutes(http, { db, limiter, moderator, log, publish }, guards);
-  askRoutes(http, { db, llm, limiter }, guards);
+  askRoutes(http, { db, llm, limiter, stats }, guards);
   pushRoutes(http, db, push, limiter);
   checkRoutes(http, db, limiter);
   statusRoutes(http, { db, hub, guard, env });

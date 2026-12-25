@@ -2,16 +2,31 @@ import { CAMERAS, cameraStore, canDraw3d, chooseCamera } from "../lib/camera";
 import { chooseLanguage, languageStore, radioLanguage } from "../lib/language";
 import { canPlayRadio, radioStore, startRadio, stopRadio } from "../lib/radio";
 import { useStore } from "../lib/store";
+import { openTheatre } from "../lib/theatre";
 import { voiceStore } from "../lib/voice";
+import { Icon, Speaker } from "./TheatreControls";
 
 const button =
-  "inline-flex h-9 items-center gap-1.5 rounded-full bg-night px-3 text-sm font-semibold hover:bg-board aria-pressed:bg-ball aria-pressed:text-night";
-const LANGUAGES = [
-  { id: "en", label: "EN", name: "English" },
-  { id: "hi", label: "हिन्दी", name: "Hindi" },
-] as const;
+  "inline-flex h-9 items-center gap-1.5 rounded-full bg-night/90 px-3 text-sm font-semibold hover:bg-board aria-pressed:bg-ball aria-pressed:text-night";
 
-/** Language and sound, in the corner where a video player has them. */
+/** Beside the line about the ball: the same line in the other language. */
+export function LanguageButton() {
+  const isHindi = useStore(languageStore) === "hi";
+  const [next, label, name] = isHindi
+    ? (["en", "English", "English"] as const)
+    : (["hi", "हिन्दी", "Hindi"] as const);
+  return (
+    <button
+      className="relative ml-auto h-9 shrink-0 rounded-full px-2.5 text-sm font-semibold text-dust ring-1 ring-line ring-inset hover:text-chalk sideways:h-6"
+      onClick={() => chooseLanguage(next)}
+    >
+      <span lang={next}>{label}</span>
+      <span className="sr-only">. Show commentary in {name}</span>
+    </button>
+  );
+}
+
+/** Sound and the full screen, in the corner where a video player has them. */
 export function GroundControls() {
   const language = useStore(languageStore);
   const isRadioOn = useStore(radioStore);
@@ -19,35 +34,23 @@ export function GroundControls() {
   return (
     <div className="absolute top-2 right-2 grid justify-items-end gap-1.5 lg:right-0">
       <div className="flex gap-1.5">
-        <div role="group" aria-label="Language of the commentary" className="flex">
-          {LANGUAGES.map(({ id, label, name }) => (
-            <button
-              key={id}
-              className={`${button} first:rounded-r-none last:rounded-l-none aria-pressed:bg-chalk`}
-              aria-pressed={id === language}
-              onClick={() => chooseLanguage(id)}
-            >
-              <span lang={id}>{label}</span>
-              <span className="sr-only">. Show commentary in {name}</span>
-            </button>
-          ))}
-        </div>
         {canPlayRadio && (
-          <button className={button} aria-pressed={isRadioOn} onClick={isRadioOn ? stopRadio : startRadio}>
-            <svg
-              viewBox="0 0 20 20"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              aria-hidden="true"
-            >
-              <path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor" strokeLinejoin="round" />
-              <path d="M13 7.2a4 4 0 0 1 0 5.6M15.4 5a7 7 0 0 1 0 10" strokeLinecap="round" />
-            </svg>
-            {isRadioOn ? "Listening" : "Listen"}
+          <button
+            className={`${button} max-lg:w-9 max-lg:justify-center max-lg:px-0`}
+            aria-pressed={isRadioOn}
+            onClick={isRadioOn ? stopRadio : startRadio}
+          >
+            <Speaker />
+            <span className="max-lg:sr-only">{isRadioOn ? "Listening" : "Listen"}</span>
           </button>
         )}
+        <button className={button} onClick={openTheatre}>
+          <Icon
+            path="M3.500 7.500v-4h4M12.500 3.500h4v4M16.500 12.500v4h-4M7.500 16.500h-4v-4"
+            className="size-4"
+          />
+          Full screen
+        </button>
       </div>
       {isRadioOn && spoken !== language && (
         <p role="status" className="rounded-plate bg-night/80 px-2 py-1 text-xs">
@@ -79,7 +82,7 @@ export function CameraButtons({ isShown }: { isShown: boolean }) {
       <div
         role="group"
         aria-label="Camera"
-        className="absolute top-2 left-28 hidden rounded-full bg-night p-0.5 lg:flex"
+        className="absolute right-0 bottom-3 hidden rounded-full bg-night/85 p-0.5 lg:flex"
       >
         {CAMERAS.map(({ id, name }) => (
           <button

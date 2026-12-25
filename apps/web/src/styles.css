@@ -135,6 +135,23 @@
   letter-spacing: -0.03em;
 }
 
+/* The stadium over the whole screen. The effects lie above it, and everything else below. */
+.theatre {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  background: var(--color-night);
+}
+/* Sideways on a phone that is held upright and does not turn its screen, such as an iPhone. */
+.theatre-turned {
+  inset: 0 auto auto 0;
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: 0 0;
+  transform: translateX(100dvw) rotate(90deg);
+}
+
 .btn {
   border-radius: 999px;
   padding: 0.6rem 1.15rem;

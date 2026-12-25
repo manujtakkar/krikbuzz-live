@@ -51,6 +51,8 @@ export async function createHttpServer(env: Env): Promise<FastifyInstance> {
         connectSrc: ["'self'", "ws:", "wss:"],
         imgSrc: ["'self'", "data:"],
         styleSrc: ["'self'", "'unsafe-inline'"],
+        // The player of an official stream. This address of YouTube sets no cookies before a fan presses play.
+        frameSrc: ["https://www.youtube-nocookie.com"],
         // Lets the production build run over plain http on localhost.
         upgradeInsecureRequests: null,
       },

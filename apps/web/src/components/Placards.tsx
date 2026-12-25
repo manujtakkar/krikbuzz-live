@@ -54,6 +54,8 @@ function Card({ placard, className }: { placard: Placard; className: string }) {
 }
 
 /** The clap is a reaction now. Other clients of the API may still hold up a card for it. */
+/** On the dark bar, where the ink of the white cards would be hard to see. */
+const BUTTON_INK: Partial<Record<Placard, string>> = { "4": "#fff6ea", "6": "#ffc53d", OUT: "#ff7a9f" };
 const CARDS: Placard[] = ["4", "6", "OUT", "🥁"];
 
 export function CardButtons({ onWave, isDisabled }: { onWave(placard: Placard): void; isDisabled: boolean }) {
@@ -65,8 +67,8 @@ export function CardButtons({ onWave, isDisabled }: { onWave(placard: Placard): 
           disabled={isDisabled}
           aria-label={LOOK[placard].name}
           onClick={() => onWave(placard)}
-          className="grid h-10 min-w-0 flex-1 place-items-center sideways:h-8 lg:max-w-12 rounded-xl bg-[#fff6ea] loud text-lg leading-none transition-transform not-disabled:hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-50"
-          style={{ color: LOOK[placard].ink }}
+          className="grid h-10 min-w-0 flex-1 place-items-center rounded-full loud text-xl leading-none transition-transform not-disabled:hover:bg-board active:scale-90 disabled:opacity-50 sideways:h-8 lg:max-w-12"
+          style={{ color: BUTTON_INK[placard] }}
         >
           <span aria-hidden="true" className={placard === "OUT" ? "text-[0.8rem] [font-stretch:80%]" : ""}>
             {LOOK[placard].text}

@@ -22,8 +22,11 @@ export async function installed(page: Page) {
 export async function signUp(page: Page, name: string) {
   await page.getByRole("button", { name: "Log in" }).click();
   await fillSignUp(page, name);
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
 }
+
+/** What a fan needs once, such as the effects switch and the alerts, is behind this button. */
+export const openMenu = (page: Page) => page.getByRole("button", { name: "Menu" }).click();
 
 export async function fillSignUp(page: Page, name: string) {
   await page.getByLabel("Name").fill(name);

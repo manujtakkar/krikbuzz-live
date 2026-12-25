@@ -8,9 +8,16 @@ export const BATCH_SIZE = 20;
 /**
  * What a line can begin with. Taking turns keeps neighbours from sounding the same. These are in English
  * for Hindi too: when they were in Hindi, the model read them out ("Batter's name Miller, ...").
- * Not "a shout": in cricket that is an appeal, and the model wrote about appeals that never happened.
+ * Not "a shout": in cricket that is an appeal, and the model wrote about appeals that never happened. Not
+ * "the place or the result" either, which it copied: "The place or the result is four runs".
  */
-const OPENINGS = ["an exclamation", "the batter", "the ball", "the bowler", "the place or the result"];
+const OPENINGS = [
+  "an exclamation",
+  "the name of the batter",
+  "the ball",
+  "the name of the bowler",
+  "one or two words of praise or pity",
+];
 
 /** Everything that differs between two languages. The steps around it are the same for both. */
 export interface Voice {

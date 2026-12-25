@@ -31,6 +31,7 @@ const world: WorldScores = {
   ],
 };
 const page1: WorldMatchPage = {
+  video: null,
   ...{ match: world.matches[0]!, toss: "Northland won the toss and chose to bat", missing: null },
   updatedAt: Date.now(),
   innings: [
@@ -166,4 +167,31 @@ test("without a provider and without statistics, the pages say so", async ({ pag
   await page.goto("/players/nobody");
   await expect(page.getByRole("alert")).toContainText("This player is not here.");
   await expectNoFaults(page);
+});
+
+test("an official stream plays in YouTube's own player, and otherwise the page says where to watch", async ({
+  page,
+}) => {
+  await prepare(page);
+  await page.route(/youtube-nocookie\.com/, (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>player</p>" }),
+  );
+  await page.goto("/matches/live");
+  const watch = page.getByRole("region", { name: "Watch" });
+  await expect(watch.getByRole("link")).toHaveCount(4);
+  await expect(watch.getByRole("textbox")).toHaveCount(0);
+  await expectNoFaults(page);
+
+  await page.route("**/api/world/matches/live", async (route) => {
+    const video = { youtubeId: "abcdefghij1", title: "Northland v Southland", channel: "Northland Cricket" };
+    await route.fulfill({ json: { ...page1, video } });
+  });
+  await page.reload();
+  const start = watch.getByRole("button", { name: /Watch the official stream.*Northland Cricket/ });
+  // Nothing is loaded from YouTube before a fan asks for it.
+  await expect(start).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expectNoFaults(page);
+  await start.click();
+  await expect(page.frameLocator("iframe").getByText("player")).toBeVisible();
 });

@@ -95,13 +95,7 @@ const isNewOver = (ball: BallMessage, newer: BallMessage | undefined) =>
 
 /** The big moments stand out in a long list. */
 const rowLook = ({ wicket, boundary }: BallMessage) =>
-  wicket
-    ? "bg-cherry text-chalk"
-    : boundary === 6
-      ? "bg-lamp text-night"
-      : boundary === 4
-        ? "bg-board"
-        : "bg-pitch";
+  wicket ? "bg-cherry text-chalk" : boundary === 6 ? "bg-lamp text-night" : boundary === 4 ? "bg-board" : "";
 
 function BallRow(props: {
   ball: BallMessage;
@@ -112,6 +106,7 @@ function BallRow(props: {
   onReplay(): void;
 }) {
   const { ball, language, isOverStart, wasMissed, onReplay } = props;
+  const look = rowLook(ball);
   return (
     <li>
       {isOverStart && (
@@ -124,7 +119,7 @@ function BallRow(props: {
       )}
       <article
         data-seq={ball.seq}
-        className={`mb-1.5 flex gap-3 rounded-2xl px-3 py-2.5 ${rowLook(ball)} ${wasMissed ? "ring-2 ring-lamp" : ""}`}
+        className={`flex gap-3 px-1 py-2.5 ${look ? `my-1 rounded-2xl px-3 ${look}` : "border-b border-line/35"} ${wasMissed ? "rounded-2xl ring-2 ring-lamp" : ""}`}
       >
         <div className="grid w-11 shrink-0 justify-items-center gap-0.5">
           <button
@@ -138,7 +133,7 @@ function BallRow(props: {
           <span className="numeric text-xs font-medium">{ball.ballNumber}</span>
         </div>
         <div className="min-w-0">
-          <p className="text-sm">
+          <p className={`text-sm ${look ? "" : "text-dust"}`}>
             {ball.bowler} to {ball.batter}
             {ball.freeHit && <span className="font-bold"> (free hit)</span>}
           </p>

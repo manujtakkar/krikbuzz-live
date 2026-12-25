@@ -1,24 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import { otherTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
-import { cameraStore, canDraw3d } from "../lib/camera";
+import { canDraw3d } from "../lib/camera";
 import { MATCH } from "../lib/currentMatch";
 import { planPlay } from "../lib/ground";
 import { nightShare, screenLines, teamColor } from "../lib/match";
-import { useStore } from "../lib/store";
-import type { StadiumScene } from "../stadium/scene";
+import { listenToTurns, type TheatreMode } from "../lib/theatre";
+import type { CameraView, StadiumScene } from "../stadium/scene";
 import { describe, RUN_IN_AT } from "./Ground";
 
 /**
  * The stadium in 3D. On wide screens it fills the whole page, behind everything else. Its code is large,
  * so it is loaded only here. When it cannot run, `canDraw3d` turns false and the flat ground comes back.
  */
-export function Stadium3D(props: { ball: BallMessage; isMoving: boolean; snapshot: StateMessage | null }) {
-  const { ball, isMoving, snapshot } = props;
+export function Stadium3D(props: {
+  ball: BallMessage;
+  isMoving: boolean;
+  snapshot: StateMessage | null;
+  camera: CameraView;
+  /** Null in the page. Over the whole screen, a finger steers the camera instead of the page. */
+  mode: TheatreMode | null;
+  /** True when the page shows the full screen turned by a quarter, because the phone would not. */
+  isTurned: boolean;
+}) {
+  const { ball, isMoving, snapshot, camera, mode, isTurned } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const batter = useRef<HTMLSpanElement>(null);
   const [scene, setScene] = useState<StadiumScene | null>(null);
-  const camera = useStore(cameraStore);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
 
   useEffect(() => {
     let started: StadiumScene | null = null;
@@ -48,6 +57,12 @@ export function Stadium3D(props: { ball: BallMessage; isMoving: boolean; snapsho
   useEffect(() => {
     if (!scene) return;
     const fit = () => {
+      if (mode) {
+        // Without the quarter turn, which a rectangle on the screen would include.
+        const { offsetWidth: width, offsetHeight: height } = area.current!;
+        // The score lies over the lower edge, so the pitch moves up a little.
+        return scene.resize({ width, height, right: 0, bottom: mode === "3d" ? height * 0.3 : 0 });
+      }
       const page = canvas.current!.getBoundingClientRect();
       const free = area.current!.getBoundingClientRect();
       const { width, height } = page;
@@ -57,11 +72,16 @@ export function Stadium3D(props: { ball: BallMessage; isMoving: boolean; snapsho
     observer.observe(canvas.current!);
     observer.observe(area.current!);
     return () => observer.disconnect();
-  }, [scene]);
+  }, [scene, mode, isTurned]);
 
+  useEffect(() => scene?.setView(camera), [scene, camera]);
+  useEffect(() => scene?.setMode(mode ?? "3d"), [scene, mode]);
   useEffect(() => {
-    if (camera !== "flat") scene?.setView(camera);
-  }, [scene, camera]);
+    if (!scene || !mode || mode === "3d") return;
+    return listenToTurns((angles) =>
+      scene.turnHead(angles, isTurned ? 90 : (screen.orientation?.angle ?? window.orientation ?? 0)),
+    );
+  }, [scene, mode, isTurned]);
 
   useEffect(() => {
     if (!scene) return;
@@ -79,31 +99,67 @@ export function Stadium3D(props: { ball: BallMessage; isMoving: boolean; snapsho
     scene.setNight(nightShare(snapshot.state));
   }, [scene, snapshot]);
 
+  useEffect(() => {
+    if (!scene || !mode) return;
+    const box = area.current!;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      scene.zoom(Math.exp(-event.deltaY * 0.0015));
+    };
+    box.addEventListener("wheel", onWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onWheel);
+  }, [scene, mode]);
+
   /** A drag to the side walks around the ground. A drag up or down still scrolls the page. */
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.buttons > 0) scene?.drag(event.movementX);
-    else if (event.pointerType === "mouse") {
+    const last = fingers.current.get(event.pointerId);
+    if (last) {
+      const others = [...fingers.current].filter(([id]) => id !== event.pointerId).map(([, at]) => at);
+      const now = { x: event.clientX, y: event.clientY };
+      fingers.current.set(event.pointerId, now);
+      const [other] = others;
+      if (other) {
+        const gap = (at: { x: number; y: number }) =>
+          Math.max(20, Math.hypot(at.x - other.x, at.y - other.y));
+        return scene?.zoom(gap(now) / gap(last));
+      }
+      const [x, y] = [now.x - last.x, now.y - last.y];
+      if (isTurned) scene?.drag(y, -x);
+      else scene?.drag(x, y);
+    } else if (event.pointerType === "mouse") {
       scene?.leanTo(
         (event.clientX / window.innerWidth) * 2 - 1,
         (event.clientY / window.innerHeight) * 2 - 1,
       );
     }
   }
+  const letGo = (event: React.PointerEvent) => void fingers.current.delete(event.pointerId);
 
   return (
     <div
       ref={area}
       role="img"
       aria-label={`The ground after ball ${ball.ballNumber}: ${describe(ball)}`}
-      className="absolute inset-0 touch-pan-y select-none"
+      className={`absolute inset-0 select-none ${mode ? "touch-none" : "touch-pan-y"}`}
+      onPointerDown={(event) => {
+        fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
       onPointerMove={onPointerMove}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
+      onLostPointerCapture={letGo}
     >
-      <canvas ref={canvas} data-testid="stadium" className="absolute inset-0 size-full lg:fixed lg:-z-10" />
+      <canvas
+        ref={canvas}
+        data-testid="stadium"
+        className={`absolute inset-0 size-full ${mode ? "" : "lg:fixed lg:-z-10"}`}
+      />
       {/* The effects over the page start from here. */}
       <span
         ref={batter}
         data-part="batter"
-        className="pointer-events-none absolute top-0 left-0 size-px lg:fixed"
+        className={`pointer-events-none absolute top-0 left-0 size-px ${mode ? "" : "lg:fixed"}`}
       />
     </div>
   );

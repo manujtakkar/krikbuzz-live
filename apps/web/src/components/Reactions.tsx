@@ -17,7 +17,7 @@ export function ReactionButtons({ isDisabled }: { isDisabled: boolean }) {
           disabled={isDisabled}
           aria-label={LOOKS[reaction].name}
           onClick={(event) => react(reaction, event.currentTarget)}
-          className="grid h-10 min-w-0 flex-1 place-items-center rounded-full bg-board text-xl leading-none transition-transform not-disabled:hover:bg-line active:scale-90 disabled:opacity-50 sideways:h-8 lg:max-w-12"
+          className="grid h-10 min-w-0 flex-1 place-items-center rounded-full text-xl leading-none transition-transform not-disabled:hover:bg-board active:scale-90 disabled:opacity-50 sideways:h-8 lg:max-w-12"
         >
           <span aria-hidden="true">{LOOKS[reaction].emoji}</span>
         </button>
@@ -53,10 +53,9 @@ export function NoiseMeter({ watching }: { watching: number }) {
       aria-hidden="true"
       data-testid="noise"
       data-level={level.toFixed(2)}
-      className="flex items-end gap-2"
+      className="flex h-3.5 items-end gap-0.5"
     >
-      Noise
-      <span className="flex h-4 items-end gap-0.5">
+      <span className="contents">
         {Array.from({ length: BARS }, (_, bar) => (
           <span
             key={bar}

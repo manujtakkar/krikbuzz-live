@@ -10,6 +10,7 @@ import type {
   LeaderboardEntry,
   LineVerdict,
   MatchScore,
+  MatchVideo,
   PlayerPage,
   Prediction,
   Rankings,
@@ -93,6 +94,8 @@ export const api = {
   season: () => call<Season>("GET", `${match}/season`),
   world: () => call<WorldScores>("GET", "/world"),
   worldMatch: (id: string) => call<WorldMatchPage>("GET", `/world/matches/${encodeURIComponent(id)}`),
+  setVideo: (id: string, url: string | null) =>
+    call<{ video: MatchVideo | null }>("PUT", `/world/matches/${encodeURIComponent(id)}/video`, { url }),
   worldSeries: (id: string) => call<SeriesPage>("GET", `/world/series/${encodeURIComponent(id)}`),
   stats: () => call<StatsOverview>("GET", "/stats"),
   rankings: (id: string) => call<Rankings>("GET", `/stats/rankings/${id}`),

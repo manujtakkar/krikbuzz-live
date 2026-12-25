@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getAlertState, turnAlertsOff, turnAlertsOn, type AlertState } from "../lib/push";
 
 /** Shown only when the server has push keys and the browser supports push. Asks only after a tap. */
-export function WicketAlerts() {
+export function WicketAlerts({ className }: { className: string }) {
   const [state, setState] = useState<AlertState>("unavailable");
   /** The browser can take several seconds to sign up with its push service. */
   const [isBusy, setIsBusy] = useState(false);
@@ -10,7 +10,7 @@ export function WicketAlerts() {
     void getAlertState().then(setState);
   }, []);
   if (state === "unavailable") return null;
-  if (state === "install first") return <InstallFirst />;
+  if (state === "install first") return <InstallFirst className={className} />;
   const isOn = state === "on";
 
   async function toggle() {
@@ -25,37 +25,24 @@ export function WicketAlerts() {
       aria-busy={isBusy}
       disabled={state === "blocked"}
       title={state === "blocked" ? "Notifications are blocked in your browser settings" : undefined}
-      className={BUTTON}
+      className={`${className} justify-between disabled:text-dust`}
       onClick={() => void toggle()}
     >
-      <Name />
-      {isBusy ? "…" : isOn && " on"}
+      Wicket alerts
+      <span aria-hidden="true" className={isOn ? "font-semibold text-lamp" : "text-dust"}>
+        {isBusy ? "…" : isOn ? "On" : "Off"}
+      </span>
     </button>
   );
 }
 
-const BUTTON =
-  "min-h-9 rounded px-2 text-sm max-[359px]:px-1.5 max-[359px]:text-xs font-medium underline-offset-4 hover:underline disabled:text-dust";
-
-/** Short on phones, so the header still fits next to "Reconnecting". */
-function Name() {
-  return (
-    <>
-      <span className="max-sm:sr-only">Wicket alerts</span>
-      <span aria-hidden="true" className="sm:hidden">
-        Alerts
-      </span>
-    </>
-  );
-}
-
 /** For an iPhone. Without this, its owner would look for the button in vain. */
-function InstallFirst() {
+function InstallFirst({ className }: { className: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button aria-haspopup="dialog" className={BUTTON} onClick={() => dialog.current?.showModal()}>
-        <Name />
+      <button aria-haspopup="dialog" className={className} onClick={() => dialog.current?.showModal()}>
+        Wicket alerts
       </button>
       <dialog ref={dialog} aria-labelledby="install-title" className="dialog">
         <h2 id="install-title" className="text-2xl">
@@ -65,7 +52,7 @@ function InstallFirst() {
         <ol className="my-4 grid list-decimal gap-2 pl-5">
           <li>Open the Share menu of your browser.</li>
           <li>Choose “Add to Home Screen”.</li>
-          <li>Open Krikbuzz from the Home Screen and tap Alerts.</li>
+          <li>Open Krikbuzz from the Home Screen and turn on Wicket alerts in the menu.</li>
         </ol>
         <form method="dialog">
           <button className="btn w-full">Close</button>

@@ -91,6 +91,27 @@ describe("English check", () => {
     expect(ENGLISH.findProblem(line, facts)).toBeNull();
   });
 
+  // All of these were on the live site.
+  it.each([
+    ["The place or the result is four runs as Talekar drives towards cover.", four],
+    ["Talekar plays a drive towards cover for 4 runs.", four],
+    ["The batter Talekar hits a boundary for four runs.", four],
+    ["The result is a boundary by Talekar.", four],
+    ["Bhotkar bowls, Talekar plays and results in a dot ball, no run.", block],
+    ["Bhotkar bowls a dot ball as Talekar plays a miss.", missed],
+    ["Talekar executes a block against Bhotkar.", block],
+    ["Bhotkar bowls, Talekar is out caught by Katrak. Wicket!", caught],
+  ])("refuses what reads like a report: %s", (line, facts) => {
+    expect(ENGLISH.findProblem(line, facts)).toContain("reads like a report");
+  });
+
+  it.each([
+    ["Nothing doing, and the batter finds no gap.", block],
+    ["Talekar times it through cover, and that is four!", four],
+  ])("still accepts: %s", (line, facts) => {
+    expect(ENGLISH.findProblem(line, facts)).toBeNull();
+  });
+
   it.each([
     ["an invented number", "Talekar moves to 54 with that boundary.", four],
     ["an invented number word", "That is fifty for Talekar with a boundary!", four],

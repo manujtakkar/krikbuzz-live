@@ -255,18 +255,19 @@ What every player and team did over the last 50 finished matches, counted from t
 
 All of these are public. An unknown id gives 404.
 
-| Endpoint                                               | Answer                                                                                                                                                                       |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/world`                                       | `{ isConnected, updatedAt, matches }`: live matches, results of the last four days and fixtures. Without a `CRICKET_API_KEY`, `isConnected` is `false` and the list is empty |
-| `GET /api/world/matches/:id`                           | `{ match, toss, innings, missing, updatedAt }`. `missing` says why there is no scorecard: `not-started`, `not-offered` or `try-later`, else `null`                           |
-| `GET /api/world/series/:id`                            | `{ id, name, matches, table, updatedAt }`. `table` is empty when the provider has none                                                                                       |
-| `GET /api/stats`                                       | `{ isReady, updatedAt, competitions }`. `isReady` is `false` until the first files are read                                                                                  |
-| `GET /api/stats/rankings/:competition`                 | `teams`, `batters`, `bowlers` and `allRounders`, up to 20 each. These are our own form rankings, not those of the ICC                                                        |
-| `GET /api/stats/competitions/:competition?season=2026` | Seasons, leaders and the latest results. Without `season`, all time                                                                                                          |
-| `GET /api/stats/players/:id`                           | Records by competition, and the last 12 matches                                                                                                                              |
-| `GET /api/stats/teams/:id`                             | Results, top players and the record against other teams                                                                                                                      |
-| `GET /api/stats/games/:id`                             | The full scorecard of a match from the archive                                                                                                                               |
-| `GET /api/stats/search?q=kohli`                        | Up to 20 players and 8 teams                                                                                                                                                 |
+| Endpoint                                               | Answer                                                                                                                                                                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/world`                                       | `{ isConnected, updatedAt, matches }`: live matches, results of the last four days and fixtures. Without a `CRICKET_API_KEY`, `isConnected` is `false` and the list is empty                                                                    |
+| `GET /api/world/matches/:id`                           | `{ match, video, toss, innings, missing, updatedAt }`. `video` is an official stream on YouTube, `{ youtubeId, title, channel }`, or `null`. `missing` says why there is no scorecard: `not-started`, `not-offered` or `try-later`, else `null` |
+| `PUT /api/world/matches/:id/video`                     | Admin only. `{ "url": "<link to YouTube>" }` sets the stream, and `{ "url": null }` removes it. 409 when its owner does not allow other pages to show it                                                                                        |
+| `GET /api/world/series/:id`                            | `{ id, name, matches, table, updatedAt }`. `table` is empty when the provider has none                                                                                                                                                          |
+| `GET /api/stats`                                       | `{ isReady, updatedAt, competitions }`. `isReady` is `false` until the first files are read                                                                                                                                                     |
+| `GET /api/stats/rankings/:competition`                 | `teams`, `batters`, `bowlers` and `allRounders`, up to 20 each. These are our own form rankings, not those of the ICC                                                                                                                           |
+| `GET /api/stats/competitions/:competition?season=2026` | Seasons, leaders and the latest results. Without `season`, all time                                                                                                                                                                             |
+| `GET /api/stats/players/:id`                           | Records by competition, and the last 12 matches                                                                                                                                                                                                 |
+| `GET /api/stats/teams/:id`                             | Results, top players and the record against other teams                                                                                                                                                                                         |
+| `GET /api/stats/games/:id`                             | The full scorecard of a match from the archive                                                                                                                                                                                                  |
+| `GET /api/stats/search?q=kohli`                        | Up to 20 players and 8 teams                                                                                                                                                                                                                    |
 
 The competitions are `t20i-men`, `odi-men`, `ipl`, `t20i-women`, `odi-women` and `wpl`. One address can open 40 match and series pages in 10 minutes, and 240 statistics pages a minute.
 
@@ -334,6 +335,8 @@ Returns `{ "predictions": [...] }` with your newest 50.
 Takes `{ "text": "What a shot!" }`, 1 to 300 characters after trimming. Returns **201** with `{ "message": {...} }`. The limit is 5 messages in 10 seconds. A blocked message gets 422 and is not stored or sent to anyone.
 
 ### `POST /api/matches/:id/ask`
+
+Questions can also be about real cricket: a player, a league, a team or two teams against each other. Then `source` is `real_player`, `real_most`, `real_ranking`, `real_team` or `real_champion`, and the numbers are counted from the matches of Cricsheet.
 
 Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit is 10 a minute. Returns **200**:
 
