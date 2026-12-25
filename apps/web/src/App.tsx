@@ -89,7 +89,7 @@ export function App() {
             role="tabpanel"
             aria-labelledby={`tab-${tab}`}
             tabIndex={0}
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 lg:px-4 lg:pb-6"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 lg:px-5 lg:pb-6"
           >
             {tab === "Live" && <LiveTab view={view} />}
             {tab === "Predict" && <PredictTab view={view} />}

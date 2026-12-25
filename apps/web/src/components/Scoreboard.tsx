@@ -7,9 +7,11 @@ import {
   runRate,
   type InningsState,
   type OverSummary,
+  type StateMessage,
 } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
 import { teamColor, timeOf } from "../lib/match";
+import { TWO_COLUMNS, useMedia } from "../lib/media";
 import type { ConnectionStatus, FeedView } from "../lib/matchFeed";
 import { BallChip } from "./BallChip";
 import { Plates } from "./Plates";
@@ -18,6 +20,7 @@ import { WinMeter } from "./WinMeter";
 /** Always visible: everything a fan needs at a glance. */
 export function Scoreboard({ view }: { view: FeedView }) {
   const { snapshot } = view.feed;
+  const hasTwoColumns = useMedia(TWO_COLUMNS);
   if (!snapshot) return <ScoreboardSkeleton status={view.status} />;
 
   const { state } = snapshot;
@@ -40,7 +43,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
       )}
       {/* The board wears the colour of the side that bats, and changes with it. */}
       <div
-        className="relative overflow-hidden px-3 pt-1.5 pb-2 text-night transition-colors duration-700 sideways:py-1 lg:px-5 lg:py-3 lg:[clip-path:polygon(0_0,100%_0,calc(100%-2.5rem)_100%,0_100%)]"
+        className="relative overflow-hidden px-4 pt-3 pb-3.5 text-night transition-colors duration-700 sideways:py-1 lg:px-5 lg:py-3 lg:[clip-path:polygon(0_0,100%_0,calc(100%-2.5rem)_100%,0_100%)]"
         style={{ background: color }}
       >
         <span
@@ -51,7 +54,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
         </span>
         <div className="relative flex items-end justify-between gap-2 lg:pr-6 xl:pr-10">
           <div className="min-w-0">
-            <h2 className="truncate text-base leading-tight lg:text-xl">{batting.name}</h2>
+            <h2 className="truncate text-lg leading-tight lg:text-xl">{batting.name}</h2>
             <Score runs={innings.runs} wickets={innings.wickets} />
           </div>
           <dl
@@ -59,11 +62,14 @@ export function Scoreboard({ view }: { view: FeedView }) {
             className="numeric grid shrink-0 grid-cols-[auto_auto] gap-x-2 pb-1 text-sm leading-snug font-medium xl:text-base"
           >
             <Stat name="Overs" value={formatOvers(innings.legalBalls)} />
-            <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
+            {/* With a target, the line below says what is needed, and that matters more. */}
+            {state.target === null && (
+              <Stat name="Run rate" value={runRate(innings.runs, innings.legalBalls).toFixed(2)} />
+            )}
             {state.target !== null && <Stat name="Target" value={String(state.target)} />}
           </dl>
         </div>
-        <p className="numeric relative mt-0.5 text-sm font-bold sideways:text-xs lg:pr-8 xl:text-base">
+        <p className="numeric relative mt-1.5 text-base font-bold sideways:text-xs lg:pr-8 xl:text-base">
           {state.result
             ? `${state.result.text}. ${MATCH.record ? "The replay starts again soon." : "Next match starting."}`
             : chase
@@ -71,11 +77,26 @@ export function Scoreboard({ view }: { view: FeedView }) {
               : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
         </p>
       </div>
-      <div className="px-3 pt-1.5 pb-2 sideways:py-1 lg:self-center lg:py-3 lg:pr-5 lg:pl-0">
-        <WinMeter state={state} />
-        <Players innings={innings} />
-        <ThisOver over={innings.overs.at(-1)} />
-      </div>
+      {/* On a phone this is on the Live tab, so that the score has room on every tab. */}
+      {hasTwoColumns && (
+        <div className="px-3 pt-1.5 pb-2 sideways:py-1 lg:self-center lg:py-3 lg:pr-5 lg:pl-0">
+          <WinMeter state={state} />
+          <Players innings={innings} />
+          <ThisOver over={innings.overs.at(-1)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Who is batting and bowling, this over and the chances, on a phone. */
+export function AtTheCrease({ snapshot }: { snapshot: StateMessage }) {
+  const innings = currentInnings(snapshot.state);
+  return (
+    <section aria-label="Now" className="grid gap-3 rounded-3xl bg-pitch px-4 py-4">
+      <Players innings={innings} />
+      <ThisOver over={innings.overs.at(-1)} />
+      <WinMeter state={snapshot.state} />
     </section>
   );
 }
@@ -194,7 +215,7 @@ function ScoreboardSkeleton({ status }: { status: ConnectionStatus }) {
     <section
       aria-label="Scoreboard"
       aria-busy={status !== "offline"}
-      className="grid min-h-48 place-items-center bg-night p-4 text-center text-dust sideways:col-span-2 lg:order-2 lg:min-h-36 lg:rounded-2xl"
+      className="grid min-h-36 place-items-center bg-night p-4 text-center text-dust sideways:col-span-2 lg:order-2 lg:min-h-36 lg:rounded-2xl"
     >
       {status === "offline"
         ? "You are offline, and no scorecard has been saved on this device yet."

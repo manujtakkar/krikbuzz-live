@@ -144,7 +144,7 @@ function ChatForm({ isOffline, onResize }: { isOffline: boolean; onResize(): voi
   return (
     <form
       onSubmit={(event) => void send(event)}
-      className="sticky bottom-0 -mx-3 border-t border-line bg-night px-3 py-2 lg:mx-0 lg:px-0"
+      className="sticky bottom-0 -mx-4 border-t border-line bg-night px-4 py-2 lg:mx-0 lg:px-0"
     >
       <FormError message={error.text} />
       <div className="flex gap-2">

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { bowl, openLive, openTab } from "./helpers";
+import { bowl, openLive, openMenu, openTab } from "./helpers";
 
 test("a player's card turns over, and shows this match", async ({ page }) => {
   await openLive(page);
@@ -17,18 +17,18 @@ test("a player's card turns over, and shows this match", async ({ page }) => {
 
 test("the camera changes, and the choice is remembered", async ({ page }) => {
   await openLive(page);
+  await openMenu(page);
   // A computer without a graphics chip has the flat ground only, and offers no cameras.
-  const camera = page.getByRole("button", { name: /^TV camera\. Change/ });
+  const camera = page.getByLabel("Camera");
   await page.waitForTimeout(1_500);
   test.skip((await camera.count()) === 0, "no 3D on this computer");
   await expect(page.getByTestId("stadium")).toBeVisible();
-  for (const name of ["TV", "Bowler", "Batter", "Drone", "Auto"]) {
-    await page.getByRole("button", { name: new RegExp(`^${name} camera`) }).click();
-  }
+  for (const name of ["Bowler", "Batter", "Drone", "Auto", "Flat"]) await camera.selectOption(name);
   await expect(page.getByTestId("stadium")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /^The ground after ball/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: /^Flat camera/ })).toBeVisible();
+  await openMenu(page);
+  await expect(camera).toHaveValue("flat");
   await expect(page.getByTestId("stadium")).toHaveCount(0);
 });
 

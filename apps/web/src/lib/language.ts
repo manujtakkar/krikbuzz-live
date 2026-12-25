@@ -32,6 +32,14 @@ export function findHindiVoice<V extends Voice>(voices: V[]): V | null {
   return hindi.find((voice) => voice.localService) ?? hindi[0] ?? null;
 }
 
+/** The same English voice for every line. Without a choice, some browsers change it between two lines. */
+export function findEnglishVoice<V extends Voice>(voices: V[]): V | null {
+  const inOrder = ["en-IN", "en-GB", "en"].flatMap((lang) =>
+    voices.filter((voice) => voice.lang.replace("_", "-").startsWith(lang)),
+  );
+  return inOrder.find((voice) => voice.localService) ?? inOrder[0] ?? null;
+}
+
 /** The language the radio can speak. An empty list only means that the browser has not listed its voices yet. */
 export function radioLanguage(wanted: Language, voices: Voice[]): Language {
   return wanted === "hi" && voices.length > 0 && !findHindiVoice(voices) ? "en" : wanted;

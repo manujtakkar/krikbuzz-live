@@ -20,9 +20,11 @@ export async function installed(page: Page) {
 }
 
 export async function signUp(page: Page, name: string) {
+  await openMenu(page);
   await page.getByRole("button", { name: "Log in" }).click();
   await fillSignUp(page, name);
-  await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
+  // The menu is closed, so its button is there but not shown.
+  await expect(page.locator("#menu")).toContainText("Log out");
 }
 
 /** What a fan needs once, such as the effects switch and the alerts, is behind this button. */
@@ -40,6 +42,11 @@ export async function adminHeaders(request: APIRequestContext) {
   const { token } = await (await request.post("/api/auth/login", { data: admin })).json();
   return { authorization: `Bearer ${token}` };
 }
+
+/** Every match with its score is behind this button. */
+export const openMatches = (page: Page) => page.getByRole("button", { name: "Matches" }).click();
+/** The list starts with the last few balls. */
+export const showAllBalls = (page: Page) => page.getByRole("button", { name: "Show more balls" }).click();
 
 /** Bowls a real ball with this outcome, which every open page then gets live. */
 export async function bowl(request: APIRequestContext, outcome: string) {

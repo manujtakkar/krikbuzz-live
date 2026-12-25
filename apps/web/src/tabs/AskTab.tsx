@@ -141,7 +141,7 @@ export function AskTab({ view }: { view: FeedView }) {
       {/* One row that slides sideways on phones, so that a tap here and its answer below fit on one screen. */}
       <ul
         aria-label="Suggested questions"
-        className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0"
       >
         {(state && !isOffline
           ? [

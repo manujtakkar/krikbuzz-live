@@ -1,68 +1,53 @@
-import { useEffect, useRef } from "react";
 import { MATCHES, pathOf, scoreOf, type MatchInfo, type MatchScore } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
 import type { Feed } from "../lib/feed";
 
-const CHIP =
-  "grid h-11 min-w-44 content-center rounded-xl bg-night px-3 lg:bg-pitch text-dust hover:bg-board focus-visible:-outline-offset-3 sideways:h-10";
-
-/** The way to real cricket. It comes first, because on a phone the end of this row is out of sight. */
-const DOORS = [
-  { href: "/matches", name: "Matches", icon: "M3.500 5h13v11h-13zM3.500 8.500h13M7 3v3.500M13 3v3.500" },
-  { href: "/stats", name: "Stats", icon: "M4.500 16.500v-5M10 16.500v-13M15.500 16.500v-8" },
-];
-const DOOR =
-  "grid h-11 w-15 place-content-center justify-items-center gap-0.5 rounded-xl text-xs font-semibold text-dust hover:bg-board hover:text-chalk focus-visible:-outline-offset-3 sideways:h-10";
-
-/** Every match with its score, always in sight. A link opens the page of that match. */
-export function MatchList(props: { feed: Feed; isOffline: boolean; className?: string }) {
-  const { feed, isOffline, className = "" } = props;
-  const current = useRef<HTMLAnchorElement>(null);
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), []);
+/** Every match with its score. It opens on a tap, so the page itself shows one match only. */
+export function MatchPicker({ feed, isOffline }: { feed: Feed; isOffline: boolean }) {
   // The list comes every few seconds, but the match on this page moves with every ball.
   const scores = new Map(feed.scores.map((score) => [score.id, score]));
   if (feed.snapshot) scores.set(MATCH.id, scoreOf(MATCH.id, feed.snapshot.state));
   return (
-    <nav aria-label="Matches" className={className}>
-      {/* `relative` keeps the text for screen readers inside. Without it the whole page could scroll sideways. */}
-      <ul className="relative flex gap-1 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] sideways:px-0 lg:px-0">
-        {DOORS.map(({ href, name, icon }) => (
-          <li key={href} className="shrink-0">
-            <a href={href} className={DOOR}>
-              <svg
-                viewBox="0 0 20 20"
-                className="size-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d={icon} />
-              </svg>
-              {name}
-            </a>
-          </li>
-        ))}
-        {MATCHES.map((match) => {
-          const isCurrent = match === MATCH;
-          return (
-            <li key={match.id} className="shrink-0">
+    <>
+      <button
+        popoverTarget="matches"
+        className="flex h-10 items-center gap-1.5 rounded-full bg-board px-4 text-sm font-semibold hover:bg-line max-[359px]:px-3"
+      >
+        Matches
+        <span aria-hidden="true" className="text-dust">
+          ▾
+        </span>
+      </button>
+      <nav
+        id="matches"
+        popover="auto"
+        aria-label="Matches"
+        className="fixed inset-auto top-15 right-3 m-0 w-[min(21rem,calc(100vw-1.5rem))] rounded-3xl bg-board-dark p-3 text-chalk shadow-2xl ring-1 ring-line lg:top-20 lg:right-8"
+      >
+        <ul className="grid gap-1.5">
+          {MATCHES.map((match) => (
+            <li key={match.id}>
               <a
-                ref={isCurrent ? current : null}
                 href={pathOf(match.id)}
-                aria-current={isCurrent ? "page" : undefined}
-                className={`${CHIP} aria-[current=page]:bg-chalk aria-[current=page]:text-night`}
+                aria-current={match === MATCH ? "page" : undefined}
+                className="grid min-h-15 content-center gap-0.5 rounded-2xl px-4 text-dust hover:bg-board aria-[current=page]:bg-chalk aria-[current=page]:text-night"
               >
                 <Occasion match={match} result={scores.get(match.id)?.result} isOffline={isOffline} />
                 <Score match={match} score={scores.get(match.id)} />
               </a>
             </li>
-          );
-        })}
-      </ul>
-    </nav>
+          ))}
+          <li>
+            <a
+              href="/matches"
+              className="mt-1 grid min-h-12 place-content-center rounded-full bg-board font-semibold hover:bg-line"
+            >
+              Real matches today
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </>
   );
 }
 
@@ -115,7 +100,7 @@ function Score({ match, score }: { match: MatchInfo; score: MatchScore | undefin
   const waiting = match.teams.filter((team) => !innings.some((each) => each.teamId === team.id));
   const codeOf = (teamId: string) => match.teams.find((team) => team.id === teamId)!.code;
   return (
-    <span className="numeric flex gap-2.5 text-sm leading-5 whitespace-nowrap">
+    <span className="numeric flex gap-2.5 leading-6 whitespace-nowrap">
       {innings.map(({ teamId, runs, wickets, overs }, index) => {
         const isBatting = index === innings.length - 1;
         return (

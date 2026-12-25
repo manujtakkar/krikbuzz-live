@@ -219,6 +219,9 @@ Asked for by the owner on 25 December: a cleaner page, a full screen sideways in
 - [x] An official YouTube stream on the page of a real match, and links to the services with the rights.
 - [x] Commentary that reads like a report is refused.
 - [ ] 9D and VR on a real phone, and a real stream added by the owner.
+- [x] A simpler first page: one match, one line of commentary, and the last six balls. Other matches, the camera and logging in are one tap away.
+- [x] The line above the ground changes once for each ball, after the bat has met it.
+- [x] The radio makes short calls for small balls, so that it keeps up with the match.
 
 ## Not verified
 

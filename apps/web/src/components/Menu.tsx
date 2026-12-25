@@ -1,5 +1,7 @@
 import { useRef } from "react";
-import { saveSession, sessionStore } from "../lib/session";
+import { CAMERAS, cameraStore, canDraw3d, chooseCamera, type Camera } from "../lib/camera";
+import { LESS_MOTION, useMedia } from "../lib/media";
+import { loginPrompt, saveSession, sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 import { EffectsSwitch } from "./EffectsSwitch";
 import { Icon } from "./TheatreControls";
@@ -50,11 +52,12 @@ export function Menu() {
           ))}
         </ul>
         <div className="mt-1 border-t border-line/50 pt-1">
+          <CameraChoice />
           <div className="px-3">
             <EffectsSwitch />
           </div>
           <WicketAlerts className={ROW} />
-          {session && (
+          {session ? (
             <button
               className={ROW}
               onClick={() => {
@@ -64,9 +67,42 @@ export function Menu() {
             >
               Log out<span className="text-sm text-dust">{session.user.name}</span>
             </button>
+          ) : (
+            <button
+              className={ROW}
+              onClick={() => {
+                close();
+                loginPrompt.set("Predict overs, chat and ask questions.");
+              }}
+            >
+              Log in
+            </button>
           )}
         </div>
       </div>
     </>
+  );
+}
+
+/** From where to watch. Devices that cannot draw the stadium in 3D do not offer it. */
+function CameraChoice() {
+  const camera = useStore(cameraStore);
+  const wantsLessMotion = useMedia(LESS_MOTION);
+  if (!useStore(canDraw3d) || wantsLessMotion) return null;
+  return (
+    <label className={`${ROW} justify-between`}>
+      Camera
+      <select
+        value={camera}
+        onChange={(event) => chooseCamera(event.target.value as Camera)}
+        className="min-h-9 rounded-full bg-board px-3 text-base font-semibold"
+      >
+        {CAMERAS.map(({ id, name }) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

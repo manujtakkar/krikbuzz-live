@@ -62,16 +62,23 @@ export function findScene(isSmall: boolean): Scene | null {
   };
 }
 
+const inside = (box: Box | null, frame: Box | null) =>
+  box && frame && box.y >= frame.y && box.y + box.height <= frame.y + frame.height ? box : null;
+const footOf = (board: Box | null): Box | null =>
+  board && { x: board.x + 14, y: board.y + board.height - 42, width: board.width - 28, height: 30 };
+
 /**
  * Where the card of a prediction turns over. The big one does it over the ground. The small one does it in the
  * scoreboard, on the line of the over that it is about.
  */
 export function findCardPlace(isSmall: boolean): { stage: Box; card: Box } | null {
   const scene = findScene(isSmall);
-  const over = boxOf("over");
-  if (!scene || !over) return null;
+  // On a phone this over is on the Live tab only. Elsewhere the card turns at the foot of the scoreboard.
+  const board = boxOf("score");
+  const over = isSmall ? (inside(boxOf("over"), board) ?? footOf(board)) : null;
+  if (!scene || (isSmall && !over)) return null;
   const { stage, word } = scene;
-  if (isSmall) {
+  if (over) {
     const card = { x: over.x - 4, y: over.y - 6, width: over.width + 8, height: over.height + 12 };
     return { stage, card };
   }

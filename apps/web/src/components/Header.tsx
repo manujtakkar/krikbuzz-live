@@ -1,8 +1,6 @@
 import { MATCH } from "../lib/currentMatch";
 import type { ConnectionStatus, FeedView } from "../lib/matchFeed";
-import { loginPrompt, sessionStore } from "../lib/session";
-import { useStore } from "../lib/store";
-import { MatchList } from "./MatchList";
+import { MatchPicker } from "./MatchPicker";
 import { Menu } from "./Menu";
 
 const STATUS: Record<ConnectionStatus, { text: string; dot: string }> = {
@@ -15,37 +13,29 @@ const STATUS: Record<ConnectionStatus, { text: string; dot: string }> = {
 };
 
 export function Header({ view }: { view: FeedView }) {
-  const session = useStore(sessionStore);
   const { text, dot } = STATUS[view.status];
+  const watching = view.feed.crowd?.watching ?? 1;
   return (
-    <header className="flex bg-pitch pb-1.5 lg:mt-3 lg:mb-3 lg:rounded-2xl lg:bg-night flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 pt-1 sideways:flex-nowrap sideways:gap-x-4 sideways:py-1 lg:flex-nowrap lg:gap-x-6 lg:px-4 lg:py-2">
-      <div className="flex items-center gap-2.5">
-        <h1 className="loud text-[1.05rem] max-[359px]:text-[0.9rem] [font-stretch:104%] lg:[font-stretch:118%] leading-none whitespace-nowrap lg:text-2xl">
+    <header className="flex items-center justify-between gap-3 bg-night px-4 max-[359px]:gap-1 max-[359px]:px-3 py-2 sideways:py-1 lg:mt-3 lg:mb-3 lg:rounded-3xl lg:px-6 lg:py-3">
+      <div className="min-w-0">
+        <h1 className="loud text-xl leading-tight max-[359px]:text-base whitespace-nowrap [font-stretch:104%] lg:text-2xl lg:[font-stretch:118%]">
           Krikbuzz Live
         </h1>
-        <p
-          className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap text-dust sm:text-sm"
-          data-testid="connection"
-        >
+        <div className="numeric flex items-center gap-1.5 text-xs whitespace-nowrap text-dust lg:text-sm">
           <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
-          {text}
-        </p>
+          <p data-testid="connection" className="font-semibold">
+            {text}
+          </p>
+          {view.status === "live" && (
+            <>
+              <span aria-hidden="true">·</span>
+              <p>{watching} watching</p>
+            </>
+          )}
+        </div>
       </div>
-      {/* A row of its own on phones. In the middle of the header where the screen is wide. */}
-      <MatchList
-        feed={view.feed}
-        isOffline={view.status === "offline"}
-        className="order-last -mx-3 w-[calc(100%+1.5rem)] sideways:order-none sideways:mx-0 sideways:w-auto sideways:min-w-0 sideways:flex-1 lg:order-none lg:mx-0 lg:w-auto lg:min-w-0 lg:flex-1"
-      />
       <div className="flex shrink-0 items-center gap-1">
-        {!session && (
-          <button
-            className="min-h-10 rounded-full px-3 text-sm font-semibold hover:bg-board"
-            onClick={() => loginPrompt.set("Predict overs, chat and ask questions.")}
-          >
-            Log in
-          </button>
-        )}
+        <MatchPicker feed={view.feed} isOffline={view.status === "offline"} />
         <Menu />
       </div>
     </header>

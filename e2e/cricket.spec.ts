@@ -9,7 +9,7 @@ import type {
   WorldMatchPage,
   WorldScores,
 } from "@krikbuzz/shared";
-import { openLive } from "./helpers";
+import { openLive, openMatches } from "./helpers";
 
 const match = (id: string, stage: WorldMatch["stage"], more: Partial<WorldMatch> = {}): WorldMatch => ({
   ...{ id, league: "Test League", title: "Northland vs Southland, 1st T20I", venue: "Old Park", stage },
@@ -118,7 +118,8 @@ async function expectNoFaults(page: Page) {
 test("from the live match to a real scorecard and back", async ({ page }) => {
   await prepare(page);
   await openLive(page);
-  await page.getByRole("navigation", { name: "Matches" }).getByRole("link", { name: "Matches" }).click();
+  await openMatches(page);
+  await page.getByRole("link", { name: "Real matches today" }).click();
   await expect(page.getByRole("heading", { name: "Matches", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Live 1" })).toHaveAttribute("aria-pressed", "true");
   await expectNoFaults(page);

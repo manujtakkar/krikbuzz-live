@@ -10,7 +10,9 @@ import {
   seqs,
   signUp,
   status,
+  openMatches,
   openMenu,
+  showAllBalls,
 } from "./helpers";
 
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Players", "Ask"];
@@ -234,6 +236,7 @@ test("a fan holds up a card, and another fan sees it in the stands", async ({ pa
   await expect(other.getByText(/^[2-9]\d* watching$/)).toBeVisible();
   const cards = other.locator(".raise text", { hasText: "OUT" });
   await expect(cards).toHaveCount(0);
+  await page.getByRole("button", { name: "Cards" }).click();
   await page.getByRole("button", { name: "Out", exact: true }).click();
   await expect(cards).toHaveCount(1, { timeout: 2_500 });
   await other.context().close();
@@ -320,7 +323,7 @@ test("the radio speaks Hindi from the first line, and says so when the device ca
   await listVoices([]);
   const before = (await said()).length;
   await page.getByRole("button", { name: "Show commentary in English" }).click();
-  expect((await said()).length).toBeGreaterThan(before);
+  await expect.poll(async () => (await said()).length).toBeGreaterThan(before);
 });
 
 test("shows an older ball again on the ground, then goes back to live", async ({ page }) => {
@@ -375,6 +378,8 @@ test("opens offline with the last scorecard, and later says what was missed", as
 test("keeps the reader's place when new balls arrive", async ({ page, request }) => {
   const headers = await adminHeaders(request);
   await openLive(page);
+  await expect.poll(() => rows(page).count(), { timeout: 30_000 }).toBe(6);
+  await showAllBalls(page);
   // Wait for enough balls to scroll through.
   await expect.poll(() => rows(page).count(), { timeout: 30_000 }).toBeGreaterThan(8);
   const main = page.locator("[data-scroller]");
@@ -393,6 +398,7 @@ test("keeps the reader's place when new balls arrive", async ({ page, request })
 
 test("shows the admin panel to an admin, and it bowls the chosen ball", async ({ page }) => {
   await openLive(page);
+  await openMenu(page);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.getByRole("button", { name: "I already have an account" }).click();
   await page.getByLabel("Email").fill("admin@example.com");
@@ -475,8 +481,9 @@ test("the scorecard draws both innings and every scoring shot", async ({ page })
 
 test("lists every match with its score, and each match has a page of its own", async ({ page }) => {
   await openLive(page);
+  await openMatches(page);
   const list = page.getByRole("navigation", { name: "Matches" });
-  await expect(list.getByRole("link")).toHaveCount(6);
+  await expect(list.getByRole("link")).toHaveCount(5);
   await expect(list.getByRole("link", { name: "Demo match" })).toHaveAttribute("aria-current", "page");
   // The other matches go on too, while this one is on the screen.
   const final = list.getByRole("link", { name: "Replay, T20 World Cup final 2024" });
@@ -486,6 +493,7 @@ test("lists every match with its score, and each match has a page of its own", a
 
   await final.click();
   await expect(page).toHaveURL("/m/ind-sa-2024");
+  await openMatches(page);
   await expect(final).toHaveAttribute("aria-current", "page");
   await expect(status(page)).toHaveText("Replay");
   const first = Math.max(...(await seqs(page)));
@@ -526,6 +534,7 @@ test("the result and the final scorecard of a replay stay for a while", async ({
     expect((await request.post(`${match}/simulate`, { headers, data })).ok()).toBe(true);
   }
   await openLive(page, "/m/ind-pak-2022");
+  await openMatches(page);
   const result = "India won by 4 wickets";
   await expect(page.getByRole("navigation", { name: "Matches" })).toContainText(result);
   await expect(page.getByRole("region", { name: "Scoreboard" })).toContainText(
@@ -711,6 +720,8 @@ test("the newest ball of a long over is in view at every size", async ({ page, r
     [1280, 800],
   ] as const) {
     await page.setViewportSize({ width, height });
+    // On a phone it is below the ground.
+    await balls.first().scrollIntoViewIfNeeded();
     await expect(balls.first()).toBeInViewport({ ratio: 1 });
     await expect(balls.last()).not.toBeInViewport();
     await expectAccessible(page, `a long over at ${width} by ${height}`);

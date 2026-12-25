@@ -8,6 +8,7 @@ export class CrowdSound {
   private readonly noise = makeNoise(this.audio);
   private readonly tone = this.audio.createBiquadFilter();
   private readonly volume = this.audio.createGain();
+  private readonly master = this.audio.createGain();
 
   constructor() {
     this.tone.type = "bandpass";
@@ -18,7 +19,7 @@ export class CrowdSound {
     const source = this.audio.createBufferSource();
     source.buffer = this.noise;
     source.loop = true;
-    source.connect(this.tone).connect(this.volume).connect(this.audio.destination);
+    source.connect(this.tone).connect(this.volume).connect(this.master).connect(this.audio.destination);
     source.start();
   }
 
@@ -33,6 +34,11 @@ export class CrowdSound {
     this.volume.gain.setTargetAtTime(MURMUR, at + 1.1, 0.5);
     this.tone.frequency.setTargetAtTime(950, at, 0.15);
     this.tone.frequency.setTargetAtTime(420, at + 1.1, 0.5);
+  }
+
+  /** Quieter while the commentator talks, so that a roar does not drown the words. */
+  duck(isTalking: boolean): void {
+    this.master.gain.setTargetAtTime(isTalking ? 0.35 : 1, this.audio.currentTime, 0.12);
   }
 
   private knock(at: number): void {

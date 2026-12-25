@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BallMessage } from "@krikbuzz/shared";
-import { pickNextBall } from "../src/lib/headline";
+import { callOf, pickNextBall } from "../src/lib/headline";
 import { findHindiVoice, lineOf, radioLanguage } from "../src/lib/language";
 import { script } from "./script";
 
@@ -62,5 +62,38 @@ describe("match radio", () => {
     expect(next([ball(1), ball(2, { commentary: null })], 1)).toBeNull();
     const longAgo = [ball(1, wicket), ...[2, 3, 4, 5, 6, 7].map((seq) => ball(seq))];
     expect(next(longAgo, 0)).toBe(7);
+  });
+});
+
+describe("what the radio says", () => {
+  const line = (text: string, language: "en" | "hi" = "en") => ({ text, source: "ai" as const, language });
+  const score = { runs: 46, wickets: 1, legalBalls: 48, overs: "8.0" };
+  const long =
+    "FOUR! Zaveri pulls Bhotkar through midwicket. Nobody moved. The crowd is on its feet and singing.";
+  const small = (changes: Partial<BallMessage>) =>
+    ball(1, { ballInOver: 2, batter: "Kabir Zaveri", extraType: null, runs: 0, score, ...changes });
+
+  it("reads the whole line of a replay, which leaves time for it", () => {
+    expect(callOf(small({}), line(long), false)).toBe(long);
+  });
+
+  it("keeps small balls short when balls come fast, and gives the score after an over", () => {
+    const call = (changes: Partial<BallMessage>, language: "en" | "hi" = "en") =>
+      callOf(small(changes), line("A long line about it.", language), true);
+    expect(call({})).toBe("No run.");
+    expect(call({ runs: 1 })).toBe("Single to Zaveri.");
+    expect(call({ runs: 2 })).toBe("2 to Zaveri.");
+    expect(call({ runs: 1, extraType: "wide" })).toBe("Wide.");
+    expect(call({ runs: 1, ballInOver: 6 })).toBe("End of the over. 46 for 1.");
+    expect(call({ runs: 1, ballInOver: 6, extraType: "wide" })).toBe("Wide.");
+    expect(call({ runs: 1 }, "hi")).toBe("1 रन।");
+    expect(call({ ballInOver: 6 }, "hi")).toBe("ओवर पूरा। 46 पर 1।");
+  });
+
+  it("tells a big moment in whole sentences, but not for ever", () => {
+    expect(callOf(small({ boundary: 4 }), line(long), true)).toBe(
+      "FOUR! Zaveri pulls Bhotkar through midwicket. Nobody moved.",
+    );
+    expect(callOf(small({ boundary: 4 }), line("Four without a stop"), true)).toBe("Four without a stop");
   });
 });

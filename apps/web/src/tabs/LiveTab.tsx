@@ -6,6 +6,7 @@ import { CatchUpCard } from "../components/CatchUpCard";
 import { Commentary } from "../components/Commentary";
 import { NoMatchYet } from "../components/Notice";
 import { ReplayNote } from "../components/ReplayNote";
+import { AtTheCrease } from "../components/Scoreboard";
 import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
 import { MATCH } from "../lib/currentMatch";
@@ -16,6 +17,9 @@ import { replay } from "../lib/replay";
 import { sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 
+/** Enough to see what just happened. The rest is one tap away. */
+const FIRST_BALLS = 6;
+
 /** Newest ball first. */
 export function LiveTab({ view }: { view: FeedView }) {
   const session = useStore(sessionStore);
@@ -25,11 +29,15 @@ export function LiveTab({ view }: { view: FeedView }) {
   const round = balls.at(-1)?.round;
   // A replay must not tell its own result before the end.
   const latestSummary = summaries.find((each) => !MATCH.record || each.round === round);
+  const isBreak = snapshot?.state.status === "complete" || (balls.length > 0 && balls.at(-1)!.over <= 2);
+  const [showsAll, setShowsAll] = useState(false);
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   const language = useStore(languageStore);
   // After a minute of live balls the news of a lost connection is old.
   const isRecent = view.missed !== null && balls.at(-1)!.seq - view.missed.to < 24;
   const missed = isRecent ? view.missed : null;
+  // For a fan who has scrolled down the list grows, so the ball they are reading does not fall off its end.
+  const limit = showsAll || missed ? undefined : FIRST_BALLS + newBalls;
   // At once, because the next ball would stop a smooth scroll on its way.
   const goToTop = () => scrollParent(list.current)?.scrollTo({ top: 0 });
 
@@ -39,7 +47,7 @@ export function LiveTab({ view }: { view: FeedView }) {
       {session?.user.role === "admin" && <AdminPanel />}
       {newBalls > 0 && (
         <button
-          className="btn fixed bottom-20 left-1/2 z-10 -translate-x-1/2 shadow-lg sideways:bottom-4 sideways:left-auto sideways:translate-x-0 lg:bottom-8 lg:left-auto lg:translate-x-0"
+          className="btn fixed bottom-20 whitespace-nowrap left-1/2 z-10 -translate-x-1/2 shadow-lg sideways:bottom-4 sideways:left-auto sideways:translate-x-0 lg:bottom-8 lg:left-auto lg:translate-x-0"
           onClick={goToTop}
         >
           {newBalls} new {newBalls === 1 ? "ball" : "balls"}, back to top
@@ -54,37 +62,46 @@ export function LiveTab({ view }: { view: FeedView }) {
         />
       )}
       {!hasTwoColumns && (balls.length > 0 || view.status !== "offline") && (
-        <Stadium view={view} className={`-mx-3 mb-1 ${missed ? "mt-3" : "-mt-3"}`} />
+        <Stadium view={view} className={`-mx-4 ${missed ? "mt-3" : "-mt-3"}`} />
       )}
       {MATCH.record && <ReplayNote record={MATCH.record} />}
-      {latestSummary && (
-        // Open while the end of the innings is fresh. The key makes a new summary start open again.
-        <div key={`${latestSummary.round}-${latestSummary.innings}`} className="mb-3">
-          <SummaryCard
-            summary={latestSummary}
-            round={round ?? latestSummary.round}
-            isOpen={snapshot?.state.status === "complete" || (balls.length > 0 && balls.at(-1)!.over <= 2)}
-          />
+      {!hasTwoColumns && snapshot && balls.length > 0 && (
+        <div className="py-3">
+          <AtTheCrease snapshot={snapshot} />
+        </div>
+      )}
+      {/* Only while the end of the innings is news. After that it is on the Scorecard tab. */}
+      {latestSummary && isBreak && (
+        <div className="mb-3">
+          <SummaryCard summary={latestSummary} round={round ?? latestSummary.round} />
         </div>
       )}
       {balls.length === 0 ? (
         <NoMatchYet status={view.status} what="ball-by-ball commentary" />
       ) : (
         <ol aria-label="Ball by ball, newest first">
-          {[...balls].reverse().map((ball, index, all) => (
-            <BallRow
-              key={ball.seq}
-              ball={ball}
-              language={language}
-              isOverStart={isNewOver(ball, all[index - 1])}
-              onReplay={() => {
-                replay(ball);
-                if (!hasTwoColumns) goToTop();
-              }}
-              wasMissed={missed !== null && ball.seq >= missed.from && ball.seq <= missed.to}
-            />
-          ))}
+          {[...balls]
+            .reverse()
+            .slice(0, limit)
+            .map((ball, index, all) => (
+              <BallRow
+                key={ball.seq}
+                ball={ball}
+                language={language}
+                isOverStart={isNewOver(ball, all[index - 1])}
+                onReplay={() => {
+                  replay(ball);
+                  if (!hasTwoColumns) goToTop();
+                }}
+                wasMissed={missed !== null && ball.seq >= missed.from && ball.seq <= missed.to}
+              />
+            ))}
         </ol>
+      )}
+      {limit !== undefined && balls.length > limit && (
+        <button className="btn btn-quiet my-4 w-full" onClick={() => setShowsAll(true)}>
+          Show more balls
+        </button>
       )}
     </div>
   );
@@ -119,7 +136,7 @@ function BallRow(props: {
       )}
       <article
         data-seq={ball.seq}
-        className={`flex gap-3 px-1 py-2.5 ${look ? `my-1 rounded-2xl px-3 ${look}` : "border-b border-line/35"} ${wasMissed ? "rounded-2xl ring-2 ring-lamp" : ""}`}
+        className={`flex gap-3 px-1 py-3.5 ${look ? `my-1.5 rounded-2xl px-3 ${look}` : "border-b border-line/35"} ${wasMissed ? "rounded-2xl ring-2 ring-lamp" : ""}`}
       >
         <div className="grid w-11 shrink-0 justify-items-center gap-0.5">
           <button
@@ -137,7 +154,7 @@ function BallRow(props: {
             {ball.bowler} to {ball.batter}
             {ball.freeHit && <span className="font-bold"> (free hit)</span>}
           </p>
-          <p className={`leading-snug ${ball.wicket || ball.boundary ? "text-lg font-bold" : ""}`}>
+          <p className={`mt-0.5 leading-snug ${ball.wicket || ball.boundary ? "text-lg font-bold" : ""}`}>
             <Commentary ball={ball} language={language} />
           </p>
         </div>

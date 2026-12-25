@@ -1,9 +1,24 @@
+import { useEffect, useState } from "react";
 import type { BallMessage } from "@krikbuzz/shared";
-import { lineOf, type Language } from "../lib/language";
+import { GIVE_UP_MS } from "../lib/caption";
+import { lineOf, type Language, type Line } from "../lib/language";
 
-/** A ball in words. Until the commentary arrives this is just the result. */
+/** A ball in words, in the list. The place stays empty until the words come, so they do not change at once. */
 export function Commentary({ ball, language }: { ball: BallMessage; language: Language }) {
   const line = lineOf(ball, language);
+  const [isLate, setIsLate] = useState(false);
+  const isWaiting = line === null && !isLate;
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = setTimeout(() => setIsLate(true), GIVE_UP_MS);
+    return () => clearTimeout(timer);
+  }, [isWaiting]);
+  if (isWaiting) return <span aria-hidden="true">&nbsp;</span>;
+  return <LineText line={line} ball={ball} />;
+}
+
+/** Without a line, this is just the result. */
+export function LineText({ line, ball }: { line: Line | null; ball: BallMessage }) {
   if (!line) return <span>{plainResult(ball)}</span>;
   return (
     <>
