@@ -4,28 +4,15 @@ import {
   currentInnings,
   formatOvers,
   getTeam,
-  hasOverStarted,
   matchOfTeam,
   OVERS_PER_INNINGS,
   scorePrediction,
   type Bucket,
-  type InningsNumber,
   type LeaderboardEntry,
   type MatchState,
   type Prediction,
   type StateMessage,
 } from "@krikbuzz/shared";
-
-/** The next over a fan can predict, or null when this match has none left. */
-export function nextPredictableOver(state: MatchState): { innings: InningsNumber; over: number } | null {
-  if (state.status === "complete") return null;
-  const innings = currentInnings(state);
-  const over = (innings.overs.at(-1)?.over ?? 0) + 1;
-  if (over <= OVERS_PER_INNINGS && !hasOverStarted(state, innings.number, over)) {
-    return { innings: innings.number, over };
-  }
-  return innings.number === 1 ? { innings: 2, over: 1 } : null;
-}
 
 /**
  * Decides the waiting predictions whose over this page has seen to its end. The rules are those of the server,

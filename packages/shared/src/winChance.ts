@@ -33,8 +33,10 @@ export function winChance(state: MatchState): number {
  * the estimate counts about half at first, and more with every ball of the chase.
  * `scripts/checkWinChance.ts` finds these two numbers in old matches and tests them on newer ones.
  */
-export function realWinChance(state: MatchState): number {
-  const chance = winChance(state);
+export const realWinChance = (state: MatchState): number => asInRealMatches(winChance(state), state);
+
+/** The correction itself, for a chance that was found in another way, such as by playing many endings. */
+export function asInRealMatches(chance: number, state: MatchState): number {
   const chased = (state.innings[1]?.legalBalls ?? 0) / BALLS;
   const weight = 0.52 + (0.86 - 0.52) * chased;
   const forFirst = chance ** weight;
@@ -96,7 +98,7 @@ function workBackwards(atEnd: (runs: number) => number, direction: 1 | -1): Floa
 }
 
 /** The chance of a wicket, and of each number of runs from a legal ball or from a wide or no-ball. */
-function oddsOfOneBall(over: number, isTailender: boolean) {
+export function oddsOfOneBall(over: number, isTailender: boolean) {
   const odds = { wicket: 0, legal: Array<number>(8).fill(0), illegal: Array<number>(8).fill(0) };
   const weights = outcomeWeights(over, isTailender);
   const total = weights.reduce((sum, [, weight]) => sum + weight, 0);

@@ -282,6 +282,30 @@ export const statFiles = pgTable("stat_files", {
   games: integer("games").notNull(),
 });
 
+/** A group of friends who predict against each other. The code is what they type or scan. */
+export const rooms = pgTable("rooms", {
+  code: text("code").primaryKey(),
+  matchId: text("match_id")
+    .notNull()
+    .references(() => matches.id),
+  createdAt: createdAt(),
+});
+
+export const roomMembers = pgTable(
+  "room_members",
+  {
+    code: text("code")
+      .notNull()
+      .references(() => rooms.code, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    /** Only predictions from here on count, so everybody starts at zero. */
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.code, t.userId] })],
+);
+
 /** Official streams of real matches. We store only which video it is. The picture comes from YouTube. */
 export const matchVideos = pgTable("match_videos", {
   /** The identifier of CricketData. */

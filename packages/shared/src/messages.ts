@@ -253,6 +253,16 @@ export interface Prediction {
   createdAt: string;
 }
 
+/** Friends who predict against each other: `GET /api/rooms/:code`. */
+export interface Room {
+  code: string;
+  matchId: string;
+  /** Everybody in the room, those without points last. Only predictions made in the room count. */
+  ranking: LeaderboardEntry[];
+  /** Who has predicted the next over. What they said stays hidden. Null when there is no next over. */
+  next: { innings: InningsNumber; over: number; called: string[] } | null;
+}
+
 export interface User {
   id: string;
   email: string;

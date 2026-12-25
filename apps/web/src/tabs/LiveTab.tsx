@@ -16,6 +16,7 @@ import { TWO_COLUMNS, useMedia } from "../lib/media";
 import { replay } from "../lib/replay";
 import { sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
+import { whatIfPath } from "../lib/whatIfPath";
 
 /** Enough to see what just happened. The rest is one tap away. */
 const FIRST_BALLS = 6;
@@ -65,6 +66,15 @@ export function LiveTab({ view }: { view: FeedView }) {
         <Stadium view={view} className={`-mx-4 ${missed ? "mt-3" : "-mt-3"}`} />
       )}
       {MATCH.record && <ReplayNote record={MATCH.record} />}
+      {MATCH.record && (
+        <a
+          href={`/what-if/${MATCH.id}`}
+          className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-board px-4 font-semibold hover:bg-line"
+        >
+          What if one ball had been different?
+          <span aria-hidden="true">→</span>
+        </a>
+      )}
       {!hasTwoColumns && snapshot && balls.length > 0 && (
         <div className="py-3">
           <AtTheCrease snapshot={snapshot} />
@@ -157,6 +167,16 @@ function BallRow(props: {
           <p className={`mt-0.5 leading-snug ${ball.wicket || ball.boundary ? "text-lg font-bold" : ""}`}>
             <Commentary ball={ball} language={language} />
           </p>
+          {/* Only the big moments, so that the list stays calm. */}
+          {(ball.wicket || ball.boundary) && (
+            <a
+              href={whatIfPath(ball)}
+              aria-label={`What if ball ${ball.ballNumber} had been different?`}
+              className="mt-2 inline-flex min-h-9 items-center rounded-full bg-night px-3.5 text-sm font-semibold text-chalk hover:bg-board"
+            >
+              What if?
+            </a>
+          )}
         </div>
       </article>
     </li>

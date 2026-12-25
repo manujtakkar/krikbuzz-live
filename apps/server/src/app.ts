@@ -24,6 +24,7 @@ import { healthRoutes } from "./routes/health";
 import { matchRoutes } from "./routes/matches";
 import { predictionRoutes } from "./routes/predictions";
 import { pushRoutes } from "./routes/push";
+import { roomRoutes } from "./routes/rooms";
 import { seasonRoutes } from "./routes/season";
 import { simulateRoutes } from "./routes/simulate";
 import { statusRoutes } from "./routes/status";
@@ -35,6 +36,7 @@ import { CommentaryService } from "./services/commentary";
 import { BallHistory } from "./services/history";
 import { summariseInnings } from "./services/inningsSummary";
 import { ensureMatch, forgetOldBalls, getBallsAfter, listMatches } from "./services/matches";
+import { Films } from "./services/films";
 import { getLeaderboard } from "./services/predictions";
 import { createPushSender, PushService, type PushSender } from "./services/push";
 import { MatchRunner } from "./services/runner";
@@ -186,7 +188,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const guards = createGuards(http, auth);
   healthRoutes(http);
   authRoutes(http, auth, guards);
-  matchRoutes(http, db, history);
+  matchRoutes(http, db, history, new Films(db, (balls) => commentary.fill(balls)));
   seasonRoutes(http, new SeasonStats(db));
   const cricketApi = new CricketApi(
     env.CRICKET_API_KEY,
@@ -200,6 +202,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<App
   const videos = new MatchVideos(db, options.videoFetch);
   cricketRoutes(http, { world: new WorldService(cricketApi), stats, videos, limiter }, guards);
   predictionRoutes(http, db, guards);
+  roomRoutes(http, { db, auth, limiter });
   simulateRoutes(http, db, guards, async (matchId, outcome) => {
     const result = await bowl(matchId, { outcome });
     if (!("ball" in result)) throw new Error("A ball without a minimum gap is always due");

@@ -1,7 +1,7 @@
 import { currentInnings, nextBallPosition } from "./engine";
 import { createRng, pick, pickWeighted, type Rng } from "./random";
 import { chooseDirection, chooseShot } from "./shots";
-import { getTeam } from "./matches";
+import { getTeam, otherTeam } from "./matches";
 import {
   BALLS_PER_OVER,
   MAX_OVERS_PER_BOWLER,
@@ -9,6 +9,7 @@ import {
   type ExtraType,
   type InningsState,
   type MatchState,
+  type Shot,
   type Wicket,
   type WicketKind,
 } from "./types";
@@ -59,7 +60,13 @@ export type ForcedOutcome = (typeof FORCED_OUTCOMES)[number];
  * Computes the next ball from the state and seed alone, so a script needs no stored ball list and
  * carries on correctly after an admin forces an outcome.
  */
-export function nextDelivery(state: MatchState, seed: number, forced?: ForcedOutcome): Delivery {
+export function nextDelivery(
+  state: MatchState,
+  seed: number,
+  forced?: ForcedOutcome,
+  /** Who bowls, when that is known. */
+  bowlerId?: string,
+): Delivery {
   const innings = currentInnings(state);
   const ballSeed = Math.imul(seed, 1_000_003) + innings.number * 100_003 + innings.deliveries * 7_919;
   const rng = createRng(ballSeed);
@@ -69,7 +76,7 @@ export function nextDelivery(state: MatchState, seed: number, forced?: ForcedOut
     ...position,
     strikerId: innings.strikerId,
     nonStrikerId: innings.nonStrikerId,
-    bowlerId: chooseBowler(innings, rng),
+    bowlerId: bowlerId ?? chooseBowler(innings, rng),
     batRuns: 0,
     boundary: null,
     extraType: null,
@@ -88,7 +95,8 @@ export function nextDelivery(state: MatchState, seed: number, forced?: ForcedOut
 const SHOT_SALT = 0x5bd1e995;
 const DIRECTION_SALT = 0x1b873593;
 
-const keeperOf = (teamId: string) => getTeam(teamId).players.find((player) => player.role === "keeper")!.id;
+/** Undefined for a real team when we do not know who kept wicket. */
+const keeperOf = (teamId: string) => getTeam(teamId).players.find((player) => player.role === "keeper")?.id;
 
 /**
  * Six bowlers have 24 overs between them for a 20-over innings, so at least two always have an over
@@ -209,13 +217,14 @@ function dismiss(ball: Delivery, outcome: "wicket" | WicketKind, innings: Inning
 
   const fielders = getTeam(innings.bowlingTeamId).players;
   const keeperId = keeperOf(innings.bowlingTeamId);
+  if (kind === "stumped" && !keeperId) kind = "caught";
   if (kind === "runout") {
     const batRuns = rng() < 0.5 ? 0 : 1;
     const playerOutId = rng() < 0.5 ? ball.strikerId : ball.nonStrikerId;
     return { ...ball, batRuns, wicket: { kind, playerOutId, fielderId: pick(fielders, rng).id } };
   }
   const wicket: Wicket = { kind, playerOutId: ball.strikerId };
-  if (kind === "caught") wicket.fielderId = rng() < 0.25 ? keeperId : pick(fielders, rng).id;
+  if (kind === "caught") wicket.fielderId = rng() < 0.25 && keeperId ? keeperId : pick(fielders, rng).id;
   if (kind === "stumped") wicket.fielderId = keeperId;
   return { ...ball, wicket };
 }
@@ -226,4 +235,10 @@ function chooseWicketKind(rng: Rng): WicketKind {
   if (roll < 0.78) return "bowled";
   if (roll < 0.88) return "lbw";
   return roll < 0.93 ? "stumped" : "runout";
+}
+
+/** A stroke that fits a ball of which only the result is known. The same seed gives the same stroke. */
+export function chooseShotFor(ball: Delivery, battingTeamId: string, seed: number): Shot | null {
+  const rng = createRng(Math.imul(seed, 7_919) ^ SHOT_SALT);
+  return chooseShot(ball, keeperOf(otherTeam(battingTeamId).id), rng);
 }

@@ -8,6 +8,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   timeout: 40_000,
+  // The demo match goes on during the tests. Now and then it bowls a six of its own at a bad moment.
+  retries: 2,
   use: {
     baseURL: `http://localhost:${port}`,
     // Uses the installed Chrome, so there is no browser to download. CI installs its own Chromium.

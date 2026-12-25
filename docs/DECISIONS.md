@@ -211,3 +211,13 @@ Choices made where the brief left room, and what each one costs.
 - **Players are close to their real size.** They were more than twice as big before, which is what made the ground look like a toy. The main camera uses a long lens instead, as television does.
 - **On a slow phone the shadows go first,** then the sharpness, and the drawn ground takes over last. Each player keeps a soft dark patch under the feet.
 - **The stumps fly only when they are hit:** bowled, stumped or run out. Over the 3D ground the match effects show the word alone.
+
+## What if, highlights and rooms
+
+- **The device does the counting for "What if?".** The server sends the balls once. After that every change is instant, and a hall full of people who try it costs the server nothing.
+- **The number is the same as in the win meter.** Two chances for the same moment would make both look wrong, so the ten thousand endings get the same correction as the meter.
+- **Imagined balls are marked, and so are drawn paths.** The record of a real match does not say where the ball went. These pages draw a path that fits the result, and say so. For three famous balls we used the direction that the reports of the match give.
+- **"Our player of the match" is a count, and says so.** It adds up how much each ball moved the win chance. It can differ from the official award: for the final of 2024 it finds Arshdeep, while the award went to Kohli.
+- **Rooms are for the demo match only.** Everybody can look up how a real match ended.
+- **Guests are real accounts with an unknown password.** So there is one path for predictions, chat limits and moderation, and none of them needed an exception.
+- **The big screen asks every two seconds instead of getting its own messages.** A ranking changes once an over, and the match stays free of anything that only a few pages need.

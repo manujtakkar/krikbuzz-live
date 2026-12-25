@@ -57,6 +57,13 @@
       "when": 1798148047544,
       "tag": "0007_match_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798191904238,
+      "tag": "0008_rooms",
+      "breakpoints": true
     }
   ]
 }

@@ -6,17 +6,18 @@ import type { Team } from "./teams";
  * `apps/server/src/data`. They come from Cricsheet, under the Open Data Commons Attribution License.
  */
 
-type Names = [name: string, shortName: string][];
+type Names = [name: string, shortName: string, role?: "keeper"][];
 
 /** The players in the order in which they batted. Those who did not bat come last. */
 const team = (id: string, name: string, code: string, players: Names): Team => ({
   id,
   name,
   code,
-  players: players.map(([fullName, shortName], index) => ({
+  players: players.map(([fullName, shortName, role], index) => ({
     id: `${id}-${index + 1}`,
     name: fullName,
     shortName,
+    ...(role && { role }),
   })),
 });
 
@@ -34,7 +35,7 @@ export const REAL_MATCHES: MatchInfo[] = [
     [
       team("rsa24", "South Africa", "SA", [
         ["Reeza Hendricks", "Hendricks"],
-        ["Quinton de Kock", "de Kock"],
+        ["Quinton de Kock", "de Kock", "keeper"],
         ["Aiden Markram", "Markram"],
         ["Tristan Stubbs", "Stubbs"],
         ["Heinrich Klaasen", "Klaasen"],
@@ -48,7 +49,7 @@ export const REAL_MATCHES: MatchInfo[] = [
       team("ind24", "India", "IND", [
         ["Rohit Sharma", "Rohit"],
         ["Virat Kohli", "Kohli"],
-        ["Rishabh Pant", "Pant"],
+        ["Rishabh Pant", "Pant", "keeper"],
         ["Suryakumar Yadav", "Suryakumar"],
         ["Axar Patel", "Axar"],
         ["Shivam Dube", "Dube"],
@@ -65,7 +66,7 @@ export const REAL_MATCHES: MatchInfo[] = [
     "ind-pak-2022",
     [
       team("pak22", "Pakistan", "PAK", [
-        ["Mohammad Rizwan", "Rizwan"],
+        ["Mohammad Rizwan", "Rizwan", "keeper"],
         ["Babar Azam", "Babar"],
         ["Shan Masood", "Masood"],
         ["Iftikhar Ahmed", "Iftikhar"],
@@ -84,7 +85,7 @@ export const REAL_MATCHES: MatchInfo[] = [
         ["Suryakumar Yadav", "Suryakumar"],
         ["Axar Patel", "Axar"],
         ["Hardik Pandya", "Hardik"],
-        ["Dinesh Karthik", "Karthik"],
+        ["Dinesh Karthik", "Karthik", "keeper"],
         ["Ravichandran Ashwin", "Ashwin"],
         ["Mohammed Shami", "Shami"],
         ["Bhuvneshwar Kumar", "Bhuvneshwar"],
@@ -97,7 +98,7 @@ export const REAL_MATCHES: MatchInfo[] = [
     "ind-nz-2026",
     [
       team("nzl26", "New Zealand", "NZ", [
-        ["Tim Seifert", "Seifert"],
+        ["Tim Seifert", "Seifert", "keeper"],
         ["Finn Allen", "Allen"],
         ["Rachin Ravindra", "Ravindra"],
         ["Glenn Phillips", "Phillips"],

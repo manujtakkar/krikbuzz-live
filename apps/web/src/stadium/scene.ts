@@ -9,6 +9,7 @@ import {
   movesOf,
   PARTNER,
   PITCH_END,
+  SLOW_MOTION,
   type Place,
   type Play,
   type Step,
@@ -94,6 +95,9 @@ export class StadiumScene {
 
   private play: Play | null = null;
   private moves: ReturnType<typeof movesOf> | null = null;
+  /** The time in the stadium. It runs slower than a real clock during a replay in slow motion. */
+  private clock = 0;
+  private hasSlowMotion = false;
   private startedAt = 0;
   private runInAt = 1_500;
   /** Not when somebody is caught. */
@@ -233,7 +237,7 @@ export class StadiumScene {
     this.play = play;
     this.moves = movesOf(play, runInAt);
     this.runInAt = runInAt;
-    this.startedAt = performance.now() - (isMoving ? 0 : 60_000);
+    this.startedAt = this.clock - (isMoving ? 0 : 60_000);
     this.isLit = !isMoving;
     this.calmBoards();
     for (const { mesh, home } of this.stumps) {
@@ -256,6 +260,11 @@ export class StadiumScene {
       );
       this.scene.add(this.tracer);
     }
+  }
+
+  /** In a replay everything after the bat is slow, until the ball has got there. */
+  setSlowMotion(isOn: boolean): void {
+    this.hasSlowMotion = isOn;
   }
 
   setScreen(lines: Parameters<Arena["setScreen"]>[0]): void {
@@ -368,10 +377,13 @@ export class StadiumScene {
 
   private readonly draw = (now: number): void => {
     this.frame = requestAnimationFrame(this.draw);
-    const step = Math.min(100, now - this.last);
+    const passed = now - this.last;
+    const step = Math.min(100, passed);
     this.last = now;
     if (this.isTooSlow(step)) return;
-    const seconds = step / 1000;
+    const pace = this.paceNow();
+    this.clock += passed * pace;
+    const seconds = (step * pace) / 1000;
     const { uniforms, boards } = this.arena;
     uniforms.uTime.value = now / 1000;
     uniforms.uNight.value += (this.night - uniforms.uNight.value) * Math.min(1, seconds * 2);
@@ -385,11 +397,17 @@ export class StadiumScene {
     this.arena.turnScreen(seconds);
     this.sparkUniforms.uAge.value += seconds;
 
-    const time = now - this.startedAt;
+    const time = this.clock - this.startedAt;
     if (this.play && this.moves) this.movePlay(this.play, this.moves, time, seconds);
     this.moveCamera(time, now, seconds);
     this.render();
   };
+
+  private paceNow(): number {
+    const time = this.clock - this.startedAt;
+    const isSlow = this.hasSlowMotion && this.play && time > HIT_AT - 80 && time < this.play.endsAt + 250;
+    return isSlow ? SLOW_MOTION : 1;
+  }
 
   private render(): void {
     const { renderer, scene, camera, stereo } = this;
@@ -453,7 +471,7 @@ export class StadiumScene {
     seconds: number,
   ): void {
     const { bowler, batter, partner, keeper } = this.players;
-    const clock = performance.now() / 1000;
+    const clock = this.clock / 1000;
     const soft = 1 - Math.exp(-seconds * 11);
     const isOver = time > play.endsAt;
     const isOut = play.moment === "out" && isOver && time < play.endsAt + 1_500;

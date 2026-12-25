@@ -35,9 +35,13 @@ const ICONS: Record<Tab, string> = {
   Ask: "M7.2 7.4a2.8 2.8 0 1 1 4 2.5c-.8.4-1.2.9-1.2 1.8M10 14.8v.1M10 2.8a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4",
 };
 
+/** A link can open a tab, such as /?tab=Predict. Fans who join a room arrive there. */
+const tabInAddress = (): Tab =>
+  TABS.find((tab) => tab === new URLSearchParams(location.search).get("tab")) ?? "Live";
+
 export function App() {
   const view = useStore(matchFeed);
-  const [tab, setTab] = useState<Tab>("Live");
+  const [tab, setTab] = useState<Tab>(tabInAddress);
   const scroller = useRef<HTMLDivElement>(null);
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   useEffect(() => matchFeed.start(), []);

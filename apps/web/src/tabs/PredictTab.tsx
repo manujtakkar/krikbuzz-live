@@ -3,6 +3,7 @@ import {
   BUCKETS,
   currentInnings,
   getTeam,
+  nextPredictableOver,
   type Bucket,
   type LeaderboardEntry,
   type MatchState,
@@ -13,11 +14,12 @@ import { FormError, NoMatchYet, Notice, useRequestError } from "../components/No
 import { useGlide } from "../effects/glide";
 import { api, ApiError } from "../lib/api";
 import { MATCH } from "../lib/currentMatch";
-import { bandOf, bandText, findPrediction, nextPredictableOver, ranksOf } from "../lib/match";
+import { bandOf, bandText, findPrediction, ranksOf } from "../lib/match";
 import type { FeedView } from "../lib/matchFeed";
 import { loadLeaderboard, myPredictions } from "../lib/predictions";
 import { requireLogin, sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
+import { RoomSection } from "../rooms/RoomSection";
 
 export function PredictTab({ view }: { view: FeedView }) {
   const session = useStore(sessionStore);
@@ -34,6 +36,7 @@ export function PredictTab({ view }: { view: FeedView }) {
     <div className="grid gap-6">
       <NextOver snapshot={snapshot} list={list} isOffline={view.status === "offline"} />
       <LatestOver snapshot={snapshot} list={list} />
+      <RoomSection view={view} myId={session?.user.id} />
       <section aria-labelledby="leaderboard-title">
         <h2 id="leaderboard-title" className="mb-2 text-2xl">
           Leaderboard
@@ -196,7 +199,7 @@ function Leaderboard({ view, myId }: { view: FeedView; myId: string | undefined 
   );
 }
 
-function Rows(props: { entries: LeaderboardEntry[]; myId: string | undefined; gained: number }) {
+export function Rows(props: { entries: LeaderboardEntry[]; myId: string | undefined; gained: number }) {
   const { entries, myId, gained } = props;
   const body = useGlide(entries.map((entry) => entry.userId));
   return (
@@ -211,7 +214,7 @@ function Rows(props: { entries: LeaderboardEntry[]; myId: string | undefined; ga
             className={`border-t border-line/60 ${isMe ? "relative z-10 bg-night text-lamp" : ""}`}
           >
             <td className="min-w-10 py-2 font-board text-lg font-bold">{entry.rank}</td>
-            <td className="max-w-0">
+            <td className="w-full max-w-0">
               <span className="flex gap-2">
                 <span className="truncate">
                   {entry.name}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BUCKETS,
+  nextPredictableOver,
   scorePrediction,
   type ChatMessage,
   type LeaderboardEntry,
@@ -9,7 +10,7 @@ import {
 } from "@krikbuzz/shared";
 import { backoffDelay } from "../src/lib/backoff";
 import { emptyFeed, lastSeqOf, reduceFeed, sumUpMissed, type Feed } from "../src/lib/feed";
-import { decide, nextPredictableOver, ranksOf } from "../src/lib/match";
+import { decide, ranksOf } from "../src/lib/match";
 import { script } from "./script";
 
 const { balls, states } = script(300);

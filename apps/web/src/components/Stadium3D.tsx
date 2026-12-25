@@ -23,8 +23,12 @@ export function Stadium3D(props: {
   mode: TheatreMode | null;
   /** True when the page shows the full screen turned by a quarter, because the phone would not. */
   isTurned: boolean;
+  /** True on the pages where the stadium is a picture among other things, also on a wide screen. */
+  isBoxed?: boolean;
+  isSlowMotion?: boolean;
 }) {
-  const { ball, isMoving, snapshot, camera, mode, isTurned } = props;
+  const { ball, isMoving, snapshot, camera, mode, isTurned, isBoxed = false, isSlowMotion = false } = props;
+  const isInside = mode !== null || isBoxed;
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const batter = useRef<HTMLSpanElement>(null);
@@ -77,6 +81,7 @@ export function Stadium3D(props: {
   }, [scene, mode, isTurned]);
 
   useEffect(() => scene?.setView(camera), [scene, camera]);
+  useEffect(() => scene?.setSlowMotion(isSlowMotion), [scene, isSlowMotion]);
   useEffect(() => scene?.setMode(mode ?? "3d"), [scene, mode]);
   useEffect(() => {
     if (!scene || !mode || mode === "3d") return;
@@ -161,13 +166,13 @@ export function Stadium3D(props: {
       <canvas
         ref={canvas}
         data-testid="stadium"
-        className={`absolute inset-0 size-full ${mode ? "" : "lg:fixed lg:-z-10"}`}
+        className={`absolute inset-0 size-full ${isInside ? "" : "lg:fixed lg:-z-10"}`}
       />
       {/* The effects over the page start from here. */}
       <span
         ref={batter}
         data-part="batter"
-        className={`pointer-events-none absolute top-0 left-0 size-px ${mode ? "" : "lg:fixed"}`}
+        className={`pointer-events-none absolute top-0 left-0 size-px ${isInside ? "" : "lg:fixed"}`}
       />
     </div>
   );

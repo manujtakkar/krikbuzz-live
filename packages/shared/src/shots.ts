@@ -34,7 +34,11 @@ const STROKES: Record<Zone, Stroke[]> = {
  * Chooses a stroke and a direction that fit what happened. The simulator calls this last and with its
  * own random numbers, so it can never change the score of a scripted match.
  */
-export function chooseShot(ball: Omit<Delivery, "shot">, keeperId: string, rng: Rng): Shot | null {
+export function chooseShot(
+  ball: Omit<Delivery, "shot">,
+  keeperId: string | undefined,
+  rng: Rng,
+): Shot | null {
   if (ball.extraType === "wide") return null;
   if (ball.extraType === "bye" || ball.extraType === "legbye") return { stroke: "miss", zone: null };
 

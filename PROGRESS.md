@@ -225,6 +225,17 @@ Asked for by the owner on 25 December: a cleaner page, a full screen sideways in
 - [ ] Its speed on a real phone.
 - [x] The radio makes short calls for small balls, so that it keeps up with the match.
 
+## Phase 16: The judges play
+
+Asked for by the owner on 25 December: things that make a judge take part.
+
+- [x] "What if?": change a ball of a real final or of the live match, count ten thousand endings, and play one in 3D.
+- [x] A win chance graph that chooses the ball.
+- [x] Rooms: join with a QR code and a name, predict, and a ranking for the projector.
+- [x] Highlights in slow motion, and a card to share.
+- [x] A new demo script.
+- [ ] A room with real phones, the sound of the highlights, and sharing the card from a phone.
+
 ## Not verified
 
 These need the owner, a device or a login:

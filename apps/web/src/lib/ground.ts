@@ -97,6 +97,8 @@ export interface Play {
 }
 
 export const HIT_AT = 380;
+/** The pace of a replay after the bat. 1 is real time. */
+export const SLOW_MOTION = 0.42;
 
 /** What the boards, the big word and the effects say about a big moment. */
 export const SHOUTS = {

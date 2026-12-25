@@ -83,6 +83,37 @@ export class CommentaryService {
     if (!this.isDraining) await this.drain();
   }
 
+  /** Lines for the balls of a finished match: the stored ones, and templates where there are none. */
+  async fill(balls: BallMessage[]): Promise<BallMessage[]> {
+    const facts = balls.map(ballFacts);
+    const keysOf = (voice: Voice, each: BallFacts) => [
+      factsKey(voice.language, each),
+      ...olderKeys(voice.language, each),
+    ];
+    const stored = await this.deps.cache.getMany(
+      facts.flatMap((each) => [...keysOf(ENGLISH, each), ...keysOf(HINDI, each)]),
+    );
+    const lineFor = (voice: Voice, each: BallFacts, variant: number): Line => {
+      const text = keysOf(voice, each)
+        .map((key) => stored.get(key))
+        .find((line) => isGoodLine(line, voice, each));
+      return text !== undefined
+        ? { text: text as string, source: "ai" }
+        : { text: voice.template(each, variant), source: "template" };
+    };
+    return balls.map((ball, index) => {
+      const english = lineFor(ENGLISH, facts[index]!, ball.seq);
+      const hindi = lineFor(HINDI, facts[index]!, ball.seq);
+      return {
+        ...ball,
+        commentary: english.text,
+        commentarySource: english.source,
+        commentaryHi: hindi.text,
+        commentaryHiSource: hindi.source,
+      };
+    });
+  }
+
   /** Stored lines are checked again here, so a stricter rule works at once on everything we have. */
   private async lineFor(voice: Voice, facts: BallFacts, variant: number): Promise<Line> {
     for (const key of [factsKey(voice.language, facts), ...olderKeys(voice.language, facts)]) {

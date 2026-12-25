@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 import { eq } from "drizzle-orm";
 import { jwtVerify, SignJWT } from "jose";
@@ -24,6 +25,8 @@ export class AuthService {
   /** Checked when the email is unknown, so both kinds of failed login take the same time. */
   private readonly dummyHash = hash("no account has this password");
 
+  private readonly guestHash = hash(randomUUID());
+
   constructor(
     private readonly db: Db,
     private readonly limiter: RateLimiter,
@@ -48,6 +51,20 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  /**
+   * An account for one evening: a name, and a token on this phone. Nobody can log in to it, because nobody
+   * knows its password, not even we.
+   */
+  async createGuest(name: string, ip: string): Promise<Session> {
+    const limit = await this.limiter.hit(`signup:${ip}`, SIGNUPS_PER_IP);
+    if (!limit.allowed) throw rateLimited("Too many new fans. Try again later.", limit.retryAfterMs);
+    const [row] = await this.db
+      .insert(users)
+      .values({ email: `guest-${randomUUID()}@guest.invalid`, name, passwordHash: await this.guestHash })
+      .returning();
+    return this.createSession(toUser(row!));
   }
 
   async login(input: { email: string; password: string }, ip: string): Promise<Session> {

@@ -5,6 +5,7 @@ import { matchOfTeam, otherTeam, scoreOf } from "@krikbuzz/shared";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { parse } from "../http";
+import type { Films } from "../services/films";
 import type { BallHistory } from "../services/history";
 import {
   getLastBalls,
@@ -33,12 +34,21 @@ const ballsQuery = z.object({
   innings: z.enum(["1", "2"]).optional(),
 });
 
-export function matchRoutes(app: FastifyInstance, db: Db, history: BallHistory): void {
+/** With a round, that match as far as it has been played. */
+const filmQuery = z.object({ round: z.coerce.number().int().min(1).max(MAX_SEQ).optional() });
+
+export function matchRoutes(app: FastifyInstance, db: Db, history: BallHistory, films: Films): void {
   app.get("/api/matches", async () => ({ matches: (await listMatches(db)).map(toMatchSummary) }));
 
   app.get<MatchParams>("/api/matches/:id", async (request) => {
     const match = await getMatch(db, request.params.id);
     return { match: toMatchSummary(match), snapshot: toStateMessage(match) };
+  });
+
+  /** The newest finished match, whole. For a real match that is the match as it was. */
+  app.get<MatchParams>("/api/matches/:id/film", async (request) => {
+    const { round } = parse(filmQuery, request.query);
+    return round ? films.ofRound(request.params.id, round) : films.get(request.params.id);
   });
 
   app.get<MatchParams>("/api/matches/:id/balls", async (request, reply) => {

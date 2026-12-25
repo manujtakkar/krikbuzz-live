@@ -105,6 +105,20 @@ Anyone can try to fool it: on `/proof`, "Be the AI" takes a line about the lates
 
 **A slow device is noticed.** The page measures its own frames. When they come too slowly, it first draws fewer pixels, and then goes back to the flat ground.
 
+## How "What if?" works
+
+`GET /api/matches/:id/film` sends every ball of a match once. Everything after that happens on the device: `scenesOf` folds the balls with the same `applyBall` as the server, so there is a score before and after each ball.
+
+A changed ball keeps the batter, the bowler and the moment, and gets the new result. Then `playEndings` plays the rest ten thousand times, with the odds of our simulator. It plays only the score, so it takes a few hundredths of a second near the end of a match, and about a seventh of a second for a whole one on our test computer. For real matches the share is corrected with what 551 real internationals taught us, as in the win meter. "Play it out" is one full ending with players, bowlers and shots, and it must be legal: at most four overs for a bowler, and never two in a row.
+
+The code is in [whatIf.ts](../packages/shared/src/whatIf.ts), and the pages are in [story](../apps/web/src/story).
+
+## How rooms work
+
+A room is a code and a list of members. Joining with a name creates a guest account whose password nobody knows, and the phone keeps its token. So predictions, locks and points are the same code as for everybody else. Only predictions made after joining count, so everybody starts at zero. The big screen asks for the ranking every two seconds. It shows who has predicted, but the server never sends what they said before the over is done.
+
+The QR code is drawn on the device by [our own code](../apps/web/src/lib/qr.ts), so no other website learns the link.
+
 ## How the match effects work
 
 **One manager, one canvas.** `EffectsManager` in [manager.ts](../apps/web/src/effects/manager.ts) decides which event gets an effect, how big, and when to leave it out. The canvas lies over the page and lets every tap through. It is hidden while nothing plays.
@@ -180,33 +194,35 @@ These steps need a real phone, a finger and a voice, so no test can do them for 
 4. For voice, Dictation has to be on: Settings → General → Keyboard → Enable Dictation. Some versions of iOS allow speech only in Safari and not in an app on the Home Screen. Then the app says so, and the same question works in Safari.
 5. iPhones do not let web apps vibrate. The stumps break without it.
 
-## 2-minute demo with two phones
+## 2-minute demo: the judges play
 
 **Before you start**
 
-- Phone A is a fan. Use the installed app, log in, and stay on the Live tab.
-- Phone B is the admin. Log in with the admin account. The buttons "Bowl a ball now" are below the scoreboard.
-- Put both phones next to each other, with the screens bright and other notifications off.
-- Start while an innings is between over 2 and over 16. Near its end there is no next over to predict.
-- Go through it once before, so that you know what comes.
+- Laptop on the projector, with two tabs. Tab 1: open `/room` and press "Open a room on this screen". Tab 2: open `/what-if`. It starts at the catch of the 2024 final.
+- One phone for you, joined to the room and with the installed app.
+- Open the room shortly before, while an innings is between over 2 and over 14. Near its end there is no next over to predict.
+- Go through it once before in the same room, on the same Wi-Fi, so that you know what comes.
 
-| Time | Do                                                                         | Say                                                                                                                                                                   |
-| ---- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00 | Show both phones. On B, tap "6"                                            | "Two phones, one live match, a ball every 2.2 seconds. That six broke the glass on the side where it was hit, because the server stores the direction with the ball." |
-| 0:15 | On A, tap 🔥 a few times. Point at B                                       | "The crowd is live too. Reactions are added up once a second, so they can never delay a ball."                                                                        |
-| 0:25 | On A, open Predict and choose a band                                       | "One call for each over. It locks with the first ball, and the database allows only one."                                                                             |
-| 0:35 | On A, open Ask: "Which over had the most runs?", then "Who will win?"      | "The AI only picks which question I mean. Our code counts in the database. For the second one the data has no answer, so it says so instead of guessing."             |
-| 0:50 | The card turns over in the scoreboard of A                                 | "There is my result, with the points and my new rank. Nobody had to reload."                                                                                          |
-| 1:00 | On A, turn on flight mode, close the app and open it again. Keep B in view | "This phone has no network now, and the app still opens. It shows the last scorecard and says from when. The match goes on over there."                               |
-| 1:15 | Turn flight mode off and wait for the yellow card                          | "The phone knows the last ball it had. It got every ball after that, once and in order, and it says what I missed."                                                   |
-| 1:35 | On B, send "What a shot!" in Chat. Then send something rude                | "The first one is on both phones. The second one was stopped before anybody saw it: first by our own filter, then by AI."                                             |
-| 1:50 | Give a judge the link to `/proof`                                          | "Please do not believe us. This page tests the live server from your own phone. Send in 50 fans, or try to get a lie past our AI check."                              |
+| Time | Do                                                                            | Say                                                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00 | Tab 1. Point at the QR code                                                   | "Please scan this and type a name. No account needed. You are now in a live match, a ball every 2.2 seconds."                                                                                             |
+| 0:20 | Names appear. Ask everybody to choose a band for the next over                | "One call for each over. It locks with the first ball, and the database allows only one, even if you tap ten times. The tick says who has called, but not what."                                          |
+| 0:40 | Tab 2. Drag along the graph, stop at 19.1, and press "Six"                    | "The final of 2024. Suryakumar catches Miller, and India is at 96%. What if it had gone for six? 56%. My laptop has just played the rest of that over ten thousand times. This is not AI, it is counted." |
+| 1:00 | Press "Play it out" and let it run                                            | "And this is one of those endings, in our own 3D stadium."                                                                                                                                                |
+| 1:15 | Turn on flight mode on your phone for ten seconds, then turn it off           | "My phone has lost the network. It knows the last ball it had, so it now gets every missed ball, once and in order, and says what I missed."                                                              |
+| 1:35 | On the phone, open Ask: "Which over had the most runs?", then "Who will win?" | "The AI only picks which question I mean. Our code counts in the database. For the second one the data has no answer, so it says so instead of guessing."                                                 |
+| 1:50 | Tab 1 again. The ranking has moved                                            | "And here is which judge knows cricket best. You can also test us yourself: `/proof` runs our hardest promises against the live server, from your phone."                                                 |
 
-The card at 0:50 can come up to half a minute after the prediction, because first the current over has to end and then the predicted one. If it is late, wait for it before you turn on flight mode: the effects play only for live balls.
+If the ranking has not moved yet, wait for it: first the current over has to end, and then the predicted one. That takes up to half a minute.
+
+**If nobody scans the code,** join with your own phone and one from a friend. The rest stays the same.
+
+**To show a six at once:** log in as the admin on another phone, and tap "6" below the scoreboard.
 
 **With three more minutes, and a laptop**
 
 - Open the match on the laptop, and change the camera from TV to Batter. Wait for a ball, and then take the Drone: "This is not a video. Every ball you see is a row in our database, drawn in 3D while it happens."
+- Open `/highlights` and press play: "Eight balls that moved the match most, in slow motion, with their commentary. At the end is the player who added most to the win chance."
 - Open Players and turn over a card: "These numbers are counted from the stored balls of the last matches. No AI writes them."
 - On `/proof`, press "Send in 50 fans". It takes about half a minute: a browser lets them in one by one, and then they watch 5 balls. Meanwhile type "Kohli hits his third six in a row!" under "Be the AI".
 - Open "T20 World Cup final 2024" in the list at the top: "Three of these matches are real, played again ball by ball. Our final scorecard is the published one, down to each bowler."

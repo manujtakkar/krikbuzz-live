@@ -5,6 +5,7 @@ export * from "./engine";
 export * from "./random";
 export * from "./simulator";
 export * from "./winChance";
+export * from "./whatIf";
 export * from "./predictions";
 export * from "./messages";
 export * from "./allowance";

@@ -251,6 +251,20 @@ What every player and team did over the last 50 finished matches, counted from t
 
 `table` has the best team first. `form` has up to five results, oldest first.
 
+### `GET /api/matches/:id/film?round=<n>`
+
+Every ball of one match, with commentary, as `{ "matchId", "battingFirstTeamId", "balls": [...] }`. A real match always comes whole. For the demo match it is the newest one that has ended, and with `round` that round as far as it has been played.
+
+### Rooms
+
+| Endpoint                      | Purpose                                                                                                                                                         |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/matches/:id/rooms` | Opens a room. Returns **201** with `{ "room" }`. At most 30 in 10 minutes from one address                                                                      |
+| `GET /api/rooms/:code`        | `{ "room": { "code", "matchId", "ranking", "next": { "innings", "over", "called" } } }`. `called` has the ids of those who have predicted, never what they said |
+| `POST /api/rooms/:code/join`  | With a token, that fan joins. Without one, takes `{ "name" }` of up to 20 characters and returns **201** with `{ "room", "session" }` for a new guest           |
+
+An unknown code gets 404 `room_not_found`, a rude name 422 `name_blocked`, and a room with 200 members 409 `room_full`.
+
 ### Real cricket
 
 All of these are public. An unknown id gives 404.

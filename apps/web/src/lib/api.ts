@@ -3,6 +3,7 @@ import type {
   Bucket,
   ChatMessage,
   CompetitionPage,
+  Film,
   ForcedOutcome,
   GamePage,
   InningsNumber,
@@ -14,6 +15,7 @@ import type {
   PlayerPage,
   Prediction,
   Rankings,
+  Room,
   SearchResults,
   Season,
   SeriesPage,
@@ -90,6 +92,14 @@ export const api = {
   ballsAfter: (seq: number) => call<{ balls: BallMessage[] }>("GET", `${match}/balls?since=${seq}`),
   inningsBalls: (round: number, innings: number) =>
     call<{ balls: BallMessage[] }>("GET", `${match}/balls?round=${round}&innings=${innings}`),
+  film: (round: string | null = null) =>
+    call<Film>("GET", `${match}/film${round ? `?round=${encodeURIComponent(round)}` : ""}`),
+  createRoom: () => call<{ room: Room }>("POST", `${match}/rooms`),
+  room: (code: string) => call<{ room: Room }>("GET", `/rooms/${encodeURIComponent(code)}`),
+  joinRoom: (code: string, name?: string) =>
+    call<{ room: Room; session: Session | null }>("POST", `/rooms/${encodeURIComponent(code)}/join`, {
+      ...(name && { name }),
+    }),
   summaries: () => call<{ summaries: InningsSummaryMessage[] }>("GET", `${match}/summaries`),
   season: () => call<Season>("GET", `${match}/season`),
   world: () => call<WorldScores>("GET", "/world"),
