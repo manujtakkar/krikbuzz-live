@@ -14,15 +14,19 @@ import {
   type Step,
 } from "../lib/ground";
 import { createArena, SIZE, type Arena } from "./arena";
-import { createFigure, moveFigure, type Figure } from "./figures";
+import { bowlPose, Figure, METRE, poseAt, POSES, type Pose } from "./figures";
 
 export const VIEWS = ["tv", "bowler", "batter", "drone", "auto", "free"] as const;
 export type CameraView = (typeof VIEWS)[number];
 
-const INK = "#0d0e1f";
+/** A right-hander stands with his left shoulder to the bowler. */
+const SIDE_ON = -Math.PI / 2;
+const INK = "#0b1020";
 const LAMP = "#ffc53d";
 const PINK = "#ff4d7e";
 
+const COLD = new THREE.Color("#f3f6ff");
+const HAND = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 /** A phone reports how it lies on a table. This turns that into how somebody looks through it. */
 const THROUGH_THE_SCREEN = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
@@ -47,6 +51,11 @@ function placeAt(steps: Step[], time: number): Place {
   };
 }
 
+/** Where the bowler is, with a run-up that fits between two balls. */
+const FOLLOW: Place = { x: -0.075, z: -PITCH_END + 0.13, h: 0 };
+const MARK: Place = { x: -0.06, z: -PITCH_END - 0.24, h: 0 };
+const RUN_UP_MS = 700;
+
 /** Slower than this over two seconds, the picture gets less sharp, and in the end the flat ground takes over. */
 const SLOW_FRAME_MS = 34;
 const SHARPNESS = [1.6, 1, 0.7];
@@ -66,6 +75,10 @@ export class StadiumScene {
   private tracer: THREE.Mesh | null = null;
   private readonly players: Record<"bowler" | "batter" | "partner" | "keeper", Figure>;
   private readonly fielders: Map<string, Figure>;
+  private readonly umpire: Figure;
+  private readonly sky = new THREE.HemisphereLight("#cdd9f2", "#4c5a34", 0.9);
+  /** The tower that throws the shadows. */
+  private readonly key = new THREE.DirectionalLight("#fff4e2", 3.1);
   private readonly stumps: {
     mesh: THREE.Mesh;
     home: THREE.Vector3;
@@ -82,6 +95,9 @@ export class StadiumScene {
   private play: Play | null = null;
   private moves: ReturnType<typeof movesOf> | null = null;
   private startedAt = 0;
+  private runInAt = 1_500;
+  /** Not when somebody is caught. */
+  private breaksStumps = false;
   private isLit = false;
   private cheer = 0;
   private night = 0;
@@ -89,7 +105,7 @@ export class StadiumScene {
   private turn = 0;
   private readonly lean = new THREE.Vector2();
   /** Where the fan has put the camera that they steer: around the ground, up, and away from it. */
-  private readonly orbit = { around: 0.5, up: 0.5, far: 24 };
+  private readonly orbit = { around: 0.5, up: 0.42, far: 15 };
   /** In 9D and in a headset the fan looks around from one seat, with the phone or with a finger. */
   private isLookingAround = false;
   private readonly glance = { x: 0, y: 0 };
@@ -114,19 +130,38 @@ export class StadiumScene {
   ) {
     // A computer without a graphics chip would draw this with its processor. The flat ground suits it better.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, failIfMajorPerformanceCaveat: true });
-    this.arena = createArena(colors.stands, isPhone ? 5_000 : 11_000);
-    this.scene.add(this.arena.group);
-    this.scene.add(new THREE.HemisphereLight("#ffe3cf", "#3c7a4c", 2.1));
-    for (const [x, z, color, strength] of [
-      [-14, -12, "#ffd9a8", 1.7],
-      [14, 14, "#ffe9f2", 1.2],
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.arena = createArena(colors.stands, isPhone ? 15_000 : 24_000);
+    this.scene.add(this.arena.group, this.sky, this.key, this.key.target);
+    this.key.position.set(-13, 17, -9);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.setScalar(isPhone ? 1024 : 2048);
+    Object.assign(this.key.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 42 });
+    this.key.shadow.bias = -0.0004;
+    this.key.shadow.normalBias = 0.012;
+    this.key.shadow.radius = 3;
+    // The other towers. They only take the black out of the shadows.
+    for (const [x, z, strength] of [
+      [14, -9, 0.8],
+      [11, 14, 0.7],
+      [-12, 13, 0.55],
     ] as const) {
-      const lamp = new THREE.DirectionalLight(color, strength);
-      lamp.position.set(x, 18, z);
+      const lamp = new THREE.DirectionalLight("#eef3ff", strength);
+      lamp.position.set(x, 16, z);
       this.scene.add(lamp);
     }
 
-    const place = (figure: Figure, at: Place, facing = 0) => {
+    let count = 0;
+    const place = (
+      role: "fielder" | "keeper" | "batter" | "umpire",
+      team: string,
+      at: Place,
+      facing: number,
+    ) => {
+      const figure = new Figure(role, team, count++);
       const { x, z } = toWorld(at);
       figure.root.position.set(x, 0, z);
       figure.root.rotation.y = facing;
@@ -134,29 +169,35 @@ export class StadiumScene {
       return figure;
     };
     this.players = {
-      bowler: place(createFigure(colors.fielding), BOWLER, Math.PI),
-      batter: place(createFigure(colors.batting, { hasBat: true }), BATTER, 0.5),
-      partner: place(createFigure(colors.batting, { hasBat: true }), PARTNER, Math.PI),
-      keeper: place(createFigure(colors.fielding), KEEPER),
+      bowler: place("fielder", colors.fielding, BOWLER, Math.PI),
+      batter: place("batter", colors.batting, BATTER, SIDE_ON),
+      partner: place("batter", colors.batting, PARTNER, Math.PI),
+      keeper: place("keeper", colors.fielding, KEEPER, 0),
     };
+    this.umpire = place("umpire", "#ffffff", { x: 0.36, z: PITCH_END - 0.05, h: 0 }, -Math.PI / 2);
     this.fielders = new Map(
       FIELDERS.map(({ zone, home }) => {
         const { x, z } = toWorld(home);
-        return [zone, place(createFigure(colors.fielding), home, Math.atan2(-x, -z))];
+        return [zone, place("fielder", colors.fielding, home, Math.atan2(-x, -z))];
       }),
     );
     this.addStumps();
 
     this.ball = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 16, 12),
-      new THREE.MeshBasicMaterial({ color: "#ff6b95" }),
+      new THREE.SphereGeometry(0.055, 16, 12),
+      new THREE.MeshStandardMaterial({
+        color: "#f4f1e8",
+        roughness: 0.45,
+        emissive: "#f4f1e8",
+        emissiveIntensity: 0.35,
+      }),
     );
     const halo = document.createElement("canvas");
     halo.width = halo.height = 64;
     const context = halo.getContext("2d")!;
     const light = context.createRadialGradient(32, 32, 2, 32, 32, 32);
-    light.addColorStop(0, "#ff9dbbdd");
-    light.addColorStop(1, "#ff4d7e00");
+    light.addColorStop(0, "#ffffff88");
+    light.addColorStop(1, "#ffffff00");
     context.fillStyle = light;
     context.fillRect(0, 0, 64, 64);
     this.ballGlow = new THREE.Sprite(
@@ -166,7 +207,8 @@ export class StadiumScene {
         depthWrite: false,
       }),
     );
-    this.ballGlow.scale.setScalar(1.3);
+    this.ballGlow.scale.setScalar(0.34);
+    this.ball.castShadow = true;
     this.ball.add(this.ballGlow);
     this.scene.add(this.ball);
     this.ball.visible = false;
@@ -179,10 +221,18 @@ export class StadiumScene {
   }
 
   /** Shows one stored ball. Without movement it only shows who bats and how it ended. */
-  show(play: Play, runInAt: number, colors: { batting: string; fielding: string }, isMoving: boolean): void {
+  show(
+    play: Play,
+    runInAt: number,
+    colors: { batting: string; fielding: string },
+    isMoving: boolean,
+    breaksStumps: boolean,
+  ): void {
+    this.breaksStumps = breaksStumps;
     this.paint(colors);
     this.play = play;
     this.moves = movesOf(play, runInAt);
+    this.runInAt = runInAt;
     this.startedAt = performance.now() - (isMoving ? 0 : 60_000);
     this.isLit = !isMoving;
     this.calmBoards();
@@ -199,10 +249,10 @@ export class StadiumScene {
     if (play.line.length > 1) {
       const path = new THREE.CatmullRomCurve3(play.line.map((step) => toWorld(step.place)));
       const color = play.moment === "out" ? PINK : play.moment ? LAMP : "#fff6ea";
-      const width = play.moment ? 0.075 : 0.04;
+      const width = play.moment ? 0.035 : 0.018;
       this.tracer = new THREE.Mesh(
         new THREE.TubeGeometry(path, 60, width, 6),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: play.moment ? 0.95 : 0.6 }),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: play.moment ? 0.8 : 0.45 }),
       );
       this.scene.add(this.tracer);
     }
@@ -266,7 +316,7 @@ export class StadiumScene {
 
   /** Above 1 comes closer. Only the free camera does it. */
   zoom(by: number): void {
-    this.orbit.far = THREE.MathUtils.clamp(this.orbit.far / by, 5, 34);
+    this.orbit.far = THREE.MathUtils.clamp(this.orbit.far / by, 3, 30);
   }
 
   /** The camera leans a little towards the pointer. Both values go from -1 to 1. */
@@ -291,7 +341,7 @@ export class StadiumScene {
 
   /** Where the batter stands on the screen, for the effects that are drawn over the page. */
   batterOnScreen(): { x: number; y: number } {
-    const at = this.players.batter.root.position.clone().setY(0.6).project(this.camera);
+    const at = this.players.batter.root.position.clone().setY(0.45).project(this.camera);
     return { x: ((at.x + 1) / 2) * this.size.width, y: ((1 - at.y) / 2) * this.size.height };
   }
 
@@ -325,6 +375,10 @@ export class StadiumScene {
     const { uniforms, boards } = this.arena;
     uniforms.uTime.value = now / 1000;
     uniforms.uNight.value += (this.night - uniforms.uNight.value) * Math.min(1, seconds * 2);
+    // At dusk the sky still helps. At night all the light comes from the towers.
+    const night = uniforms.uNight.value;
+    this.sky.intensity = 1.2 - night * 0.55;
+    this.key.color.set("#ffe2bd").lerp(COLD, night);
     this.cheer = Math.max(0, this.cheer - seconds * 0.4);
     uniforms.uCheer.value = Math.min(1, this.cheer);
     boards.offset.x = (now / 60_000) % 1;
@@ -355,28 +409,19 @@ export class StadiumScene {
   }
 
   private movePlay(play: Play, moves: NonNullable<typeof this.moves>, time: number, seconds: number): void {
-    const { bowler, batter, partner } = this.players;
-    const go = (figure: Figure, steps: Step[], home: Place) => {
-      const { x, z } = toWorld(steps.length > 0 ? placeAt(steps, time) : home);
-      moveFigure(figure, x, z);
-    };
-    go(bowler, moves.bowler, BOWLER);
-    go(batter, moves.batter, BATTER);
-    go(partner, moves.partner, PARTNER);
-    for (const { zone, home } of FIELDERS)
-      go(this.fielders.get(zone)!, zone === play.fielder ? moves.fielder : [], home);
-
-    // The bowling arm comes over, and the bat swings through the ball.
-    bowler.arm.rotation.x = time < 260 ? -Math.PI + (time / 260) * 2.6 : bowler.arm.rotation.x * 0.9;
-    const swing = THREE.MathUtils.clamp((time - HIT_AT + 130) / 260, 0, 1);
-    const isBack = time > HIT_AT + 700;
-    batter.arm.rotation.x = isBack ? -0.35 : THREE.MathUtils.lerp(0.95, -2.2, swing);
-    if (time < 1_000) batter.root.rotation.y = 0.5 - swing * 0.7;
+    this.movePlayers(play, moves, time, seconds);
 
     const end = play.steps.at(-1)!.at;
     // Where nobody recorded the direction, the ball is seen only on its way to the bat.
     this.ball.visible = time < end + 900 && (play.isTracked || time < HIT_AT);
-    this.ball.position.copy(toWorld(placeAt(play.steps, time)));
+    const [release, bounce] = play.steps;
+    if (bounce && time < bounce.at) {
+      // From the hand of the bowler, who is taller here than in the flat picture.
+      const share = Math.max(0, (time - release!.at) / (bounce.at - release!.at));
+      const { x, z } = toWorld(BOWLER);
+      this.ball.position.lerpVectors(HAND.set(x - 0.1, 0.97, z - 0.02), toWorld(bounce.place), share);
+      this.ball.position.y += Math.sin(share * Math.PI) * 0.06;
+    } else this.ball.position.copy(toWorld(placeAt(play.steps, time)));
     if (this.tracer) {
       const share = THREE.MathUtils.clamp((time - HIT_AT) / (end - HIT_AT), 0, 1);
       const { geometry } = this.tracer;
@@ -388,17 +433,111 @@ export class StadiumScene {
       this.isLit = true;
       this.celebrate(play, end);
     }
-    if (play.moment === "out" && time >= play.endsAt && time < play.endsAt + 1_600) {
+    if (this.breaksStumps && time >= play.endsAt && time < play.endsAt + 1_600) {
       for (const { mesh, spin, push } of this.stumps) {
         const age = (time - play.endsAt) / 1000;
-        if (mesh.position.y <= 0.06 && age > 0.2) continue;
+        if (mesh.position.y <= 0.03 && age > 0.2) continue;
         mesh.position.x += push.x * seconds;
-        mesh.position.y = Math.max(0.06, mesh.position.y + (push.y - 9 * age) * seconds);
+        mesh.position.y = Math.max(0.03, mesh.position.y + (push.y - 9 * age) * seconds);
         mesh.position.z += push.z * seconds;
         mesh.rotation.x += spin.x * seconds;
         mesh.rotation.z += spin.z * seconds;
       }
     }
+  }
+
+  private movePlayers(
+    play: Play,
+    moves: NonNullable<typeof this.moves>,
+    time: number,
+    seconds: number,
+  ): void {
+    const { bowler, batter, partner, keeper } = this.players;
+    const clock = performance.now() / 1000;
+    const soft = 1 - Math.exp(-seconds * 11);
+    const isOver = time > play.endsAt;
+    const isOut = play.moment === "out" && isOver && time < play.endsAt + 1_500;
+    const ball = this.ball.position;
+    /** Runs, or takes this pose when there is nowhere to go. */
+    const move = (figure: Figure, steps: Step[], home: Place, waiting: Pose, facing: number) => {
+      const { x, z } = toWorld(steps.length > 0 ? placeAt(steps, time) : home);
+      if (figure.goTo(x, z, seconds) && figure.speed > 0.5) return figure.take(figure.running(), soft * 1.4);
+      figure.face(facing, seconds);
+      figure.take(waiting, soft, clock);
+    };
+    const toBall = (figure: Figure) =>
+      Math.atan2(ball.x - figure.root.position.x, ball.z - figure.root.position.z);
+
+    // The bowler: lets the ball go at 0, runs on, walks back, and runs in for the next one.
+    const { runInAt } = this;
+    const run: Step[] = [
+      { at: 0, place: BOWLER },
+      { at: 520, place: FOLLOW },
+      { at: 800, place: FOLLOW },
+      { at: runInAt, place: MARK },
+      { at: runInAt + RUN_UP_MS, place: BOWLER },
+    ];
+    const toRelease = time < 700 ? time : time - runInAt - RUN_UP_MS;
+    const isBowling = toRelease > -190 && toRelease < 380 && time < runInAt + RUN_UP_MS + 60;
+    if (isBowling) {
+      const { x, z } = toWorld(placeAt(run, time));
+      bowler.goTo(x, z, seconds);
+      bowler.face(Math.PI, seconds, 20);
+      bowler.take(
+        bowlPose(toRelease < 0 ? toRelease / 75 : Math.min(2.4, toRelease / 115)),
+        Math.min(1, soft * 3),
+      );
+    } else move(bowler, run, BOWLER, isOut ? POSES.cheer : POSES.stand, isOut ? 0 : Math.PI);
+
+    // The batter: lifts the bat, hits or blocks, and then runs or gets ready again.
+    const hasHit = play.line.length > 1 || play.moment === "four" || play.moment === "six";
+    const stroke = poseAt(
+      hasHit
+        ? [
+            [0, POSES.lift],
+            [HIT_AT - 110, POSES.lift],
+            [HIT_AT - 45, POSES.down],
+            [HIT_AT, POSES.hit],
+            [HIT_AT + 170, POSES.through],
+            [HIT_AT + 700, POSES.through],
+            [HIT_AT + 1_100, POSES.stance],
+          ]
+        : [
+            [0, POSES.lift],
+            [HIT_AT - 90, POSES.lift],
+            [HIT_AT, POSES.block],
+            [HIT_AT + 500, POSES.block],
+            [HIT_AT + 900, POSES.stance],
+          ],
+      time,
+    );
+    const isInStroke = time < HIT_AT + 130 || moves.batter.length === 0;
+    move(batter, isInStroke ? [] : moves.batter, BATTER, time > runInAt + 350 ? POSES.lift : stroke, SIDE_ON);
+    // Without a soft start, or the bat would come after the ball.
+    if (isInStroke && time < HIT_AT + 300) batter.take(stroke, 1);
+    move(partner, moves.partner, PARTNER, POSES.stand, Math.PI);
+
+    keeper.face(isOver ? toBall(keeper) : 0, seconds);
+    const missed = !hasHit && time > HIT_AT + 40 && time < HIT_AT + 700;
+    keeper.take(
+      isOut ? POSES.cheer : missed ? POSES.take : time > 1_300 || time < HIT_AT ? POSES.crouch : POSES.stand,
+      soft,
+      clock,
+    );
+    for (const { zone, home } of FIELDERS) {
+      const fielder = this.fielders.get(zone)!;
+      const { x, z } = toWorld(home);
+      const isWaiting = time > runInAt || time < HIT_AT + 350;
+      const watches = time > HIT_AT && time < play.endsAt + 500 && this.ball.visible;
+      move(
+        fielder,
+        zone === play.fielder ? moves.fielder : [],
+        home,
+        isOut && zone === play.fielder ? POSES.cheer : isWaiting ? POSES.ready : POSES.stand,
+        watches ? toBall(fielder) : Math.atan2(-x, -z),
+      );
+    }
+    this.umpire.take(POSES.stand, soft, clock);
   }
 
   private celebrate(play: Play, end: number): void {
@@ -418,7 +557,7 @@ export class StadiumScene {
   }
 
   private calmBoards(): void {
-    this.arena.setBoards("KRIKBUZZ LIVE", INK, "#ff9a5c");
+    this.arena.setBoards("KRIKBUZZ LIVE", INK, "#e8ecf5");
   }
 
   /** Over the bowler's shoulder until the ball is hit, wide while it travels, and from above in between. */
@@ -436,32 +575,31 @@ export class StadiumScene {
     const look = new THREE.Vector3();
     let zoom = 36;
     if (view === "batter") {
-      spot.set(1.1, 2.5, -7.6);
-      look.set(-0.2, 0.9, 4);
-      zoom = 50;
+      spot.set(0.75, 1.5, -6.1);
+      look.set(-0.15, 0.45, 3);
+      zoom = 46;
     } else if (view === "bowler") {
-      spot.set(-1.3, 3.1, 10.5);
-      look.set(0.2, 0.8, -4);
-      zoom = 44;
+      spot.set(-0.95, 1.75, 7.6);
+      look.set(0.1, 0.5, -3.4);
+      zoom = 40;
     } else if (view === "drone") {
       const angle = now / 16_000;
-      spot.set(Math.sin(angle) * 19, 17, Math.cos(angle) * 19);
+      spot.set(Math.sin(angle) * 14, 11, Math.cos(angle) * 14);
       look.set(0, 0, 0);
       zoom = 46;
     } else if (view === "free") {
       const { around, up, far } = this.orbit;
       spot.setFromSphericalCoords(far, Math.PI / 2 - up, around);
-      spot.y += 0.8;
-      look.set(0, 0.8, 0);
+      spot.y += 0.4;
+      look.set(0, 0.4, 0);
       zoom = 46;
     } else {
-      // A phone held sideways is so wide that the ground would be small from the usual place.
-      const isWide = this.size.width / this.size.height > 1.9;
-      spot.set(Math.sin(now / 9_000) * 1.8, isWide ? 7 : 7.6, isNarrow ? 30 : isWide ? 20 : 25);
-      look.set(0, isWide ? 4 : 5.4, -10);
-      zoom = 47;
+      // As television shows it: high behind the bowler, from far away and with a long lens.
+      spot.set(Math.sin(now / 9_000) * 1.2, 6.2, isNarrow ? 23 : 18.5);
+      look.set(0, 1.7, -10);
+      zoom = 30;
       // The best seat to look around from: the front row, straight behind the bowler.
-      if (this.isLookingAround) spot.set(0, 3.4, SIZE * 1.02);
+      if (this.isLookingAround) spot.set(0, 1.9, SIZE * 1.02);
     }
     if (this.isLookingAround) return this.lookAround(spot, look, seconds);
     // While the ball is on its way, the camera follows it.
@@ -469,9 +607,9 @@ export class StadiumScene {
       const ball = this.ball.position;
       look.lerp(ball, view === "batter" || view === "bowler" ? 0.5 : 0.35);
       if (view === "tv") {
-        spot.x += ball.x * 0.35;
-        spot.z -= play.moment ? 7 : 4;
-        spot.y -= play.moment ? 1.6 : 0.4;
+        spot.x += ball.x * 0.3;
+        spot.z -= play.moment ? 5 : 3;
+        spot.y -= play.moment ? 1 : 0.2;
       }
       if (view === "batter") spot.y += 1.4;
     }
@@ -509,7 +647,7 @@ export class StadiumScene {
       camera.quaternion.setFromAxisAngle(UP, toPitch).multiply(head);
     } else {
       // From the stand the ground lies a little lower than where the television camera looks.
-      camera.lookAt(look.setY(Math.min(look.y, 1.6)));
+      camera.lookAt(look.setY(Math.min(look.y, 0.9)));
       camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, glance.x));
       camera.rotateX(glance.y);
     }
@@ -528,6 +666,12 @@ export class StadiumScene {
     const average = this.slow.time / this.slow.frames;
     this.slow = { frames: 0, time: 0 };
     if (average < SLOW_FRAME_MS) return false;
+    // The shadows cost most, so they go first.
+    if (this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.enabled = false;
+      this.key.castShadow = false;
+      return false;
+    }
     this.sharpness += 1;
     if (this.sharpness < SHARPNESS.length) {
       this.resize(this.size);
@@ -540,37 +684,26 @@ export class StadiumScene {
 
   private paint({ batting, fielding }: { batting: string; fielding: string }): void {
     const { bowler, batter, partner, keeper } = this.players;
-    const dress = (figure: Figure, color: string) => {
-      const shirt = (figure.root.children[2] as THREE.Mesh).material as THREE.MeshLambertMaterial;
-      const trousers = figure.legs[0].material as THREE.MeshLambertMaterial;
-      shirt.color.set(color);
-      trousers.color.set(color).multiplyScalar(0.55);
-    };
-    dress(batter, batting);
-    dress(partner, batting);
-    dress(bowler, fielding);
-    for (const figure of this.fielders.values()) dress(figure, fielding);
-    dress(keeper, fielding);
+    batter.wear(batting);
+    partner.wear(batting);
+    for (const figure of [bowler, keeper, ...this.fielders.values()]) figure.wear(fielding);
   }
 
   private addStumps(): void {
-    const stump = new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8);
-    const bail = new THREE.CylinderGeometry(0.022, 0.022, 0.13, 6);
-    const wood = new THREE.MeshLambertMaterial({
-      color: "#ffe0a3",
-      emissive: "#ffb84a",
-      emissiveIntensity: 0.35,
-    });
+    const stump = new THREE.CylinderGeometry(0.018, 0.018, 0.71 * METRE, 10);
+    const bail = new THREE.CylinderGeometry(0.011, 0.011, 0.065, 6);
+    const wood = new THREE.MeshStandardMaterial({ color: "#d9bd86", roughness: 0.55 });
     const lit = new THREE.MeshBasicMaterial({ color: PINK });
     const random = createRng(3);
     for (const z of [PITCH_END, -PITCH_END]) {
-      const parts = [-0.12, 0, 0.12].map((x) => ({ x, y: 0.36, isBail: false }));
-      parts.push(...[-0.06, 0.06].map((x) => ({ x, y: 0.74, isBail: true })));
+      const parts = [-0.058, 0, 0.058].map((x) => ({ x, y: 0.355 * METRE, isBail: false }));
+      parts.push(...[-0.029, 0.029].map((x) => ({ x, y: 0.72 * METRE, isBail: true })));
       for (const { x, y, isBail } of parts) {
         const mesh = new THREE.Mesh(isBail ? bail : stump, isBail ? lit : wood);
         const home = new THREE.Vector3(x, y, -z * SIZE);
         mesh.position.copy(home);
         mesh.userData.lies = isBail;
+        mesh.castShadow = true;
         if (isBail) mesh.rotation.z = Math.PI / 2;
         this.scene.add(mesh);
         // Only the stumps of the batter fly.
@@ -579,9 +712,9 @@ export class StadiumScene {
           mesh,
           home,
           push: new THREE.Vector3(
-            (random() - 0.5) * 3,
-            2.4 + random() * (isBail ? 3 : 1.5),
-            -1 - random() * 2.4,
+            (random() - 0.5) * 1.6,
+            1.3 + random() * (isBail ? 1.8 : 0.9),
+            -0.7 - random() * 1.5,
           ),
           spin: new THREE.Vector3(-4 - random() * 5, 0, (random() - 0.5) * 9),
         });

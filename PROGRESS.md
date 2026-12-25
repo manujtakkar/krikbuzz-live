@@ -221,6 +221,8 @@ Asked for by the owner on 25 December: a cleaner page, a full screen sideways in
 - [ ] 9D and VR on a real phone, and a real stream added by the owner.
 - [x] A simpler first page: one match, one line of commentary, and the last six balls. Other matches, the camera and logging in are one tap away.
 - [x] The line above the ground changes once for each ball, after the bat has met it.
+- [x] A stadium that looks real: jointed players with cricket poses, shadows, worn pitch, seats, roof and a natural sky.
+- [ ] Its speed on a real phone.
 - [x] The radio makes short calls for small balls, so that it keeps up with the match.
 
 ## Not verified

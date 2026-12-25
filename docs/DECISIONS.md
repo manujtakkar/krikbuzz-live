@@ -203,3 +203,11 @@ Choices made where the brief left room, and what each one costs.
 
 - **True is not enough.** Many AI lines were correct and dull, such as "plays a miss" or "bowls, plays and results in a dot ball". The check now also refuses what reads like a report. It works on stored lines too, so a template takes their place at once, until the model has written a better one.
 - **Ask reads real matches only where the match has no answer,** or where the question names a league or a career. The rules find the league, the player and the thing, the model may only choose a function, and every number is counted in the database. Players of the demo match are made up, so a question with one of their names is never answered with a real person.
+
+## A stadium that looks real
+
+- **Everything is still made by code.** There is no model or photo to download, so nothing needs a licence, and the scene stays small. A player is one skin over 14 bones, about 1,500 points, and one drawing step.
+- **Poses say where the hands and feet are.** Knees and elbows follow from that. So the same body can bat, bowl, crouch and run, and both hands stay on the bat.
+- **Players are close to their real size.** They were more than twice as big before, which is what made the ground look like a toy. The main camera uses a long lens instead, as television does.
+- **On a slow phone the shadows go first,** then the sharpness, and the drawn ground takes over last. Each player keeps a soft dark patch under the feet.
+- **The stumps fly only when they are hit:** bowled, stumped or run out. Over the 3D ground the match effects show the word alone.

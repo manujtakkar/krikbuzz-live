@@ -22,7 +22,7 @@ import { sidesOf, turnCard } from "./card";
 import type { Box, Effect } from "./draw";
 import { FloatingEmojis } from "./emojis";
 import { glassBreak } from "./glass";
-import { highlight } from "./highlight";
+import { highlight, wordOnly } from "./highlight";
 import { findCardPlace, findEmojiPlace, findScene } from "./scene";
 import { stumpsShatter } from "./stumps";
 
@@ -126,7 +126,9 @@ export class EffectsManager {
       const effect = isStill
         ? highlight(scene, word)
         : ball.wicket
-          ? stumpsShatter(scene, word, ball.seq)
+          ? !this.isSmall && document.querySelector('[data-testid="stadium"]')
+            ? wordOnly(scene, word)
+            : stumpsShatter(scene, word, ball.seq)
           : glassBreak(scene, ball.direction ?? "straight", word, ball.seq);
       this.play("ball", effect, scene.stage);
       this.ballEndsAt = performance.now() + effect.duration;

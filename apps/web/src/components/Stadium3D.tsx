@@ -8,6 +8,8 @@ import { listenToTurns, type TheatreMode } from "../lib/theatre";
 import type { CameraView, StadiumScene } from "../stadium/scene";
 import { describe, RUN_IN_AT } from "./Ground";
 
+const BREAKS_STUMPS = new Set(["bowled", "stumped", "runout"]);
+
 /**
  * The stadium in 3D. On wide screens it fills the whole page, behind everything else. Its code is large,
  * so it is loaded only here. When it cannot run, `canDraw3d` turns false and the flat ground comes back.
@@ -86,7 +88,13 @@ export function Stadium3D(props: {
   useEffect(() => {
     if (!scene) return;
     const fielding = teamColor(otherTeam(ball.battingTeamId).id);
-    scene.show(planPlay(ball), RUN_IN_AT, { batting: teamColor(ball.battingTeamId), fielding }, isMoving);
+    scene.show(
+      planPlay(ball),
+      RUN_IN_AT,
+      { batting: teamColor(ball.battingTeamId), fielding },
+      isMoving,
+      BREAKS_STUMPS.has(ball.wicket?.kind ?? ""),
+    );
     const { x, y } = scene.batterOnScreen();
     batter.current!.style.translate = `${x}px ${y}px`;
     // A ball that was already there when the page opened must not start again when `isMoving` changes.
