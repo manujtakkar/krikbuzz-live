@@ -11,13 +11,14 @@ import {
   type StateMessage,
 } from "@krikbuzz/shared";
 import { FormError, NoMatchYet, Notice, useRequestError } from "../components/Notice";
+import { YourName } from "../components/YourName";
 import { useGlide } from "../effects/glide";
 import { api, ApiError } from "../lib/api";
 import { MATCH } from "../lib/currentMatch";
 import { bandOf, bandText, findPrediction, ranksOf } from "../lib/match";
 import type { FeedView } from "../lib/matchFeed";
 import { loadLeaderboard, myPredictions } from "../lib/predictions";
-import { requireLogin, sessionStore } from "../lib/session";
+import { sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 import { RoomSection } from "../rooms/RoomSection";
 
@@ -41,6 +42,7 @@ export function PredictTab({ view }: { view: FeedView }) {
         <h2 id="leaderboard-title" className="mb-2 text-2xl">
           Leaderboard
         </h2>
+        <YourName />
         <Leaderboard view={view} myId={session?.user.id} />
       </section>
       {session && (
@@ -86,7 +88,6 @@ function NextOver({ snapshot, list, isOffline }: OverProps & { isOffline: boolea
   const batting = getTeam(next.innings === 2 ? secondBattingTeam(state) : state.innings[0]!.battingTeamId);
 
   async function choose(bucket: Bucket) {
-    if (!requireLogin("Save your prediction and join the leaderboard.")) return;
     setIsBusy(true);
     error.clear();
     try {

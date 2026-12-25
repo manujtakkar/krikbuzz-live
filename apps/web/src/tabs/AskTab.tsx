@@ -3,7 +3,6 @@ import { suggestQuestions } from "@krikbuzz/shared";
 import { FormError, useRequestError } from "../components/Notice";
 import { api } from "../lib/api";
 import type { FeedView } from "../lib/matchFeed";
-import { requireLogin } from "../lib/session";
 import { Store, useStore } from "../lib/store";
 import { canListen, canSpeak, listen, speak, stopSpeaking } from "../lib/voice";
 
@@ -44,7 +43,7 @@ export function AskTab({ view }: { view: FeedView }) {
   );
 
   async function ask(text: string) {
-    if (!text.trim() || !requireLogin("Ask about this match, or about real cricket.")) return;
+    if (!text.trim()) return;
     setIsBusy(true);
     error.clear();
     try {

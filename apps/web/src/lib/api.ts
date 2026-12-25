@@ -27,7 +27,7 @@ import type {
   WorldScores,
 } from "@krikbuzz/shared";
 import { MATCH } from "./currentMatch";
-import { loginPrompt, saveSession, sessionStore, type Session } from "./session";
+import { saveSession, sessionStore, type Session } from "./session";
 
 /** Where to listen for the match. `since` is the last ball this client already has. */
 export function feedUrl(since: number): string {
@@ -68,16 +68,37 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     (T & { error?: { code: string; message: string } }) | null;
   if (response.ok && data) return data;
 
-  if (response.status === 401 && token) {
-    saveSession(null);
-    loginPrompt.set("Your session has ended. Log in again to continue.");
-  }
+  // The token is too old. The next thing this fan does gets a new one.
+  if (response.status === 401 && token && sessionStore.get()?.token === token) saveSession(null);
   throw new ApiError(
     response.status,
     data?.error?.code ?? "unknown",
     data?.error?.message ?? "Something went wrong. Try again.",
     Number(response.headers.get("retry-after")) || null,
   );
+}
+
+let newFan: Promise<Session> | null = null;
+
+/** Makes this device a fan with a name such as "Googly 417", once, also when two things ask for it at once. */
+function becomeFan(): Promise<Session> {
+  newFan ??= call<Session>("POST", "/auth/guest", {}).finally(() => (newFan = null));
+  return newFan;
+}
+
+/**
+ * For everything that belongs to a fan: predictions, chat and questions. Nobody is asked to log in. The first
+ * time, and when the token has run out, the device gets a new fan first.
+ */
+async function asFan<T>(send: () => Promise<T>): Promise<T> {
+  if (!sessionStore.get()) saveSession(await becomeFan());
+  try {
+    return await send();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    saveSession(await becomeFan());
+    return send();
+  }
 }
 
 const match = `/matches/${MATCH.id}`;
@@ -121,11 +142,14 @@ export const api = {
   leaderboard: () => call<{ leaderboard: LeaderboardEntry[] }>("GET", `${match}/leaderboard`),
   myPredictions: () => call<{ predictions: Prediction[] }>("GET", `${match}/predictions/me`),
   predict: (body: { innings: InningsNumber; over: number; bucket: Bucket }) =>
-    call<{ prediction: Prediction }>("POST", `${match}/predictions`, body),
+    asFan(() => call<{ prediction: Prediction }>("POST", `${match}/predictions`, body)),
   chatHistory: () => call<{ messages: ChatMessage[] }>("GET", `${match}/chat?limit=50`),
-  sendChat: (text: string) => call<{ message: ChatMessage }>("POST", `${match}/chat`, { text }),
+  sendChat: (text: string) => asFan(() => call<{ message: ChatMessage }>("POST", `${match}/chat`, { text })),
+  rename: (name: string) => call<{ user: Session["user"] }>("PATCH", "/me", { name }),
   ask: (question: string) =>
-    call<{ answer: string; grounded: boolean; source: string }>("POST", `${match}/ask`, { question }),
+    asFan(() =>
+      call<{ answer: string; grounded: boolean; source: string }>("POST", `${match}/ask`, { question }),
+    ),
   simulate: (body: { count?: number; outcome?: ForcedOutcome }) =>
     call<{ balls: BallMessage[] }>("POST", `${match}/simulate`, body),
   status: () => call<StatusReport>("GET", "/status"),

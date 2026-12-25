@@ -72,17 +72,17 @@ describe("season statistics", () => {
   it("rank teams by points, then by net run rate, and all out counts as all overs", () => {
     const [first, second] = countTable([
       [
-        { teamId: "lcl", runs: 120, wickets: 10, legalBalls: 90 },
-        { teamId: "hbh", runs: 121, wickets: 3, legalBalls: 60 },
+        { teamId: "aus", runs: 120, wickets: 10, legalBalls: 90 },
+        { teamId: "ind", runs: 121, wickets: 3, legalBalls: 60 },
       ],
       [
-        { teamId: "hbh", runs: 100, wickets: 5, legalBalls: 120 },
-        { teamId: "lcl", runs: 100, wickets: 5, legalBalls: 120 },
+        { teamId: "ind", runs: 100, wickets: 5, legalBalls: 120 },
+        { teamId: "aus", runs: 100, wickets: 5, legalBalls: 120 },
       ],
     ]);
-    expect(first).toMatchObject({ teamId: "hbh", won: 1, tied: 1, points: 3, form: ["W", "T"] });
+    expect(first).toMatchObject({ teamId: "ind", won: 1, tied: 1, points: 3, form: ["W", "T"] });
     // 221 runs in 30 overs, against 220 in 40.
     expect(first!.netRunRate).toBeCloseTo(221 / 30 - 220 / 40, 2);
-    expect(second).toMatchObject({ teamId: "lcl", lost: 1, points: 1, form: ["L", "T"] });
+    expect(second).toMatchObject({ teamId: "aus", lost: 1, points: 1, form: ["L", "T"] });
   });
 });

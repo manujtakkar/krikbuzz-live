@@ -202,7 +202,7 @@ describe("on the server", () => {
     const { score } = await app.bowlBall("demo", { outcome: "6" });
     const expected = {
       innings: 1,
-      teamId: "lcl",
+      teamId: "aus",
       runs: score.runs,
       wickets: score.wickets,
       overs: score.overs,
@@ -254,7 +254,7 @@ describe("on the server", () => {
     );
     expect((await ask("How many runs has Dhoni made?", id)).source).toBe("refusal");
     expect((await ask("How many runs has Kohli made?", "demo")).source).toBe("refusal");
-    expect((await ask("Is this a real match?", "demo")).answer).toContain("invented");
+    expect((await ask("Is this a real match?", "demo")).answer).toContain("simulated");
   });
 
   it("lets an admin bowl the next ball, but not choose it", async () => {

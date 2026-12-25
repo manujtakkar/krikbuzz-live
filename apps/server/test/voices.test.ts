@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyBall,
   createMatchState,
-  DEMO_TEAMS,
+  MATCHES,
   MATCH_SCRIPTS,
   nextDelivery,
   type ForcedOutcome,
@@ -259,9 +259,11 @@ describe("Hindi check", () => {
   });
 
   it("knows every player by a Hindi name of their own", () => {
-    const names = DEMO_TEAMS.flatMap((team) => team.players).map((player) => hindiName(player.name));
-    expect(names.join("")).not.toMatch(/[A-Za-z]/);
-    expect(new Set(names.flatMap((name) => name.split(" "))).size).toBe(44);
+    const names = MATCHES.flatMap((match) => match.teams.flatMap((team) => team.players)).map(
+      (player) => player.name,
+    );
+    expect(names.map(hindiName).join("")).not.toMatch(/[A-Za-z]/);
+    expect(new Set(names.map(hindiName)).size).toBe(new Set(names).size);
   });
 
   it("gives the model its facts in Hindi, without Latin letters in any value", () => {

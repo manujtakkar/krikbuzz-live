@@ -51,8 +51,8 @@ it("alerts subscribers about wickets only, and removes expired subscriptions", a
   await app.bowlBall(matchId, { outcome: "bowled" });
   await waitFor(() => sent.length === 2);
   expect(sent[0]!.payload).toEqual({
-    title: "Wicket! Ishvar Talekar is out",
-    body: "Lantern City Lynx 6/1 in 0.2 overs",
+    title: "Wicket! Jake Fraser-McGurk is out",
+    body: "Simulated match: Australia 6/1 in 0.2 overs",
     matchId,
     path: `/m/${matchId}`,
   });

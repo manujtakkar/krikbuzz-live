@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { User } from "@krikbuzz/shared";
 import { z } from "zod";
-import { forbidden } from "../errors";
+import { findAbuse } from "../ai/abuseFilter";
+import { forbidden, HttpError } from "../errors";
 import { parse } from "../http";
 import type { AuthService } from "../services/auth";
 
@@ -26,6 +27,21 @@ const signupBody = z.object({
   password: z.string().min(6, "must be at least 6 characters").max(200),
   name: z.string().trim().min(1, "is required").max(80, "must be at most 80 characters"),
 });
+
+/** The name of a guest. Short, because it is shown to a whole room on a projector. */
+export const shownName = z
+  .string()
+  .trim()
+  .min(1, "is required")
+  .max(20, "must be at most 20 characters")
+  .regex(/^[^\p{C}]*$/u, "has a character that cannot be shown");
+const guestBody = z.object({ name: shownName.optional() });
+const renameBody = z.object({ name: shownName });
+
+export function refuseRudeName(name: string): void {
+  if (!findAbuse(name)) return;
+  throw new HttpError(422, "name_blocked", "Please choose another name. Everyone sees it.");
+}
 
 export interface Guards {
   requireUser(request: FastifyRequest): Promise<void>;
@@ -60,5 +76,16 @@ export function authRoutes(app: FastifyInstance, auth: AuthService, guards: Guar
   app.post("/api/auth/login", async (request) =>
     auth.login(parse(loginBody, request.body), request.clientIp),
   );
+  /** What the app does for a fan who predicts, chats or asks for the first time. Nobody has to log in. */
+  app.post("/api/auth/guest", async (request, reply) => {
+    const { name } = parse(guestBody, request.body ?? {});
+    if (name) refuseRudeName(name);
+    return reply.code(201).send(await auth.createGuest(request.clientIp, name));
+  });
+  app.patch("/api/me", { onRequest: guards.requireUser }, async (request) => {
+    const { name } = parse(renameBody, request.body);
+    refuseRudeName(name);
+    return { user: await auth.rename(userOf(request), name) };
+  });
   app.get("/api/me", { onRequest: guards.requireUser }, async (request) => ({ user: userOf(request) }));
 }

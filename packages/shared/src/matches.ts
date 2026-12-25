@@ -1,5 +1,5 @@
 import { REAL_MATCHES } from "./realMatches";
-import { DEMO_TEAMS, type Player, type Team } from "./teams";
+import { DEMO_TEAMS, RETIRED_TEAMS, type Player, type Team } from "./teams";
 
 /** What never changes about a match. Its score is in `MatchState`. */
 export interface MatchInfo {
@@ -17,10 +17,10 @@ export interface MatchRecord {
   place: string;
 }
 
-/** The match that is always live. Its teams and players are invented. */
+/** The match that is always live. Its players are real, and every ball of it is simulated. */
 export const DEMO_MATCH: MatchInfo = {
   id: "demo",
-  title: "Floodlit T20: Lynx v Herons",
+  title: "India v Australia",
   teams: DEMO_TEAMS,
   record: null,
 };
@@ -29,8 +29,9 @@ export const DEMO_MATCH: MatchInfo = {
 export const MATCHES: readonly MatchInfo[] = [DEMO_MATCH, ...REAL_MATCHES];
 
 // Ids of teams and players are unique over all matches, so an id alone is enough to find them.
-const matchesByTeam = new Map(MATCHES.flatMap((match) => match.teams.map((team) => [team.id, match])));
-const allPlayers = MATCHES.flatMap((match) => match.teams.flatMap((team) => team.players));
+const KNOWN: readonly MatchInfo[] = [...MATCHES, { ...DEMO_MATCH, teams: RETIRED_TEAMS }];
+const matchesByTeam = new Map(KNOWN.flatMap((match) => match.teams.map((team) => [team.id, match])));
+const allPlayers = KNOWN.flatMap((match) => match.teams.flatMap((team) => team.players));
 const playersById = new Map(allPlayers.map((player) => [player.id, player]));
 const shortNames = new Map(allPlayers.map((player) => [player.name, player.shortName]));
 

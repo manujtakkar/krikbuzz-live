@@ -14,7 +14,7 @@ import {
   type RecordFunction,
   type RecordQuery,
 } from "./askRecords";
-import { infoOf, nameWords, teamsOf } from "./askWords";
+import { teamsOf } from "./askWords";
 import { getMatch } from "./matches";
 
 const TIMEOUT_MS = 6_000;
@@ -60,8 +60,7 @@ export async function answerQuestion(deps: Deps, matchId: string, question: stri
   const stats = deps.stats && (await deps.stats.overview()).isReady ? deps.stats : null;
   // "In the IPL" is never about this match. Anything else is tried here only when the match has no answer.
   if (stats && (isBeyondThisMatch(question) || byWords === "refuse" || byWords === null)) {
-    const ownNames = infoOf(match.state).record ? new Set<string>() : nameWords(match.state);
-    const query = await readRecordQuery(stats, question, ownNames);
+    const query = await readRecordQuery(stats, question);
     const result = query && (await fromRecords(stats, query));
     if (result) return result;
   }

@@ -269,7 +269,7 @@ describe("counting on the balls", () => {
       `${nameOf(tailender)} did not bat in over 1.`,
     );
     const taken = first.filter((row) => row.wicketKind).length;
-    const bowlingFirst = first[0]!.battingTeamId === "lcl" ? "Harbour Herons" : "Lantern City Lynx";
+    const bowlingFirst = first[0]!.battingTeamId === "aus" ? "India" : "Australia";
     expect(await answer(`How many wickets have the ${bowlingFirst} taken?`)).toBe(
       `${bowlingFirst} have taken ${taken} wickets.`,
     );
@@ -390,8 +390,8 @@ it("has a clean answer at every stage of a match, from before the first ball to 
   const id = await app.newMatch();
   const samples: Record<string, object[]> = {
     score_in_overs: [{ to: 6 }, { to: 20, innings: 1 }, { from: 7, to: 15 }],
-    batter_stats: [{ player: "Zaveri" }, { player: "Merchanti" }],
-    bowler_stats: [{ player: "Lokhil" }],
+    batter_stats: [{ player: "Owen" }, { player: "Shreyas" }],
+    bowler_stats: [{ player: "Zampa" }],
     count: ["batter", "bowler", "pair", "over", "area", undefined].map((by) => ({ by })),
     wicket: [{}, { number: 1 }, { number: 10 }],
     one_ball: [{ over: 1, ball: 1 }],
@@ -407,7 +407,7 @@ it("has a clean answer at every stage of a match, from before the first ball to 
       for (const args of samples[name] ?? [
         {},
         ...("innings" in ASK_FUNCTIONS[name as AskFunctionName].args.shape
-          ? [{ innings: 2 }, { team: "Lynx" }]
+          ? [{ innings: 2 }, { team: "Australia" }]
           : []),
       ]) {
         const result = await runAskFunction(name, args, db, match);
@@ -431,14 +431,14 @@ describe("refusals", () => {
     "Who will win the match?",
     "Who is going to win?",
     "Predict the final score",
-    "Will Zaveri hit a century?",
+    "Will Owen hit a century?",
     "How many runs has Virat Kohli scored?",
     "how many runs did kohli score",
     "How many runs has Fernandes made?",
     "how many wickets has fernandes taken",
-    "What was the score in India vs Australia?",
+    "What was the score in England vs Pakistan?",
     "What is the score of the Arsenal game?",
-    "What did Zaveri score in his last match?",
+    "What did Owen score in his last match?",
     "Who won the 2011 World Cup?",
     "What's the weather in Mumbai?",
     "What is the capital of France?",
@@ -491,13 +491,10 @@ describe("the model as a router", () => {
     ["an inherited property name", { function: "constructor", args: {} }],
     ["a player who is not in the match", { function: "batter_stats", args: { player: "Virat Kohli" } }],
     ["half a name of this match", { function: "batter_stats", args: { player: "Kabir Kohli" } }],
-    [
-      "a bowler who is not in the match",
-      { function: "count", args: { player: "Zaveri", against: "Bumrah" } },
-    ],
+    ["a bowler who is not in the match", { function: "count", args: { player: "Owen", against: "Bumrah" } }],
     ["arguments out of range", { function: "over_summary", args: { over: 99 } }],
     ["a thing that nobody counts", { function: "count", args: { what: "sponsors", by: "batter" } }],
-    ["a team that is not playing", { function: "top_scorer", args: { team: "India" } }],
+    ["a team that is not playing", { function: "top_scorer", args: { team: "England" } }],
     ["plain text", "The score is 500/0"],
     ["an error", new Error("down")],
   ])("refuses after %s", async (_name, reply) => {

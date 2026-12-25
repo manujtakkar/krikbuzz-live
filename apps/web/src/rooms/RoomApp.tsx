@@ -115,10 +115,13 @@ function Join({ code }: { code: string }) {
   const error = useRequestError();
   const [isBusy, setIsBusy] = useState(false);
 
-  async function join(name?: string) {
+  async function join(name: string) {
     setIsBusy(true);
     error.clear();
     try {
+      if (session && name !== session.user.name) {
+        saveSession({ ...session, user: (await api.rename(name)).user });
+      }
       const answer = await api.joinRoom(code, name);
       if (answer.session) saveSession(answer.session);
       saveRoom(answer.room);
@@ -155,35 +158,31 @@ function Join({ code }: { code: string }) {
               : `${count} playing.`}
         </p>
       </div>
-      {session ? (
-        <div className="grid gap-2">
-          <button className="btn text-lg" disabled={isBusy || !room} onClick={() => void join()}>
-            Play as {session.user.name}
-          </button>
-          <button className="btn btn-quiet" disabled={isBusy} onClick={() => saveSession(null)}>
-            Use another name
-          </button>
-          <FormError message={error.text} />
-        </div>
-      ) : (
-        <form
-          className="grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void join(String(new FormData(event.currentTarget).get("name")));
-          }}
-        >
-          <label className="grid gap-1 font-medium">
-            Your name
-            <input className="field" name="name" autoComplete="nickname" required maxLength={20} autoFocus />
-          </label>
-          <button className="btn text-lg" disabled={isBusy || error.isWaiting || !room}>
-            Start playing
-          </button>
-          <FormError message={error.text} />
-          <p className="text-sm text-dust">No account needed. Everyone in the room sees this name.</p>
-        </form>
-      )}
+      <form
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void join(String(new FormData(event.currentTarget).get("name")).trim());
+        }}
+      >
+        <label className="grid gap-1 font-medium">
+          Your name
+          <input
+            className="field"
+            name="name"
+            defaultValue={session?.user.name}
+            autoComplete="nickname"
+            required
+            maxLength={20}
+            autoFocus
+          />
+        </label>
+        <button className="btn text-lg" disabled={isBusy || error.isWaiting || !room}>
+          Start playing
+        </button>
+        <FormError message={error.text} />
+        <p className="text-sm text-dust">Everyone in the room sees this name.</p>
+      </form>
       <a href={`/room/${code}/screen`} className="text-center text-sm text-dust underline underline-offset-4">
         Show this room on a big screen
       </a>

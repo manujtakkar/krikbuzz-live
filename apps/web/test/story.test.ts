@@ -7,7 +7,11 @@ import { changeBall, openFilm, outcomeOf, playOn, shorten } from "../src/story/f
 import { script } from "./script";
 
 const { balls } = script(400);
-const film = { matchId: "demo", battingFirstTeamId: "lcl", balls: balls.filter((ball) => ball.round === 1) };
+const film = {
+  matchId: "demo",
+  battingFirstTeamId: "aus",
+  balls: balls.filter((ball) => ball.round === 1),
+};
 
 describe("addresses", () => {
   it("finds the story pages and their match", () => {

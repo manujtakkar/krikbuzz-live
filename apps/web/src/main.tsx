@@ -10,6 +10,7 @@ import "./styles.css";
 
 // Few fans open this page, so its code is loaded only there.
 const ProofPage = lazy(() => import("./proof/ProofPage"));
+const AccountPage = lazy(() => import("./account/AccountPage"));
 const StoryApp = lazy(() => import("./story/StoryApp"));
 const RoomApp = lazy(() => import("./rooms/RoomApp"));
 const CricketApp = lazy(() => import("./cricket/CricketApp"));
@@ -21,6 +22,10 @@ createRoot(document.getElementById("root")!).render(
     {location.pathname === "/proof" ? (
       <Suspense>
         <ProofPage />
+      </Suspense>
+    ) : location.pathname === "/account" ? (
+      <Suspense>
+        <AccountPage />
       </Suspense>
     ) : routeAt(location.pathname) ? (
       <Suspense>

@@ -1,5 +1,12 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
-import { matchOfTeam, otherTeam, type PlayerSeason, type Season, type TeamSeason } from "@krikbuzz/shared";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import {
+  DEMO_MATCH,
+  matchOfTeam,
+  otherTeam,
+  type PlayerSeason,
+  type Season,
+  type TeamSeason,
+} from "@krikbuzz/shared";
 import type { Db } from "../db/client";
 import { balls } from "../db/schema";
 import { getMatch } from "./matches";
@@ -37,6 +44,11 @@ async function countSeason(db: Db, matchId: string, round: number): Promise<Seas
     eq(balls.matchId, matchId),
     gte(balls.round, round - SEASON_MATCHES),
     lt(balls.round, round),
+    // The invented teams of before are still stored, and are not in this season.
+    inArray(
+      balls.battingTeamId,
+      DEMO_MATCH.teams.map((team) => team.id),
+    ),
   );
   const isWide = sql`${balls.extraType} IS NOT DISTINCT FROM 'wide'`;
   const isLegal = sql`(${balls.extraType} IS NULL OR ${balls.extraType} NOT IN ('wide', 'noball'))`;

@@ -62,8 +62,8 @@ export class PushService {
     const team = getTeam(ball.battingTeamId).name;
     const payload = JSON.stringify({
       title: `Wicket! ${ball.playerOut} is out`,
-      // A real match was played long ago. Nobody should take this for news.
-      body: `${findMatch(matchId)?.record ? "Replay: " : ""}${team} ${score.runs}/${score.wickets} in ${score.overs} overs`,
+      // Both kinds of match have real players. Nobody should take this for news.
+      body: `${findMatch(matchId)?.record ? "Replay" : "Simulated match"}: ${team} ${score.runs}/${score.wickets} in ${score.overs} overs`,
       matchId,
       path: pathOf(matchId),
     });

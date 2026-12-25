@@ -1,7 +1,6 @@
 import { Logo } from "../components/Logo";
 import { useEffect, useState } from "react";
 import type { StatusReport } from "@krikbuzz/shared";
-import { LoginDialog } from "../components/LoginDialog";
 import { api } from "../lib/api";
 import { matchFeed } from "../lib/matchFeed";
 import { useStore } from "../lib/store";
@@ -46,8 +45,15 @@ export default function ProofPage() {
         ) : (
           <p className="py-10 text-center text-dust">Connecting to the match…</p>
         )}
+        <p className="mt-8 max-w-2xl text-dust">
+          Fans never log in: a guest account is made on the first tap. To test sign-up, login and the admin
+          role yourself, open the{" "}
+          <a href="/account" className="font-semibold text-chalk underline underline-offset-4">
+            accounts page
+          </a>
+          .
+        </p>
       </main>
-      <LoginDialog />
     </div>
   );
 }

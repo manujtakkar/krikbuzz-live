@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 import { eq } from "drizzle-orm";
 import { jwtVerify, SignJWT } from "jose";
@@ -10,6 +10,18 @@ import { conflict, HttpError, rateLimited, unauthorized } from "../errors";
 import type { RateLimiter } from "../infra/rateLimiter";
 
 const TOKEN_LIFETIME = "7d";
+/** Longer, because nobody can log in to a guest again. */
+const GUEST_TOKEN_LIFETIME = "60d";
+const GUEST_NAMES = [
+  "Cover Drive",
+  "Googly",
+  "Yorker",
+  "Square Cut",
+  "Doosra",
+  "Helicopter",
+  "Late Cut",
+  "Straight Six",
+];
 const LOGIN_FAILURES_PER_ACCOUNT = { max: 10, windowMs: 10 * 60_000 };
 const LOGIN_FAILURES_PER_IP = { max: 100, windowMs: 10 * 60_000 };
 /** Generous on purpose: a whole room of people can share one IP address. */
@@ -54,17 +66,17 @@ export class AuthService {
   }
 
   /**
-   * An account for one evening: a name, and a token on this phone. Nobody can log in to it, because nobody
-   * knows its password, not even we.
+   * An account without a login: a name, and a token on this phone. Nobody can log in to it, because nobody
+   * knows its password, not even we. A fan who has not chosen a name gets one, such as "Googly 417".
    */
-  async createGuest(name: string, ip: string): Promise<Session> {
+  async createGuest(ip: string, name = guestName()): Promise<Session> {
     const limit = await this.limiter.hit(`signup:${ip}`, SIGNUPS_PER_IP);
     if (!limit.allowed) throw rateLimited("Too many new fans. Try again later.", limit.retryAfterMs);
     const [row] = await this.db
       .insert(users)
       .values({ email: `guest-${randomUUID()}@guest.invalid`, name, passwordHash: await this.guestHash })
       .returning();
-    return this.createSession(toUser(row!));
+    return this.createSession(toUser(row!), GUEST_TOKEN_LIFETIME);
   }
 
   async login(input: { email: string; password: string }, ip: string): Promise<Session> {
@@ -110,16 +122,24 @@ export class AuthService {
       .onConflictDoUpdate({ target: users.email, set: { passwordHash, role: "admin" } });
   }
 
-  private async createSession(user: User): Promise<Session> {
+  /** The name that others see. */
+  async rename(user: User, name: string): Promise<User> {
+    const [row] = await this.db.update(users).set({ name }).where(eq(users.id, user.id)).returning();
+    return toUser(row!);
+  }
+
+  private async createSession(user: User, lifetime = TOKEN_LIFETIME): Promise<Session> {
     const token = await new SignJWT()
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(user.id)
       .setIssuedAt()
-      .setExpirationTime(TOKEN_LIFETIME)
+      .setExpirationTime(lifetime)
       .sign(this.key);
     return { token, user };
   }
 }
+
+const guestName = () => `${GUEST_NAMES[randomInt(GUEST_NAMES.length)]!} ${randomInt(100, 1_000)}`;
 
 /** The only place a user row becomes a response, so the password hash cannot leak. */
 function toUser(row: typeof users.$inferSelect): User {

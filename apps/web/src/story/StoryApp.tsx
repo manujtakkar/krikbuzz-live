@@ -85,7 +85,7 @@ function OtherMatches({ page }: { page: "what-if" | "highlights" }) {
             <a href={`/${page}/${id}`} className="block h-full rounded-2xl bg-pitch p-3.5 hover:bg-board">
               <span className="block font-semibold">{title}</span>
               <span className="block text-sm text-dust">
-                {record ? describeRecord(record) : "The last finished demo match"}
+                {record ? describeRecord(record) : "The last finished simulated match"}
               </span>
             </a>
           </li>

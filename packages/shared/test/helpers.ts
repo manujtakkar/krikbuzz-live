@@ -31,7 +31,7 @@ function pickBowler(state: MatchState): string {
 
 /** Starts a match and plays one delivery per argument. */
 export function play(...changes: Partial<Delivery>[]): MatchState {
-  return playFrom(createMatchState("lcl"), ...changes);
+  return playFrom(createMatchState("aus"), ...changes);
 }
 
 export function playFrom(state: MatchState, ...changes: Partial<Delivery>[]): MatchState {

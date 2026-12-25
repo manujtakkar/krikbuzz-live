@@ -24,10 +24,10 @@ export interface MatchScript {
  * These seeds were picked because every one of them goes down to the last few balls.
  */
 export const MATCH_SCRIPTS: readonly MatchScript[] = [
-  { seed: 5, battingFirstTeamId: "lcl" }, // Herons chase 162 with 2 wickets left
-  { seed: 50, battingFirstTeamId: "hbh" }, // Lynx chase 161 with 1 wicket left
-  { seed: 21, battingFirstTeamId: "lcl" }, // Lynx defend 164 by 2 runs
-  { seed: 24, battingFirstTeamId: "hbh" }, // Both sides all out, Herons win by 7
+  { seed: 5, battingFirstTeamId: "aus" }, // India chase 162 with 2 wickets left
+  { seed: 50, battingFirstTeamId: "ind" }, // Australia chase 161 with 1 wicket left
+  { seed: 21, battingFirstTeamId: "aus" }, // Australia defend 164 by 2 runs
+  { seed: 24, battingFirstTeamId: "ind" }, // Both sides all out, India win by 7
 ];
 
 /** Round 1 plays script 1, round 5 plays it again. */

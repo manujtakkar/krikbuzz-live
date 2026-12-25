@@ -1,14 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  asFan,
   adminHeaders,
-  fillSignUp,
   installed,
   openLive,
   openTab,
   rows,
   seqs,
-  signUp,
   status,
   openMatches,
   openMenu,
@@ -52,18 +51,19 @@ test("a visitor watches live balls without an account", async ({ page }) => {
   await expect(page.getByText("Bowl a ball now")).toHaveCount(0);
 });
 
-test("a fan signs up, predicts, chats and asks", async ({ page }) => {
+test("a fan predicts, chats and asks, and nobody asks for a login", async ({ page }) => {
   await openLive(page);
   await openTab(page, "Predict");
-  await page.getByRole("button", { name: "11+" }).click();
-  await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await signUp(page, "Kavya");
 
   await expect(async () => {
     await page.getByRole("button", { name: "11+" }).click({ timeout: 1_000 });
     await expect(page.getByText(/11\+/).nth(1)).toBeVisible({ timeout: 1_000 });
   }).toPass();
+  await expect(page.getByText(/^You are [A-Z][A-Za-z ]+ \d{3}/)).toBeVisible();
+  await page.getByRole("button", { name: "Change name" }).click();
+  await page.getByLabel("Your name").fill("Kavya");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByText(/^You are Kavya/)).toBeVisible();
   await expect(page.getByText(/Kavya \(you\)/)).toBeVisible({ timeout: 25_000 });
 
   await openTab(page, "Chat");
@@ -79,7 +79,7 @@ test("a fan signs up, predicts, chats and asks", async ({ page }) => {
   await page.getByRole("button", { name: "What's the score?" }).click();
   const answers = page.getByRole("region", { name: "Answers" });
   await expect(answers).toContainText(/\d+\/\d+ in \d+\.\d overs/);
-  await page.getByRole("button", { name: /^Where has \w+ scored\?$/ }).click();
+  await page.getByRole("button", { name: /^Where has [\w-]+ scored\?$/ }).click();
   await expect(answers).toContainText(/came towards [a-z- ,]+: \d+/);
   await expect(answers.getByRole("article").first()).toBeInViewport({ ratio: 0.95 });
   // The answers are still there after a look at another tab.
@@ -89,8 +89,8 @@ test("a fan signs up, predicts, chats and asks", async ({ page }) => {
 });
 
 test("a fan who has predicted on another phone sees that call here", async ({ page, browser }) => {
+  await asFan(page, "Isha");
   await openLive(page);
-  await signUp(page, "Isha");
   const session = await page.evaluate(() => localStorage.getItem("krikbuzz.session")!);
   const other = await (await browser.newContext()).newPage();
   await other.addInitScript((value) => localStorage.setItem("krikbuzz.session", value), session);
@@ -124,7 +124,6 @@ test("the chat opens at the newest message, however long it is", async ({ page, 
   await expect(page.getByText(/^Message 5/)).toBeInViewport();
   await expect(page.getByText(/^Message 1/)).not.toBeInViewport();
   // A refused message makes the form higher, which must not push the newest one below it.
-  await signUp(page, "Rude");
   await page.getByRole("textbox", { name: "Message" }).fill("you are an idiot");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /\w/ })).toBeVisible();
@@ -397,13 +396,13 @@ test("keeps the reader's place when new balls arrive", async ({ page, request })
 });
 
 test("shows the admin panel to an admin, and it bowls the chosen ball", async ({ page }) => {
-  await openLive(page);
-  await openMenu(page);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByRole("button", { name: "I already have an account" }).click();
+  await page.goto("/account");
+  await expectAccessible(page, "accounts");
   await page.getByLabel("Email").fill("admin@example.com");
   await page.getByLabel(/Password/).fill("admin-password-1");
-  await page.getByRole("dialog").getByRole("button", { name: "Log in", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("with the role admin");
+  await openLive(page);
   await expect(page.getByText("Bowl a ball now")).toBeVisible();
   const before = Math.max(...(await seqs(page)));
   await page.getByRole("button", { name: "6", exact: true }).click();
@@ -434,7 +433,6 @@ test("answers a question asked by voice", async ({ page }) => {
     Object.assign(window, { SpeechRecognition: HeardAtOnce });
   });
   await openLive(page);
-  await signUp(page, "Meera");
   await openTab(page, "Ask");
   await page.getByRole("button", { name: "Speak" }).click();
   await expect(page.getByRole("region", { name: "Answers" })).toContainText(/is the top scorer with \d+/);
@@ -456,7 +454,6 @@ test("says so when speech does not work, for example on an iPhone without Dictat
     Object.assign(window, { SpeechRecognition: NotAllowed });
   });
   await openLive(page);
-  await signUp(page, "Kabir");
   await openTab(page, "Ask");
   await page.getByRole("button", { name: "Speak" }).click();
   await expect(page.getByText("Speech does not work here.")).toBeInViewport();
@@ -484,7 +481,7 @@ test("lists every match with its score, and each match has a page of its own", a
   await openMatches(page);
   const list = page.getByRole("navigation", { name: "Matches" });
   await expect(list.getByRole("link")).toHaveCount(5);
-  await expect(list.getByRole("link", { name: "Demo match" })).toHaveAttribute("aria-current", "page");
+  await expect(list.getByRole("link", { name: "Simulated match" })).toHaveAttribute("aria-current", "page");
   // The other matches go on too, while this one is on the screen.
   const final = list.getByRole("link", { name: "Replay, T20 World Cup final 2024" });
   await expect(final).toContainText(/IND \d+\/\d+/);
@@ -560,7 +557,7 @@ test("saves a scorecard for each match, and opens both without a network", async
   const batting = page.getByRole("region", { name: "Scoreboard" }).getByRole("heading");
   for (const [path, team] of [
     ["/m/ind-nz-2026", /^(India|New Zealand)$/],
-    ["/", /^(Lantern City Lynx|Harbour Herons)$/],
+    ["/", /^(Australia|India)$/],
   ] as const) {
     await page.goto(path);
     await expect(page.getByText(/Saved scorecard from \d+/)).toBeVisible();
@@ -640,9 +637,6 @@ test("the proof page passes its own tests", async ({ page }) => {
   const verdict = (title: string) =>
     page.locator("section", { has: page.getByRole("heading", { name: title }) }).getByRole("status");
 
-  await page.getByRole("button", { name: "Send 10 predictions at once" }).click();
-  await fillSignUp(page, "Prover");
-  await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Send 10 predictions at once" }).click();
   await expect(verdict("Tap ten times")).toContainText("Passed. 1 saved, 9 refused.");
 

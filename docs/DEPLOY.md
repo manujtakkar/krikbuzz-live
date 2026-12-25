@@ -93,8 +93,8 @@ npm run loadtest -- --url $SITE --clients 50 --seconds 60
 1. Health returns `{"status":"ok"}`.
 2. Run the matches command twice, a few seconds apart. `lastSeq` must go up.
 3. The load test must end with `PASS`. It needs `npm ci` to have been run once in this folder. The result also depends on your own internet connection.
-4. Open the address on a phone. Sign up, predict the next over, send a chat message and ask a question.
-5. Log in as the admin and bowl a ball from the admin panel.
+4. Open the address on a phone. Predict the next over, send a chat message and ask a question.
+5. Log in as the admin at `/account`, go back to the match, and bowl a ball from the admin panel.
 6. Turn on flight mode for 20 seconds, then turn it off. The feed should show "Catching up" and then continue with no gaps.
 
 On an iPhone, wicket alerts need the app to be added to the Home Screen first.

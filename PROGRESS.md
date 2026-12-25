@@ -244,6 +244,12 @@ Asked for by the owner on 25 December: things that make a judge take part.
 - [x] What if, Highlights and Play with friends are one tap from the first page.
 - [ ] The speed of the new camera on a real phone.
 
+## Phase 18: No login, and players that fans know
+
+- [x] Predict, chat and ask without a login. Sign-up, login and roles are at `/account`.
+- [x] The demo match is India v Australia, with the squads of late 2026, and says that it is simulated.
+- [x] The match in progress ends with the old teams, and stored balls keep their names.
+
 ## Not verified
 
 These need the owner, a device or a login:

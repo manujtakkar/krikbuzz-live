@@ -28,10 +28,10 @@ describe("commentary service", () => {
     expect(socket.balls[0]!.commentary).toBeNull();
     const [first, line] = socket.ofType("commentary") as [CommentaryMessage, CommentaryMessage];
     expect(first).toMatchObject({ ballSeq: 1, source: "template" });
-    expect(line).toMatchObject({ ballSeq: 1, source: "ai", text: expect.stringContaining("Talekar") });
+    expect(line).toMatchObject({ ballSeq: 1, source: "ai", text: expect.stringContaining("Fraser-McGurk") });
     expect(await storedLine(matchId, 1)).toMatchObject({ commentary: line.text, commentarySource: "ai" });
     // Hindi came with the first message and is still there after the English line changed.
-    expect(first.textHi).toContain("तालेकर");
+    expect(first.textHi).toContain("मैकगर्क");
     expect(line).toMatchObject({ textHi: first.textHi, sourceHi: "template" });
 
     const late = await TestSocket.open(app, matchId, 0);

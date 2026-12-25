@@ -47,7 +47,11 @@ export function PlayerCard({ player }: { player: PlayerView }) {
             />
             <Shirt number={shirt} color={color} />
             <span className="relative mt-auto bg-night px-2.5 pt-2 pb-2.5">
-              <span className="loud block truncate text-lg leading-tight">{shortName}</span>
+              <span
+                className={`loud block truncate leading-tight ${shortName.length > 11 ? "text-sm/[1.4rem] [font-stretch:100%]" : "text-lg"}`}
+              >
+                {shortName}
+              </span>
               <span className="block truncate text-xs text-dust">{role ? ROLE[role] : name}</span>
               <Headline player={player} />
             </span>

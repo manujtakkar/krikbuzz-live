@@ -7,6 +7,9 @@ import {
   nextDelivery,
   scriptForRound,
   DEMO_TEAMS,
+  getPlayer,
+  getTeam,
+  MATCHES,
   DIRECTIONS,
   ZONES,
   type Delivery,
@@ -30,12 +33,12 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 
 describe("200 seeded matches", () => {
   const seeds = Array.from({ length: 200 }, (_, index) => index + 1);
-  const matches = seeds.map((seed) => simulate(seed, seed % 2 ? "lcl" : "hbh"));
+  const matches = seeds.map((seed) => simulate(seed, seed % 2 ? "aus" : "ind"));
 
   it("folding every stored ball gives exactly the running snapshot", () => {
     for (const [index, { balls, state }] of matches.entries()) {
       const stored = JSON.parse(JSON.stringify(balls)) as Delivery[];
-      const folded = stored.reduce(applyBall, createMatchState(index % 2 ? "hbh" : "lcl"));
+      const folded = stored.reduce(applyBall, createMatchState(index % 2 ? "ind" : "aus"));
       expect(folded).toEqual(state);
     }
   });
@@ -84,7 +87,7 @@ describe("200 seeded matches", () => {
 
 describe("shots", () => {
   const seeds = Array.from({ length: 60 }, (_, index) => index + 1);
-  const balls = seeds.flatMap((seed) => simulate(seed, "lcl").balls);
+  const balls = seeds.flatMap((seed) => simulate(seed, "aus").balls);
 
   it("fit what happened on the ball", () => {
     const keepers = DEMO_TEAMS.map((team) => team.players.find((player) => player.role === "keeper")!.id);
@@ -139,25 +142,25 @@ describe("scripts", () => {
           236,
           "161/5",
           "164/8",
-          "Harbour Herons won by 2 wickets",
+          "India won by 2 wickets",
         ],
         [
           234,
           "160/7",
           "161/9",
-          "Lantern City Lynx won by 1 wicket",
+          "Australia won by 1 wicket",
         ],
         [
           249,
           "164/4",
           "162/9",
-          "Lantern City Lynx won by 2 runs",
+          "Australia won by 2 runs",
         ],
         [
           245,
           "167/10",
           "160/10",
-          "Harbour Herons won by 7 runs",
+          "India won by 7 runs",
         ],
       ]
     `);
@@ -175,7 +178,7 @@ describe("scripts", () => {
 });
 
 describe("forced outcomes", () => {
-  const force = (outcome: ForcedOutcome, state = createMatchState("lcl")) => nextDelivery(state, 1, outcome);
+  const force = (outcome: ForcedOutcome, state = createMatchState("aus")) => nextDelivery(state, 1, outcome);
 
   it.each(["0", "1", "2", "3", "4", "6"] as const)("%s runs", (outcome) => {
     expect(force(outcome)).toMatchObject({ batRuns: Number(outcome), extraType: null, wicket: null });
@@ -190,17 +193,23 @@ describe("forced outcomes", () => {
   });
 
   it("turns any dismissal on a free hit into a run out", () => {
-    const freeHit = applyBall(createMatchState("lcl"), force("noball"));
+    const freeHit = applyBall(createMatchState("aus"), force("noball"));
     expect(currentInnings(freeHit).freeHitNext).toBe(true);
     expect(force("bowled", freeHit).wicket?.kind).toBe("runout");
   });
 
   it("can be used on every ball of a match without breaking a rule", () => {
     const outcomes: ForcedOutcome[] = ["noball", "wicket", "wide", "4", "stumped", "1", "legbye", "runout"];
-    let state = createMatchState("lcl");
+    let state = createMatchState("aus");
     for (let index = 0; state.status === "live"; index++) {
       state = applyBall(state, nextDelivery(state, 9, outcomes[index % outcomes.length]));
     }
     expect(state.result).not.toBeNull();
   });
+});
+
+it("still knows the teams of older stored balls, which play no more", () => {
+  expect(getPlayer("hbh-10").name).toBe("Eshan Bhotkar");
+  expect(getTeam("lcl").code).toBe("LCL");
+  expect(MATCHES.flatMap((match) => match.teams.map((team) => team.id))).not.toContain("lcl");
 });

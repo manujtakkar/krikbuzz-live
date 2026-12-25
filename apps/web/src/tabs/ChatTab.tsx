@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { BallMessage, ChatMessage } from "@krikbuzz/shared";
 import { BallChip } from "../components/BallChip";
 import { FormError, Notice, useRequestError } from "../components/Notice";
+import { YourName } from "../components/YourName";
 import { api } from "../lib/api";
 import { chatLines } from "../lib/chatLines";
 import { mergeChat } from "../lib/feed";
 import { timeOf } from "../lib/match";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
-import { requireLogin, sessionStore } from "../lib/session";
+import { sessionStore } from "../lib/session";
 import { Store, useStore } from "../lib/store";
 
 const MAX_LENGTH = 300;
@@ -124,7 +125,7 @@ function ChatForm({ isOffline, onResize }: { isOffline: boolean; onResize(): voi
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (!text.trim() || !requireLogin("Join the chat with other fans.")) return;
+    if (!text.trim()) return;
     setIsBusy(true);
     error.clear();
     try {
@@ -165,6 +166,7 @@ function ChatForm({ isOffline, onResize }: { isOffline: boolean; onResize(): voi
           Send
         </button>
       </div>
+      <YourName />
       {isNearLimit && <p className="numeric pt-1 text-right text-xs text-dust">{left} characters left</p>}
     </form>
   );

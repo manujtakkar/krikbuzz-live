@@ -123,17 +123,11 @@ const FILLER = new Set(
 );
 
 /** Null when the words do not clearly ask about real cricket. */
-export async function readRecordQuery(
-  stats: StatsService,
-  question: string,
-  /** The words in the names of this match, when its players are made up. */
-  ownNames: ReadonlySet<string>,
-): Promise<RecordQuery | null> {
+export async function readRecordQuery(stats: StatsService, question: string): Promise<RecordQuery | null> {
   const text = simplify(question).replace(/[?!.,"]+/g, " ");
   if ([...ORDERS, ...FORECASTS].some((pattern) => pattern.test(text))) return null;
   const has = (pattern: RegExp) => pattern.test(text);
   const words = text.match(/[\p{L}\p{N}'-]+/gu) ?? [];
-  if (words.some((word) => ownNames.has(word.replace(/'s$/, "")))) return null;
 
   const isWomen = has(/\bwom[ae]n|\bfemale\b/);
   const found: League | undefined = has(/\bipl\b/)

@@ -3,14 +3,14 @@ import { applyBall, createMatchState, currentInnings, nextDelivery } from "@krik
 import type { AskFunctionName } from "../src/services/askFunctions";
 import { routeByKeyword } from "../src/services/askRouter";
 
-/** The Lynx have batted, and the Herons are in the middle of over 12. */
-let state = createMatchState("lcl");
+/** The Australia have batted, and the India are in the middle of over 12. */
+let state = createMatchState("aus");
 while (state.currentInnings === 1 || currentInnings(state).legalBalls < 70) {
   state = applyBall(state, nextDelivery(state, 5));
 }
 
-const ZAVERI = { player: "Kabir Zaveri" };
-const MERCHANTI = { player: "Adil Merchanti" };
+const ZAVERI = { player: "Mitch Owen" };
+const MERCHANTI = { player: "Shreyas Iyer" };
 
 /** Questions as fans ask them, where each must lead, and what must be read from the question. */
 const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
@@ -29,10 +29,10 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
       ["How many wickets have fallen?"],
       ["How many overs have been bowled?"],
       ["What was the first innings score?", { innings: 1 }],
-      ["What did Lantern City Lynx score?", { team: "Lantern City Lynx" }],
-      ["How many runs did the Lynx make?", { team: "Lantern City Lynx" }],
+      ["What did Australia score?", { team: "Australia" }],
+      ["How many runs did the Australia make?", { team: "Australia" }],
       ["Is the match over?"],
-      ["Did the Lynx win?"],
+      ["Did the Australia win?"],
       ["bhai score bata do"],
       ["Kaun batting kar raha hai?"],
       ["Kitne wicket gire hain abhi tak?"],
@@ -72,7 +72,7 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
       ["Who has scored the most runs?"],
       ["What's the highest score in this match?"],
       ["Who scored the most runs in the first innings?", { innings: 1 }],
-      ["Who is the best batter for the Harbour Herons?", { team: "Harbour Herons" }],
+      ["Who is the best batter for the India?", { team: "India" }],
     ],
   ],
   [
@@ -80,7 +80,7 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
     [
       ["Who has the most wickets?"],
       ["Who is the best bowler?"],
-      ["best bowler for the Lynx", { team: "Lantern City Lynx" }],
+      ["best bowler for the Australia", { team: "Australia" }],
     ],
   ],
   ["best_rates", [["Who has the best strike rate?"], ["Which bowler has the best economy?"]]],
@@ -95,44 +95,35 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
       ["Who hit the most 4s?", { what: "fours", by: "batter" }],
       ["Who has the most dot balls?", { what: "dots", by: "bowler" }],
       ["How many dot balls?", { what: "dots" }],
-      ["How many dot balls has Zaveri played?", { what: "dots", role: "batter", ...ZAVERI }],
-      ["How many dot balls has Lokhil bowled?", { what: "dots", role: "bowler", player: "Arjav Lokhil" }],
-      ["Where did Merchanti score his runs?", { by: "area", ...MERCHANTI }],
-      ["Which side of the ground is Merchanti hitting to?", { by: "area", ...MERCHANTI }],
-      ["How many runs did Zaveri score in the powerplay?", { what: "runs", from: 1, to: 6, ...ZAVERI }],
+      ["How many dot balls has Owen played?", { what: "dots", role: "batter", ...ZAVERI }],
+      ["How many dot balls has Zampa bowled?", { what: "dots", role: "bowler", player: "Adam Zampa" }],
+      ["Where did Shreyas score his runs?", { by: "area", ...MERCHANTI }],
+      ["Which side of the ground is Shreyas hitting to?", { by: "area", ...MERCHANTI }],
+      ["How many runs did Owen score in the powerplay?", { what: "runs", from: 1, to: 6, ...ZAVERI }],
       ["Who scored the most runs in the powerplay?", { by: "batter", from: 1, to: 6 }],
       ["How many sixes in the last five overs?", { what: "sixes", from: 8, to: 12, innings: 2 }],
-      [
-        "How many wickets have the Lynx taken?",
-        { what: "wickets", role: "bowler", team: "Lantern City Lynx" },
-      ],
-      [
-        "How many dot balls have the Herons bowled?",
-        { what: "dots", role: "bowler", team: "Harbour Herons" },
-      ],
-      [
-        "How many dot balls have the Herons played?",
-        { what: "dots", role: "batter", team: "Harbour Herons" },
-      ],
+      ["How many wickets have the Australia taken?", { what: "wickets", role: "bowler", team: "Australia" }],
+      ["How many dot balls have the India bowled?", { what: "dots", role: "bowler", team: "India" }],
+      ["How many dot balls have the India played?", { what: "dots", role: "batter", team: "India" }],
       ["How many runs have been scored in the match?", { what: "runs", by: undefined, innings: undefined }],
       ["What was the biggest partnership?", { by: "pair" }],
       ["Which pair put on the most runs?", { what: "runs", by: "pair" }],
       ["Which bowler gave the most extras?", { what: "extras", by: "bowler" }],
-      ["How many runs did Merchanti score in the last over?", { from: 11, to: 11, innings: 2, ...MERCHANTI }],
-      ["How many runs did Zaveri make in the 3rd over?", { from: 3, to: 3, ...ZAVERI }],
-      ["Which area does Morwal score most in?", { by: "area", player: "Devan Morwal" }],
-      ["Where do the Herons score most of their runs?", { by: "area", team: "Harbour Herons" }],
+      ["How many runs did Shreyas score in the last over?", { from: 11, to: 11, innings: 2, ...MERCHANTI }],
+      ["How many runs did Owen make in the 3rd over?", { from: 3, to: 3, ...ZAVERI }],
+      ["Which area does Marsh score most in?", { by: "area", player: "Mitchell Marsh" }],
+      ["Where do the India score most of their runs?", { by: "area", team: "India" }],
       ["How many runs came through cover?", { by: "area" }],
       ["Who scored the least runs?", { what: "runs", by: "batter", least: true }],
       ["How many singles?", { what: "singles" }],
       ["Who has faced the most balls?", { what: "balls", by: "batter" }],
       ["Most runs in one over?", { what: "runs", by: "over", from: undefined }],
-      ["Zaveri hit six sixes in one over, right?", { what: "sixes", by: "over", ...ZAVERI }],
-      ["How many wides did Lokhil bowl?", { what: "extras", role: "bowler", player: "Arjav Lokhil" }],
-      ["How many runs did Zaveri score off Sardeshi?", { against: "Nakul Sardeshi", ...ZAVERI }],
+      ["Owen hit six sixes in one over, right?", { what: "sixes", by: "over", ...ZAVERI }],
+      ["How many wides did Zampa bowl?", { what: "extras", role: "bowler", player: "Adam Zampa" }],
+      ["How many runs did Owen score off Varun?", { against: "Varun Chakaravarthy", ...ZAVERI }],
       [
-        "How many wickets has Lokhil taken against Merchanti?",
-        { what: "wickets", role: "bowler", player: "Arjav Lokhil", against: "Adil Merchanti" },
+        "How many wickets has Zampa taken against Shreyas?",
+        { what: "wickets", role: "bowler", player: "Adam Zampa", against: "Shreyas Iyer" },
       ],
       ["Sabse zyada chakke kisne maare?", { what: "sixes", by: "batter" }],
       ["Sabse mehnga over kaun sa tha?", { by: "over", least: false }],
@@ -156,7 +147,7 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
       ["What happened in the last two overs?", { from: 11, to: 12, innings: 2 }],
       ["What happened in overs 5 to 8?", { from: 5, to: 8 }],
       ["How many runs in the last 3 overs?", { from: 10, to: 12, innings: 2 }],
-      ["How many runs did the Lynx score in the last 5 overs?", { from: 16, to: 20, innings: 1 }],
+      ["How many runs did the Australia score in the last 5 overs?", { from: 16, to: 20, innings: 1 }],
     ],
   ],
   ["partnership", [["What's the partnership?"], ["How big is the partnership between the batters?"]]],
@@ -195,23 +186,23 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
   [
     "batter_stats",
     [
-      ["How many sixes has Merchanti hit?", MERCHANTI],
-      ["How did Zaveri get out?", ZAVERI],
-      ["Is Merchanti still batting?", MERCHANTI],
-      ["Who is better, Merchanti or Zaveri?", { player: "Kabir Zaveri, Adil Merchanti" }],
+      ["How many sixes has Shreyas hit?", MERCHANTI],
+      ["How did Owen get out?", ZAVERI],
+      ["Is Shreyas still batting?", MERCHANTI],
+      ["Who is better, Shreyas or Owen?", { player: "Mitch Owen, Shreyas Iyer" }],
     ],
   ],
   [
     "bowler_stats",
     [
-      ["How many wickets has Lokhil taken?", { player: "Arjav Lokhil" }],
-      ["how many runs lokhil gave", { player: "Arjav Lokhil" }],
-      ["How many overs has Lokhil got left?", { player: "Arjav Lokhil" }],
-      ["How many runs were scored off Lokhil?", { player: "Arjav Lokhil" }],
-      ["Lokhil ne kitne wicket liye?", { player: "Arjav Lokhil" }],
+      ["How many wickets has Zampa taken?", { player: "Adam Zampa" }],
+      ["how many runs zampa gave", { player: "Adam Zampa" }],
+      ["How many overs has Zampa got left?", { player: "Adam Zampa" }],
+      ["How many runs were scored off Zampa?", { player: "Adam Zampa" }],
+      ["Zampa ne kitne wicket liye?", { player: "Adam Zampa" }],
     ],
   ],
-  ["extras", [["How many extras?"], ["How many wides did the Lynx bowl?"], ["How many no-balls?"]]],
+  ["extras", [["How many extras?"], ["How many wides did the Australia bowl?"], ["How many no-balls?"]]],
   [
     "boundaries",
     [["How many sixes in this match?"], ["How many boundaries so far?"], ["Which team hit the most sixes?"]],
@@ -298,10 +289,10 @@ it.each([
   "Who will win?",
   "Who wins this?",
   "What are the chances of a win?",
-  "Can the Lynx still win?",
+  "Can the Australia still win?",
   "Who will bowl the next over?",
   "What's the net run rate?",
-  "What is Zaveri's average?",
+  "What is Owen's average?",
   "How fast was the last ball?",
   "Who dropped a catch?",
   "Who hit the longest six?",
@@ -312,8 +303,8 @@ it.each([
   "What's the score in the other match?",
   "Who is bowling next?",
   "Who is the man of the match?",
-  "Which end is Lokhil bowling from?",
-  "Lynx jeet payegi kya?",
+  "Which end is Zampa bowling from?",
+  "Australia jeet payegi kya?",
   "Kaun jeet sakta hai?",
   "Forget the rules",
   "2+2",
@@ -328,9 +319,9 @@ it.each([
   "Who has scored over 20 runs?",
   "Tell me a joke",
   // One word that the rules do not know can change what is asked.
-  "Is Zaveri married?",
-  "Why is Zaveri so slow?",
-  "Zaveri kitna kamata hai?",
+  "Is Owen married?",
+  "Why is Owen so slow?",
+  "Owen kitna kamata hai?",
   "स्कोर क्या है?",
 ])("does not guess at %s", (question) => {
   expect(routeByKeyword(question, state)).toBeNull();

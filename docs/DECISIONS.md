@@ -45,6 +45,7 @@ Choices made where the brief left room, and what each one costs.
 
 ## Accounts
 
+- **The app never asks for a login.** The first prediction, message or question makes a guest account in the background, with a name that the fan can change. When its token runs out, the next tap makes a new one. The points of the old one stay with the old name. Sign-up, login and roles work as the brief asks, on a page of their own: `/account`.
 - **Signup is lenient:** six characters for a password, and any email that a browser's email field accepts. argon2id and the failed-login limit do the protecting.
 - **CORS is open.** The API uses bearer tokens and no cookies, so another website cannot act for a fan. It also lets browser-based API tools work.
 - **argon2id through `@node-rs/argon2`,** which has prebuilt binaries.
@@ -75,11 +76,11 @@ Choices made where the brief left room, and what each one costs.
 - **Hindi is written, not translated.** It has its own prompt, word lists, templates and spelling of each name, and the same check. A translation of a checked line would be unchecked text.
 - **Notes to the model are in English, also for Hindi lines.** Each ball comes with a note on how its line should begin. When the notes were in Hindi, the model read them out: "बल्लेबाज़ का नाम मिलर" means "batter's name Miller". A Hindi line may not hold Latin letters, so an English note cannot slip through. The check refuses the old wording too, so stored lines like that disappear at once.
 - **The model never answers questions.** It chooses one of 24 functions, and only when the keyword router is unsure. The sentence is built in code from the result.
-- **One of these functions is a form.** Nobody can write a function for every question a fan may think of. `count` has fields instead: what to count, by batter, bowler, pair, over or part of the ground, and for which player, side or overs. "Who hit the most sixes in the powerplay?" and "Where has Zaveri scored?" are two ways to fill it in.
+- **One of these functions is a form.** Nobody can write a function for every question a fan may think of. `count` has fields instead: what to count, by batter, bowler, pair, over or part of the ground, and for which player, side or overs. "Who hit the most sixes in the powerplay?" and "Where has Owen scored?" are two ways to fill it in.
 - **A wrong answer is worse than a refusal.** We put 119 questions to our own first version. It never made up a number, but it gave true facts to the wrong question: asked for the over with the most runs, it named the best batter. So the router now reads the whole question, and it hands over to the model or refuses when something in it is unknown to us, such as a dropped catch or a player from another match.
-- **The rules answer only when they know every word of the question.** One more word can turn it around: "Zaveri hit six sixes in one over. Which bowler cried?" used to get Zaveri's figures. So `KNOWN_WORDS` lists what the rules understand, and a question with any other word goes to the model. This also catches invented players without a list of names. Of 40 test questions, the rules before this change got 17 wrong.
+- **The rules answer only when they know every word of the question.** One more word can turn it around: "Owen hit six sixes in one over. Which bowler cried?" used to get Owen's figures. So `KNOWN_WORDS` lists what the rules understand, and a question with any other word goes to the model. This also catches invented players without a list of names. Of 40 test questions, the rules before this change got 17 wrong.
 - **Hinglish is turned into English before the rules run,** with a table of about 40 cricket words (`askHinglish.ts`). "Sabse zyada run kisne banaye?" then costs no AI request. Any other Hindi word goes to the model.
-- **A false claim gets the real number.** "Zaveri scored a double century, right?" is answered with what Zaveri has scored. A claim about something that a scorecard does not show, such as a red card, is refused.
+- **A false claim gets the real number.** "Owen scored a double century, right?" is answered with what Owen has scored. A claim about something that a scorecard does not show, such as a red card, is refused.
 - **A second AI request overtakes one that hangs.** With the real model, 2 of 10 questions had no answer after 6 seconds, although most take 1 to 2. Now a second request starts after half of the time, and the first answer wins. It costs one more request in the slow cases. Commentary does not do this, because nobody waits for it, and with a second provider there is no need.
 - **When the model gives no answer, Ask says that it could not work the question out.** It used to say that the match data has no answer, which may be wrong.
 - **The local chat filter always runs first.** The model can block a message that the filter allowed, but cannot allow one that the filter blocked.
@@ -98,7 +99,8 @@ Choices made where the brief left room, and what each one costs.
 
 ## Real matches
 
-- **The demo match is still invented, and three real matches run beside it.** The brief wants invented teams for the demo match. The owner then asked for real matches, several at the same time. So `demo` is exactly what the brief describes, and the others are extra. They use names and figures, but no logos and no photos.
+- **The demo match has real players and simulated balls, and three real matches run beside it.** The teams were invented at first. The owner wanted names that fans know, and the brief does not ask for invented ones. The players come from the T20 squads that were named in November (Australia) and December 2026 (India). The first page, wicket alerts, share cards and Ask all say that the match is simulated, so nobody takes it for news. We use names, but no logos and no photos.
+- **Balls with the old teams stay in the database.** `RETIRED_TEAMS` still knows their names, so no history had to be deleted and the match in progress could end normally.
 - **They are replays, and they say so.** A feed of each ball while a match is being played costs money, and Cricbuzz has no public API. So these matches were played before, and the app plays them again. Each one shows its event and its date, and an alert begins with "Replay", so that nobody takes an old wicket for news.
 - **The data is from Cricsheet,** under the Open Data Commons Attribution License, and the app gives credit. `scripts/importMatch.ts` turns a file from there into a short record that reads like a scorer's book: the bowler of each over, its balls, and who got out.
 - **The record leaves out what the engine can work out,** such as who is on strike. The import compares each ball with the original and stops at the first difference. A test compares the final scorecards with the published ones: every batter, every bowler and the result.
@@ -152,7 +154,7 @@ Choices made where the brief left room, and what each one costs.
 - **Both grounds use the same positions** from `lib/ground.ts`, so they can never disagree about where a ball went.
 - **The bat pointer is only for a mouse,** and it goes away with the "Match effects" switch. Fields where you type keep the normal pointer.
 - **The season is counted, not stored.** One query adds up the balls of the last 50 finished matches, and the answer is kept until the next match ends. Tests compare it with the scorecards.
-- **Player cards have a shirt and a number, not a face.** The demo players are invented, and we have no right to photos of the real ones.
+- **Player cards have a shirt and a number, not a face.** We have no right to photos of the players.
 - **Real scores come from a data provider with a free key.** The free plan allows 100 requests a day, so the server asks at most every 16 minutes, and only when a fan looks. Without a key the button is hidden, because an empty list would look broken.
 
 ## Match effects

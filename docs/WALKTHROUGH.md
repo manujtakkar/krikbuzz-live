@@ -74,9 +74,9 @@ See `answerQuestion()` in [ask.ts](../apps/server/src/services/ask.ts), `ROUTES`
 
 **The rules work in three steps.** First they refuse what we do not store, such as predictions, other matches and dropped catches. Then they read everything the question says: the player, the side, the innings, the overs, and what is to be counted. Then they choose: a count, the figures of a player, or the first line of `ROUTES` that fits. Hinglish is turned into English first ([askHinglish.ts](../apps/server/src/services/askHinglish.ts)).
 
-**The rules answer only when they know every word** (`knowsEveryWord()` in [askWords.ts](../apps/server/src/services/askWords.ts)). One unknown word can turn a question around, as in "Zaveri hit six sixes in one over. Which bowler cried?" Then the model is asked. It is told to choose "none" for reasons, injuries, other matches and players who are not in this one. If it names a player who is not in this match anyway, the server refuses. [askQuestions.test.ts](../apps/server/test/askQuestions.test.ts) has 20 questions to answer and 20 to refuse, with invented players, false claims, Hinglish and orders to the AI.
+**The rules answer only when they know every word** (`knowsEveryWord()` in [askWords.ts](../apps/server/src/services/askWords.ts)). One unknown word can turn a question around, as in "Owen hit six sixes in one over. Which bowler cried?" Then the model is asked. It is told to choose "none" for reasons, injuries, other matches and players who are not in this one. If it names a player who is not in this match anyway, the server refuses. [askQuestions.test.ts](../apps/server/test/askQuestions.test.ts) has 20 questions to answer and 20 to refuse, with invented players, false claims, Hinglish and orders to the AI.
 
-**One function is a form.** `count` can count nine things, by batter, bowler, pair, over or part of the ground, for any player, side or range of overs (`countForm` in [askCount.ts](../apps/server/src/services/askCount.ts)). So "Which over had the most runs?" and "Where has Zaveri scored?" need no code of their own. The model may fill in the form, but it never sees the result. The tests add up the raw balls in a second way and compare.
+**One function is a form.** `count` can count nine things, by batter, bowler, pair, over or part of the ground, for any player, side or range of overs (`countForm` in [askCount.ts](../apps/server/src/services/askCount.ts)). So "Which over had the most runs?" and "Where has Owen scored?" need no code of their own. The model may fill in the form, but it never sees the result. The tests add up the raw balls in a second way and compare.
 
 **Commentary.** The model writes these words, so every line is checked before a fan sees it (`checkLine()` in [check.ts](../apps/server/src/ai/check.ts)). The check works the other way round from a normal filter:
 
@@ -189,7 +189,7 @@ These steps need a real phone, a finger and a voice, so no test can do them for 
 **iPhone, iOS 16.4 or later, in Safari**
 
 1. Open the live link. Share menu → "Add to Home Screen" → "Add". If there is a switch "Open as Web App", leave it on.
-2. Open Krikbuzz from the Home Screen and log in there. The app on the Home Screen has a login of its own.
+2. Open Krikbuzz from the Home Screen. The app there counts as another device, so it gets a fan of its own.
 3. Do steps 4 to 6 from above. In Safari itself, "Alerts" shows these steps instead, because Apple allows alerts only for apps on the Home Screen.
 4. For voice, Dictation has to be on: Settings → General → Keyboard → Enable Dictation. Some versions of iOS allow speech only in Safari and not in an app on the Home Screen. Then the app says so, and the same question works in Safari.
 5. iPhones do not let web apps vibrate. The stumps break without it.
@@ -205,7 +205,7 @@ These steps need a real phone, a finger and a voice, so no test can do them for 
 
 | Time | Do                                                                            | Say                                                                                                                                                                                                       |
 | ---- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00 | Tab 1. Point at the QR code                                                   | "Please scan this and type a name. No account needed. You are now in a live match, a ball every 2.5 seconds."                                                                                             |
+| 0:00 | Tab 1. Point at the QR code                                                   | "Please scan this and type a name. No login. You are now in a live match, a ball every 2.5 seconds."                                                                                                      |
 | 0:20 | Names appear. Ask everybody to choose a band for the next over                | "One call for each over. It locks with the first ball, and the database allows only one, even if you tap ten times. The tick says who has called, but not what."                                          |
 | 0:40 | Tab 2. Drag along the graph, stop at 19.1, and press "Six"                    | "The final of 2024. Suryakumar catches Miller, and India is at 96%. What if it had gone for six? 56%. My laptop has just played the rest of that over ten thousand times. This is not AI, it is counted." |
 | 1:00 | Press "Play it out" and let it run                                            | "And this is one of those endings, in our own 3D stadium."                                                                                                                                                |
@@ -217,7 +217,7 @@ If the ranking has not moved yet, wait for it: first the current over has to end
 
 **If nobody scans the code,** join with your own phone and one from a friend. The rest stays the same.
 
-**To show a six at once:** log in as the admin on another phone, and tap "6" below the scoreboard.
+**To show a six at once:** log in as the admin at `/account` on another phone, go back to the match, and tap "6" below the scoreboard.
 
 **With three more minutes, and a laptop**
 
@@ -266,7 +266,7 @@ Connect a live scoring feed. A match already has a source of balls, and we have 
 ## Four more that a careful judge may ask
 
 **Are these matches live?**
-The demo match is made up and runs all the time. The other three are real, but they were played before, and the page says "Replay" with the date. A feed with every ball of a match in progress costs money, and Cricbuzz has no public API. Copying its pages would break its rules.
+The demo match has real players, but it is a simulation that runs all the time, and the page says so. The other three are real, but they were played before, and the page says "Replay" with the date. A feed with every ball of a match in progress costs money, and Cricbuzz has no public API. Copying its pages would break its rules.
 
 **Is the picture real, or just decoration?**
 Real. The server stores a stroke and a direction with each ball. The path of the ball, the fielder who gets it, the rope and the stands all follow from that. Press any older ball in the list to see it again. The wagon wheel on the scorecard uses the same data. The record of a real match has no directions, so there the ground shows no path. A ring that spreads to the rope means a four.

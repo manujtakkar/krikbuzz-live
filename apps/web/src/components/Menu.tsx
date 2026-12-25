@@ -1,7 +1,5 @@
-import { useRef } from "react";
 import { CAMERAS, cameraStore, canDraw3d, chooseCamera, type Camera } from "../lib/camera";
 import { LESS_MOTION, useMedia } from "../lib/media";
-import { loginPrompt, saveSession, sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 import { EffectsSwitch } from "./EffectsSwitch";
 import { EXTRAS } from "./Extras";
@@ -23,9 +21,6 @@ const ROW = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left f
 
 /** Everything that a fan needs once, so that the match itself has the screen. */
 export function Menu() {
-  const session = useStore(sessionStore);
-  const panel = useRef<HTMLDivElement>(null);
-  const close = () => panel.current?.hidePopover();
   return (
     <>
       <button
@@ -36,7 +31,6 @@ export function Menu() {
         <Icon path="M3.500 6h13M3.500 10h13M3.500 14h13" />
       </button>
       <div
-        ref={panel}
         id="menu"
         popover="auto"
         role="group"
@@ -59,27 +53,6 @@ export function Menu() {
             <EffectsSwitch />
           </div>
           <WicketAlerts className={ROW} />
-          {session ? (
-            <button
-              className={ROW}
-              onClick={() => {
-                close();
-                saveSession(null);
-              }}
-            >
-              Log out<span className="text-sm text-dust">{session.user.name}</span>
-            </button>
-          ) : (
-            <button
-              className={ROW}
-              onClick={() => {
-                close();
-                loginPrompt.set("Predict overs, chat and ask questions.");
-              }}
-            >
-              Log in
-            </button>
-          )}
         </div>
       </div>
     </>

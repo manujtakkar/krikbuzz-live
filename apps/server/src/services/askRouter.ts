@@ -17,7 +17,7 @@ export const ORDERS = [
 const ABOUT_MATCH = [
   /\b(which|what) (match|game|event|tournament|series|venue|stadium|ground|city) (is|was) (this|it)\b/,
   /\b(when|where) (is|was) (this|the) (match|game)\b|\bmatch (when|where)\b|\b(when|where) (is|was) (this|it) (being )?played\b/,
-  /\bis (this|it) (match |game )?(a |the )?(real|live|replay|recorded|invented|world cup|final)\b/,
+  /\bis (this|it) (match |game )?(a |the )?(real|live|replay|recorded|invented|simulated|simulation|world cup|final)\b/,
 ];
 /** Nobody knows the answer, about this match or any other. */
 export const FORECASTS = [

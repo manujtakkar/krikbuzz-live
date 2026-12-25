@@ -73,7 +73,7 @@ export function MatchesPage() {
                         ? "Nothing of this kind is being played right now. Our own match is always live."
                         : "Nothing here at the moment."}{" "}
                   <a href="/" className="font-semibold text-lamp underline underline-offset-4">
-                    Watch the demo match
+                    Watch our simulated match
                   </a>
                 </Empty>
               )}

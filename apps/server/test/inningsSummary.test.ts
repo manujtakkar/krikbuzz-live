@@ -60,8 +60,8 @@ it("falls back to a template when the model keeps inventing", async () => {
 
 it("judges every sentence word by word", () => {
   const facts: InningsFacts = {
-    battingTeam: "Harbour Herons",
-    bowlingTeam: "Lantern City Lynx",
+    battingTeam: "India",
+    bowlingTeam: "Australia",
     runs: 167,
     wickets: 10,
     overs: "19.3",
@@ -69,8 +69,8 @@ it("judges every sentence word by word", () => {
     fours: 15,
     sixes: 5,
     extras: 9,
-    topBatter: { name: "Adil Merchanti", runs: 38, balls: 28 },
-    topBowler: { name: "Arjav Lokhil", wickets: 4, runs: 30 },
+    topBatter: { name: "Shreyas Iyer", runs: 38, balls: 28 },
+    topBowler: { name: "Adam Zampa", wickets: 4, runs: 30 },
     bestOver: { over: 5, runs: 17 },
     target: 168,
     result: null,
@@ -79,18 +79,18 @@ it("judges every sentence word by word", () => {
     findSummaryProblem({ summary, highlights: ["15 fours.", "5 sixes.", "9 extras."] }, facts);
   // Two of these are real lines from Gemini.
   for (const good of [
-    "Harbour Herons scored 167 runs in 19.3 overs against Lantern City Lynx, led by Adil Merchanti with 38 runs.",
-    "Arjav Lokhil was the pick of the bowlers with 4 wickets for 30 runs. The 5th over yielded 17 runs.",
-    "The Herons were all out for 167, and the Lynx need 168.",
+    "India scored 167 runs in 19.3 overs against Australia, led by Shreyas Iyer with 38 runs.",
+    "Adam Zampa was the pick of the bowlers with 4 wickets for 30 runs. The 5th over yielded 17 runs.",
+    "The India were all out for 167, and the Australia need 168.",
   ]) {
     expect([good, problemWith(good)]).toEqual([good, null]);
   }
   for (const bad of [
-    "Harbour Herons scored 168 in 20 overs.",
-    "Adil Merchanti hit a record 38 for the Herons.",
-    "Kabir Zaveri took a brilliant catch for the Lynx.",
-    "Harbour Herons won the match by 7 runs.",
-    "The partnership of Adil Merchanti and Arjav Lokhil was the key.",
+    "India scored 168 in 20 overs.",
+    "Shreyas Iyer hit a record 38 for the India.",
+    "Mitch Owen took a brilliant catch for the Australia.",
+    "India won the match by 7 runs.",
+    "The partnership of Shreyas Iyer and Adam Zampa was the key.",
   ]) {
     expect([bad, problemWith(bad)]).not.toEqual([bad, null]);
   }

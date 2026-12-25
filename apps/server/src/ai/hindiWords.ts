@@ -2,7 +2,7 @@ import type { WicketKind } from "@krikbuzz/shared";
 import type { BallFacts } from "./ballFacts";
 import { toPatterns, type Condition, type Vocabulary } from "./check";
 
-/** Each part of a player's name in Devanagari. First the invented players, then the real ones. */
+/** Each part of a player's name in Devanagari. First the invented players of the old demo match, then the real ones. */
 const NAME_PARTS: Record<string, string> = {
   Ishvar: "ईश्वर",
   Talekar: "तालेकर",
@@ -152,6 +152,30 @@ const NAME_PARTS: Record<string, string> = {
   Ferguson: "फ़र्ग्यूसन",
   Jacob: "जैकब",
   Duffy: "डफ़ी",
+
+  Jake: "जेक",
+  "Fraser-McGurk": "फ़्रेज़र-मैकगर्क",
+  Marsh: "मार्श",
+  Mitch: "मिच",
+  Owen: "ओवेन",
+  Sam: "सैम",
+  Harper: "हार्पर",
+  Jack: "जैक",
+  Edwards: "एडवर्ड्स",
+  Chaudhary: "चौधरी",
+  Ben: "बेन",
+  Dwarshuis: "ड्वारशुइस",
+  Xavier: "ज़ेवियर",
+  Bartlett: "बार्टलेट",
+  Spencer: "स्पेंसर",
+  Johnson: "जॉनसन",
+  Adam: "एडम",
+  Zampa: "ज़ैम्पा",
+  Prabhsimran: "प्रभसिमरन",
+  Shreyas: "श्रेयस",
+  Iyer: "अय्यर",
+  Siraj: "सिराज",
+  Prince: "प्रिंस",
 };
 export const hindiName = (name: string) =>
   name

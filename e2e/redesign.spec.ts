@@ -7,12 +7,12 @@ test("a player's card turns over, and shows this match", async ({ page }) => {
   await openTab(page, "Players");
   const squads = page.getByRole("region", { name: "The squads" });
   await expect(squads.getByRole("listitem")).toHaveCount(11);
-  await squads.getByRole("button", { name: "Harbour Herons" }).click();
-  const card = squads.getByRole("button", { name: /Barodkar/ });
+  await squads.getByRole("button", { name: "India" }).click();
+  const card = squads.getByRole("button", { name: /Abhishek/ });
   await expect(card).toHaveAttribute("aria-expanded", "false");
   await card.click();
   await expect(card).toHaveAttribute("aria-expanded", "true");
-  await expect(card).toContainText("Nikhil Barodkar");
+  await expect(card).toContainText("Abhishek Sharma");
 });
 
 test("the camera changes, and the choice is remembered", async ({ page }) => {

@@ -5,7 +5,6 @@ import { BatCursor } from "./components/BatCursor";
 import { EffectsLayer } from "./components/EffectsLayer";
 import { Header } from "./components/Header";
 import { effects } from "./effects/manager";
-import { LoginDialog } from "./components/LoginDialog";
 import { Scoreboard } from "./components/Scoreboard";
 import { Stadium } from "./components/Stadium";
 import { matchFeed } from "./lib/matchFeed";
@@ -115,7 +114,6 @@ export function App() {
       </div>
       <EffectsLayer isSmall={theatre === null && QUIET_TABS.includes(tab)} />
       <Announcer feed={view.feed} />
-      <LoginDialog />
       <BatCursor />
     </div>
   );

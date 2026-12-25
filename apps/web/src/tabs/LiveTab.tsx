@@ -6,7 +6,7 @@ import { CatchUpCard } from "../components/CatchUpCard";
 import { Commentary } from "../components/Commentary";
 import { ExtrasRow } from "../components/Extras";
 import { NoMatchYet } from "../components/Notice";
-import { ReplayNote } from "../components/ReplayNote";
+import { ReplayNote, SimulationNote } from "../components/ReplayNote";
 import { AtTheCrease } from "../components/Scoreboard";
 import { Stadium } from "../components/Stadium";
 import { SummaryCard } from "../components/SummaryCard";
@@ -66,7 +66,7 @@ export function LiveTab({ view, live }: { view: FeedView; live: FeedView }) {
       {!hasTwoColumns && (balls.length > 0 || view.status !== "offline") && (
         <Stadium view={live} snapshot={snapshot} className={`-mx-4 ${missed ? "mt-3" : "-mt-3"}`} />
       )}
-      {MATCH.record && <ReplayNote record={MATCH.record} />}
+      {MATCH.record ? <ReplayNote record={MATCH.record} /> : <SimulationNote />}
       {!hasTwoColumns && snapshot && balls.length > 0 && (
         <div className="py-3">
           <AtTheCrease snapshot={snapshot} />

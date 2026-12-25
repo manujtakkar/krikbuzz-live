@@ -1,27 +1,18 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { findAbuse } from "../ai/abuseFilter";
 import type { Db } from "../db/client";
 import { HttpError, rateLimited } from "../errors";
 import { parse } from "../http";
 import type { RateLimiter } from "../infra/rateLimiter";
 import type { AuthService } from "../services/auth";
+import { refuseRudeName, shownName } from "./auth";
 import { createRoom, getRoom, joinRoom, requirePlace, requireRoom } from "../services/rooms";
 import type { MatchParams } from "./matches";
 
 const ROOMS_PER_IP = { max: 30, windowMs: 10 * 60_000 };
 type RoomParams = { Params: { code: string } };
 
-/** Short, because it is shown to a whole room on a projector. */
-const joinBody = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "is required")
-    .max(20, "must be at most 20 characters")
-    .regex(/^[^\p{C}]*$/u, "has a character that cannot be shown")
-    .optional(),
-});
+const joinBody = z.object({ name: shownName.optional() });
 
 export function roomRoutes(
   app: FastifyInstance,
@@ -50,11 +41,9 @@ export function roomRoutes(
       return { room: await getRoom(db, code), session: null };
     }
     if (!name) throw new HttpError(400, "invalid_input", "name: is required");
-    if (findAbuse(name)) {
-      throw new HttpError(422, "name_blocked", "Please choose another name. Everyone in the room sees it.");
-    }
+    refuseRudeName(name);
     await requirePlace(db, code);
-    const session = await auth.createGuest(name, request.clientIp);
+    const session = await auth.createGuest(request.clientIp, name);
     await joinRoom(db, code, session.user.id);
     return reply.code(201).send({ room: await getRoom(db, code), session });
   });

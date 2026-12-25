@@ -16,7 +16,7 @@ export function NoSuchMatch() {
             <a href={pathOf(id)} className="block rounded-md bg-board px-4 py-3 hover:bg-board-dark">
               <span className="block font-semibold">{title}</span>
               <span className="block text-sm text-dust">
-                {record ? `Replay, ${describeRecord(record)}` : "Demo match, live"}
+                {record ? `Replay, ${describeRecord(record)}` : "Simulated match, live"}
               </span>
             </a>
           </li>

@@ -3,7 +3,7 @@ import { applyBall, createMatchState, nextDelivery, realWinChance, winChance, ty
 
 /** Plays a whole match and returns the state before every ball, with the final state last. */
 function playMatch(seed: number): MatchState[] {
-  const states = [createMatchState(seed % 2 === 0 ? "lcl" : "hbh")];
+  const states = [createMatchState(seed % 2 === 0 ? "aus" : "ind")];
   while (states.at(-1)!.status !== "complete") {
     const state = states.at(-1)!;
     states.push(applyBall(state, nextDelivery(state, seed)));

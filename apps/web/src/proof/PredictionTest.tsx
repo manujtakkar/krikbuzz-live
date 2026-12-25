@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { nextPredictableOver, type MatchState } from "@krikbuzz/shared";
 import { api, ApiError } from "../lib/api";
-import { requireLogin } from "../lib/session";
 import { TestPanel, useTest, VerdictLine } from "./TestPanel";
 
 const TAPS = 10;
@@ -9,7 +8,6 @@ const TAPS = 10;
 export function PredictionTest({ state }: { state: MatchState }) {
   const [answers, setAnswers] = useState<number[]>([]);
   const { isRunning, verdict, start } = useTest(async () => {
-    if (!requireLogin("Predictions belong to an account, so this test needs one.")) return null;
     const next = nextPredictableOver(state);
     if (!next) throw new Error("This match has no over left to predict. Try again when the next one starts.");
     setAnswers([]);

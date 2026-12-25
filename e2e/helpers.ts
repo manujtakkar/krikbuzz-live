@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const status = (page: Page) => page.getByTestId("connection");
@@ -19,23 +18,17 @@ export async function installed(page: Page) {
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 }
 
-export async function signUp(page: Page, name: string) {
-  await openMenu(page);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await fillSignUp(page, name);
-  // The menu is closed, so its button is there but not shown.
-  await expect(page.locator("#menu")).toContainText("Log out");
+/** Gives this browser a fan with a name. The app does the same by itself, with a name that it makes up. */
+export async function asFan(page: Page, name: string) {
+  const session = await (await page.request.post("/api/auth/guest", { data: { name } })).json();
+  await page.addInitScript(
+    (value) => localStorage.setItem("krikbuzz.session", value),
+    JSON.stringify(session),
+  );
 }
 
 /** What a fan needs once, such as the effects switch and the alerts, is behind this button. */
 export const openMenu = (page: Page) => page.getByRole("button", { name: "Menu" }).click();
-
-export async function fillSignUp(page: Page, name: string) {
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Email").fill(`${name.toLowerCase()}-${randomUUID()}@example.com`);
-  await page.getByLabel(/Password/).fill("correct-horse");
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
-}
 
 export async function adminHeaders(request: APIRequestContext) {
   const admin = { email: "admin@example.com", password: "admin-password-1" };

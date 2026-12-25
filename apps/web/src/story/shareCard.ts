@@ -82,7 +82,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, facts: CardFacts): void
   text(`of win chance for ${getTeam(facts.teamId).name}`, 950, 46, { color: "#0d0e1f" });
   text(facts.figures.join("  ·  "), 1_160, 54, { color: "#fff6ea", weight: 750 });
   text(facts.result, 1_230, 38, { color: "#fff6ea" });
-  text(MATCH.record ? describeRecord(MATCH.record) : MATCH.title, 1_285, 32, {
+  text(MATCH.record ? describeRecord(MATCH.record) : `${MATCH.title}, simulated match`, 1_285, 32, {
     color: "#b5b8da",
     weight: 500,
   });

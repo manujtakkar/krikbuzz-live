@@ -14,6 +14,34 @@ const signup = (body: unknown) => request(app, "POST", "/api/auth/signup", { bod
 const login = (body: unknown) => request(app, "POST", "/api/auth/login", { body });
 const valid = { email: "ravi@example.com", password: "correct-horse", name: "Ravi" };
 
+describe("guests", () => {
+  const guest = (body?: unknown) => request(app, "POST", "/api/auth/guest", { body });
+
+  it("need nothing to predict, chat and ask, and are fans, not admins", async () => {
+    const { status, body } = await guest();
+    expect(status).toBe(201);
+    expect(body.user).toMatchObject({ name: expect.stringMatching(/^[A-Z][A-Za-z ]+ \d{3}$/), role: "fan" });
+    const { token } = body;
+    const matchId = await app.newMatch();
+    const post = (path: string, data: unknown) =>
+      request(app, "POST", `/api/matches/${matchId}/${path}`, { token, body: data });
+    expect((await post("predictions", { innings: 1, over: 2, bucket: "6-10" })).status).toBe(201);
+    expect((await post("chat", { text: "What a match" })).status).toBe(201);
+    expect((await post("ask", { question: "What is the score?" })).status).toBe(200);
+    expect((await post("simulate", {})).status).toBe(403);
+  });
+
+  it("choose their name, unless it is rude, too long or empty", async () => {
+    const { token } = (await guest({ name: "Asha" })).body;
+    const rename = (name: unknown) => request(app, "PATCH", "/api/me", { token, body: { name } });
+    expect((await rename(" Asha K ")).body.user.name).toBe("Asha K");
+    for (const name of ["", "A".repeat(21), 5]) expect((await rename(name)).status).toBe(400);
+    expect((await rename("asshole")).body.error?.code).toBe("name_blocked");
+    expect((await request(app, "GET", "/api/me", { token })).body.user.name).toBe("Asha K");
+    expect((await request(app, "PATCH", "/api/me", { body: { name: "Nobody" } })).status).toBe(401);
+  });
+});
+
 describe("signup", () => {
   it("creates a fan and returns a working token", async () => {
     const { status, body } = await signup({ ...valid, email: " Ravi@Example.com " });

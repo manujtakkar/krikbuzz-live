@@ -1,4 +1,4 @@
-import { MATCHES, pathOf, scoreOf, type MatchInfo, type MatchScore } from "@krikbuzz/shared";
+import { getTeam, MATCHES, pathOf, scoreOf, type MatchInfo, type MatchScore } from "@krikbuzz/shared";
 import { MATCH } from "../lib/currentMatch";
 import type { Feed } from "../lib/feed";
 
@@ -87,7 +87,7 @@ function Occasion(props: { match: MatchInfo; result?: string | null; isOffline: 
             aria-hidden="true"
             className={`mx-0.5 size-2 rounded-full ${isOffline ? "bg-dust" : "bg-ball"}`}
           />
-          {result ?? (isOffline ? "Demo match" : "Demo match, live")}
+          {result ?? (isOffline ? "Simulated match" : "Simulated match, live")}
         </>
       )}
     </span>
@@ -98,14 +98,13 @@ function Occasion(props: { match: MatchInfo; result?: string | null; isOffline: 
 function Score({ match, score }: { match: MatchInfo; score: MatchScore | undefined }) {
   const innings = score?.score ?? [];
   const waiting = match.teams.filter((team) => !innings.some((each) => each.teamId === team.id));
-  const codeOf = (teamId: string) => match.teams.find((team) => team.id === teamId)!.code;
   return (
     <span className="numeric flex gap-2.5 leading-6 whitespace-nowrap">
       {innings.map(({ teamId, runs, wickets, overs }, index) => {
         const isBatting = index === innings.length - 1;
         return (
           <span key={teamId} className={isBatting ? "font-bold in-[a:not([aria-current])]:text-chalk" : ""}>
-            {codeOf(teamId)} {runs}/{wickets}
+            {getTeam(teamId).code} {runs}/{wickets}
             {isBatting && <span className="font-normal"> ({overs})</span>}
           </span>
         );

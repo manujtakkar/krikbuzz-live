@@ -28,12 +28,5 @@ export function saveSession(session: Session | null): void {
   sessionStore.set(session);
 }
 
-/** Why the login dialog is open, or null when it is closed. */
-export const loginPrompt = new Store<string | null>(null);
-
-/** True when logged in. Otherwise opens the login dialog and returns false. */
-export function requireLogin(reason: string): boolean {
-  if (sessionStore.get()) return true;
-  loginPrompt.set(reason);
-  return false;
-}
+/** A guest has a name and a token on this device, and never saw a login. */
+export const isGuest = ({ user }: Session): boolean => user.email.endsWith("@guest.invalid");

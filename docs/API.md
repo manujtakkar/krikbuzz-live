@@ -5,7 +5,7 @@ The base address is wherever the server runs, such as `http://localhost:3000`. R
 ## Conventions
 
 - **Any website may call the API** (CORS is open). Fans are identified only by the token in the header, never by a cookie.
-- **Login.** Send `Authorization: Bearer <token>`. Tokens last 7 days.
+- **Login.** Send `Authorization: Bearer <token>`. Tokens last 7 days, and those of guests 60.
 - **Match id.** The demo match is `demo`. `GET /api/matches` lists the others.
 - **`seq`** is the number of a ball within its match. It has no gaps and never resets, not even between innings, rounds or restarts.
 - **`round`** counts playthroughs of the match. Every match starts again after its last ball, and that is a new round.
@@ -83,21 +83,21 @@ Live numbers about the server that answers, so that nobody has to believe our cl
   "matches": [
     {
       "id": "demo",
-      "title": "Floodlit T20: Lynx v Herons",
+      "title": "Floodlit T20: Australia v India",
       "status": "live",
       "record": null,
       "round": 1,
       "lastSeq": 26,
       "teams": [
-        { "id": "lcl", "name": "Lantern City Lynx", "code": "LCL" },
-        { "id": "hbh", "name": "Harbour Herons", "code": "HBH" }
+        { "id": "aus", "name": "Australia", "code": "AUS" },
+        { "id": "ind", "name": "India", "code": "IND" }
       ],
-      "battingFirst": "lcl",
-      "bowlingFirst": "hbh",
+      "battingFirst": "aus",
+      "bowlingFirst": "ind",
       "currentInnings": 1,
       "target": null,
       "result": null,
-      "score": [{ "innings": 1, "teamId": "lcl", "runs": 29, "wickets": 2, "overs": "4.1" }]
+      "score": [{ "innings": 1, "teamId": "aus", "runs": 29, "wickets": 2, "overs": "4.1" }]
     }
   ]
 }
@@ -137,13 +137,13 @@ The history is sent with gzip when the client accepts it.
       "ballInOver": 1,
       "ballNumber": "0.1",
       "ts": 1797964230416,
-      "battingTeamId": "lcl",
-      "strikerId": "lcl-1",
-      "nonStrikerId": "lcl-2",
-      "bowlerId": "hbh-10",
-      "batter": "Ishvar Talekar",
-      "nonStriker": "Devan Morwal",
-      "bowler": "Eshan Bhotkar",
+      "battingTeamId": "aus",
+      "strikerId": "aus-1",
+      "nonStrikerId": "aus-2",
+      "bowlerId": "ind-10",
+      "batter": "Jake Fraser-McGurk",
+      "nonStriker": "Mitchell Marsh",
+      "bowler": "Prince Yadav",
       "batRuns": 4,
       "boundary": 4,
       "extraType": null,
@@ -156,7 +156,7 @@ The history is sent with gzip when the client accepts it.
       "fielder": null,
       "shot": { "stroke": "drive", "zone": "cover" },
       "score": { "runs": 4, "wickets": 0, "legalBalls": 1, "overs": "0.1" },
-      "commentary": "FOUR! Talekar drives Bhotkar through cover.",
+      "commentary": "FOUR! Fraser-McGurk drives Prince through cover.",
       "commentarySource": "template",
       "commentaryHi": "चौका! तालेकर का कवर की ओर शानदार ड्राइव।",
       "commentaryHiSource": "template"
@@ -179,7 +179,7 @@ The history is sent with gzip when the client accepts it.
 Play the AI: send a line about a real ball, and get the verdict of the check that every AI line must pass. Nothing is stored. Lines in Devanagari are checked as Hindi. The limit is 60 a minute.
 
 ```json
-{ "text": "Talekar moves to 54 with that boundary." }
+{ "text": "Fraser-McGurk moves to 54 with that boundary." }
 ```
 
 Returns **200**:
@@ -189,7 +189,7 @@ Returns **200**:
   "ok": false,
   "problem": "\"moves to 54\" is not true of this ball",
   "language": "en",
-  "facts": { "batter": "Ishvar Talekar", "bowler": "Eshan Bhotkar", "runs": 4 }
+  "facts": { "batter": "Jake Fraser-McGurk", "bowler": "Prince Yadav", "runs": 4 }
 }
 ```
 
@@ -220,8 +220,8 @@ What every player and team did over the last 50 finished matches, counted from t
   "matches": 33,
   "players": [
     {
-      "playerId": "lcl-1",
-      "teamId": "lcl",
+      "playerId": "aus-1",
+      "teamId": "aus",
       "batting": {
         "innings": 33,
         "runs": 456,
@@ -236,7 +236,7 @@ What every player and team did over the last 50 finished matches, counted from t
   ],
   "table": [
     {
-      "teamId": "hbh",
+      "teamId": "ind",
       "played": 33,
       "won": 19,
       "lost": 14,
@@ -308,9 +308,13 @@ New accounts are always fans. A `role` in the body is ignored.
 
 Takes `{ "email", "password" }` and returns **200** with the same body as signup. After 10 failures in 10 minutes for one email from one address, it returns 429.
 
+### `POST /api/auth/guest`
+
+What the app uses, so that no fan ever has to log in. Takes `{ "name"? }` of up to 20 characters, and returns **201** with the same body as signup. Without a name the fan gets one, such as "Googly 417". A guest is always a fan. The token lasts 60 days.
+
 ### `GET /api/me`
 
-Token required. Returns `{ "user": {...} }`.
+Token required. Returns `{ "user": {...} }`. `PATCH` with `{ "name" }` changes the name that others see: up to 20 characters, and 422 `name_blocked` for a rude one.
 
 ## Fan endpoints (token required)
 
@@ -356,7 +360,7 @@ Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit
 
 ```json
 {
-  "answer": "Lantern City Lynx are scoring at 6.96 runs an over (Lantern City Lynx 29/2 in 4.1 overs).",
+  "answer": "Australia are scoring at 6.96 runs an over (Australia 29/2 in 4.1 overs).",
   "source": "run_rate",
   "grounded": true
 }
@@ -368,7 +372,7 @@ Takes `{ "question": "What is the run rate?" }`, up to 300 characters. The limit
 - **Players:** `top_scorer`, `top_wicket_taker`, `best_rates`, `batter_stats`, `bowler_stats`, `milestones`
 - **The match itself:** `teams`, `about_match`, for questions like "When was this match played?"
 - **Balls and wickets:** `last_balls`, `one_ball`, `over_summary`, `wicket`, `dismissals`, `boundary`, `boundaries`, `extras`
-- **Anything that can be counted:** `count`, for questions like "Which over had the most runs?", "Where has Zaveri scored?" or "How many dot balls in the powerplay?"
+- **Anything that can be counted:** `count`, for questions like "Which over had the most runs?", "Where has Owen scored?" or "How many dot balls in the powerplay?"
 
 A question that the match data cannot answer also gets 200, with `"grounded": false` and `"source": "refusal"`. So does one that only the AI could route while it is not available. The text of the answer says which of the two it was.
 
@@ -417,7 +421,7 @@ The full scorecard up to and including `lastSeq`.
 {
   "type": "state",
   "matchId": "demo",
-  "title": "Floodlit T20: Lynx v Herons",
+  "title": "Floodlit T20: Australia v India",
   "round": 1,
   "lastSeq": 26,
   "state": { "status": "live", "currentInnings": 1, "target": null, "result": null, "innings": [] }
@@ -436,7 +440,7 @@ The scores of all matches, whichever one you watch. It comes after `state` and t
   "matches": [
     {
       "id": "demo",
-      "score": [{ "innings": 1, "teamId": "lcl", "runs": 29, "wickets": 2, "overs": "4.1" }],
+      "score": [{ "innings": 1, "teamId": "aus", "runs": 29, "wickets": 2, "overs": "4.1" }],
       "target": null,
       "result": null
     }
@@ -457,7 +461,7 @@ Arrives after its ball. A second one for the same ball replaces the first: a tem
   "type": "commentary",
   "matchId": "demo",
   "ballSeq": 27,
-  "text": "Achari cuts Rindani to third man for 1.",
+  "text": "Harper cuts Axar to third man for 1.",
   "source": "template",
   "textHi": "आचारी ने थर्ड मैन की ओर खेलकर 1 रन लिया।",
   "sourceHi": "template"

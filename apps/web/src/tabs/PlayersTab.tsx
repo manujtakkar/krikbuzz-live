@@ -18,7 +18,7 @@ import type { FeedView } from "../lib/matchFeed";
 export function PlayersTab({ view }: { view: FeedView }) {
   const { snapshot } = view.feed;
   const [season, setSeason] = useState<Season | null>(null);
-  const [teamId, setTeamId] = useState(MATCH.teams[0].id);
+  const [teamId, setTeamId] = useState(MATCH.teams[1].id); // India, in every match.
   const round = snapshot?.round;
   // The numbers change only when a match ends. Without them, the cards still show this match.
   useEffect(() => {
@@ -87,10 +87,15 @@ function Leaders({ season }: { season: Season }) {
   return (
     <section aria-labelledby="race-title">
       <h2 id="race-title" className="text-2xl">
-        Season leaders
+        Leaders here
       </h2>
       <p className="mb-3 text-sm text-dust">
-        Counted from every ball of the last {season.matches === 1 ? "match" : `${season.matches} matches`}.
+        From the last {season.matches === 1 ? "simulated match" : `${season.matches} simulated matches`}, not
+        their real figures. Those are in{" "}
+        <a href="/stats" className="text-chalk underline underline-offset-2">
+          Stats
+        </a>
+        .
       </p>
       <div className="grid gap-4">
         {RACES.map(({ title, unit, of }) => {

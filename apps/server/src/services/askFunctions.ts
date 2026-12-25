@@ -347,13 +347,14 @@ export const ASK_FUNCTIONS = {
     },
   }),
   about_match: define({
-    description: "Which match this is: the event, the date and the place, and whether it is real or invented",
+    description:
+      "Which match this is: the event, the date and the place, and whether it is real or simulated",
     args: none,
     run: ({ state }) => {
       const { title, record } = infoOf(state);
       return record
         ? `This is ${title}: ${describeRecord(record)}. It was really played then, and is played again here ball by ball.`
-        : `This is ${title}. Its teams and players are invented, and it is always live.`;
+        : `This is ${title}. The players are real, but the match is simulated: none of these balls were bowled on a real ground. It is always live.`;
     },
   }),
   teams: define({

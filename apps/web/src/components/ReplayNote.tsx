@@ -23,3 +23,12 @@ export function ReplayNote({ record }: { record: MatchRecord }) {
     </p>
   );
 }
+
+/** Says that the players of the demo match are real and its balls are not. */
+export function SimulationNote() {
+  return (
+    <p className="mb-2 px-1 text-sm leading-snug text-dust">
+      Simulated match. The players are real, the balls are not.
+    </p>
+  );
+}
