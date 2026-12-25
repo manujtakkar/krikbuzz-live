@@ -4,6 +4,7 @@ import { AdminPanel } from "../components/AdminPanel";
 import { BallChip, spokenLabel } from "../components/BallChip";
 import { CatchUpCard } from "../components/CatchUpCard";
 import { Commentary } from "../components/Commentary";
+import { ExtrasRow } from "../components/Extras";
 import { NoMatchYet } from "../components/Notice";
 import { ReplayNote } from "../components/ReplayNote";
 import { AtTheCrease } from "../components/Scoreboard";
@@ -21,8 +22,8 @@ import { whatIfPath } from "../lib/whatIfPath";
 /** Enough to see what just happened. The rest is one tap away. */
 const FIRST_BALLS = 6;
 
-/** Newest ball first. */
-export function LiveTab({ view }: { view: FeedView }) {
+/** Newest ball first. `view` waits until a ball has got somewhere, and `live` already has it for the ground. */
+export function LiveTab({ view, live }: { view: FeedView; live: FeedView }) {
   const session = useStore(sessionStore);
   const { snapshot, balls, summaries } = view.feed;
   const list = useRef<HTMLDivElement>(null);
@@ -63,23 +64,15 @@ export function LiveTab({ view }: { view: FeedView }) {
         />
       )}
       {!hasTwoColumns && (balls.length > 0 || view.status !== "offline") && (
-        <Stadium view={view} className={`-mx-4 ${missed ? "mt-3" : "-mt-3"}`} />
+        <Stadium view={live} snapshot={snapshot} className={`-mx-4 ${missed ? "mt-3" : "-mt-3"}`} />
       )}
       {MATCH.record && <ReplayNote record={MATCH.record} />}
-      {MATCH.record && (
-        <a
-          href={`/what-if/${MATCH.id}`}
-          className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-board px-4 font-semibold hover:bg-line"
-        >
-          What if one ball had been different?
-          <span aria-hidden="true">→</span>
-        </a>
-      )}
       {!hasTwoColumns && snapshot && balls.length > 0 && (
         <div className="py-3">
           <AtTheCrease snapshot={snapshot} />
         </div>
       )}
+      {balls.length > 0 && <ExtrasRow />}
       {/* Only while the end of the innings is news. After that it is on the Scorecard tab. */}
       {latestSummary && isBreak && (
         <div className="mb-3">

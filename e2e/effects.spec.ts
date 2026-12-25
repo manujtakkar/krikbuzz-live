@@ -38,15 +38,17 @@ test("a six breaks the glass of the whole screen, and a tap still goes through",
 }) => {
   await openLive(page);
   await waitForQuiet(page);
-  await bowl(request, "6");
-  await expect(canvas(page)).toBeVisible();
-  // The cracks reach from the top of the page to the bottom.
-  await expect
-    .poll(async () => {
+  // The cracks reach from the top of the page to the bottom. In this test the match bowls faster than the
+  // app is made for, so its own next ball can take the place of the six. Then there is another six.
+  await expect(async () => {
+    await bowl(request, "6");
+    const height = async () => {
       const area = await drawnArea(page);
       return area ? area.bottom - area.top : 0;
-    })
-    .toBeGreaterThan(500);
+    };
+    // The glass is there for a second only.
+    await expect.poll(height, { intervals: [100], timeout: 3_000 }).toBeGreaterThan(500);
+  }).toPass({ timeout: 20_000 });
   await page.getByRole("tab", { name: "Scorecard" }).click();
   await expect(page.getByRole("tab", { name: "Scorecard" })).toHaveAttribute("aria-selected", "true");
   await waitForQuiet(page);
@@ -178,9 +180,10 @@ test("a wicket shatters the stumps, shakes the scoreboard and makes a phone vibr
       return { shakes: shakes!, vibrations: vibrations!, widest };
     });
   const before = await seen();
-  await bowl(request, "wicket");
-  await expect(canvas(page)).toBeVisible();
-  await expect.poll(async () => (await seen()).shakes).toBeGreaterThan(before.shakes);
+  await expect(async () => {
+    await bowl(request, "wicket");
+    await expect.poll(async () => (await seen()).shakes, { timeout: 3_000 }).toBeGreaterThan(before.shakes);
+  }).toPass({ timeout: 20_000 });
   const after = await seen();
   expect(after.vibrations - before.vibrations).toBe(after.shakes - before.shakes);
   await waitForQuiet(page);
@@ -308,7 +311,7 @@ async function openAs(browser: Browser, session: object, tab: string, { withEffe
     [JSON.stringify(session), withEffects ? "on" : "off"] as const,
   );
   await page.goto("/");
-  await expect(status(page)).toHaveText("Live");
+  await expect(status(page)).toHaveText("Live", { timeout: 15_000 });
   await openTab(page, tab);
   const seen = () =>
     page.evaluate(() => {

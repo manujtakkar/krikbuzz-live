@@ -6,6 +6,8 @@ import { Link, useLoad } from "./router";
 const ROW =
   "flex min-h-13 items-center gap-3 rounded-xl bg-pitch px-3 hover:bg-board focus-visible:-outline-offset-3";
 
+const EXAMPLES = ["Kohli", "Bumrah", "Rohit", "Mandhana", "India", "Australia"];
+
 /** Finds players and teams. With `onPick` it chooses a player instead of opening the page. */
 export function SearchBox(props: {
   label?: string;
@@ -32,7 +34,27 @@ export function SearchBox(props: {
         maxLength={60}
         onChange={(event) => setText(event.target.value)}
       />
-      {query.length >= 2 && <Results query={query} onPick={onPick} />}
+      {query.length >= 2 ? (
+        <Results query={query} onPick={onPick} />
+      ) : (
+        isFirst && (
+          <div className="mt-3 grid gap-3">
+            <h2 className="loud text-lg">Try one of these</h2>
+            <ul className="flex flex-wrap gap-2">
+              {EXAMPLES.map((name) => (
+                <li key={name}>
+                  <button
+                    className="min-h-11 rounded-xl border border-line bg-pitch px-4 font-semibold hover:bg-board"
+                    onClick={() => setText(name)}
+                  >
+                    {name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      )}
     </div>
   );
 }

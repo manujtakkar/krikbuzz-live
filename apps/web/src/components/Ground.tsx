@@ -5,6 +5,8 @@ import {
   BATTER,
   BOWLER,
   FIELDERS,
+  followFlat,
+  GLASS_BEFORE_END,
   HIT_AT,
   KEEPER,
   movesOf,
@@ -43,6 +45,17 @@ export function Ground({
   children?: React.ReactNode;
 }) {
   const play = useMemo(() => planPlay(ball), [ball]);
+  const camera = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    if (!isMoving || !camera.current) return;
+    const shots = followFlat(play, RUN_IN_AT);
+    const duration = shots.at(-1)!.at;
+    const animation = camera.current.animate(
+      shots.map(({ at, ...shot }) => ({ offset: at / duration, transform: toView(shot) })),
+      { duration, fill: "both" },
+    );
+    return () => animation.cancel();
+  }, [play, isMoving]);
   return (
     <svg
       viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
@@ -52,13 +65,20 @@ export function Ground({
       className={`block size-full overflow-visible ${isMoving && play.moment ? `cheer-${ball.seq % 2}` : ""}`}
       style={{ "--moment": `${isMoving ? play.endsAt - 120 : 0}ms` } as React.CSSProperties}
     >
-      <GroundScenery />
-      <g key={ball.seq}>
-        <Boards moment={play.moment} />
-        {children}
-        <Action ball={ball} play={play} isMoving={isMoving} leavesGround={isOnTop && play.moment === "six"} />
-        {play.moment && !isOnTop && <Shout moment={play.moment} isMoving={isMoving} />}
+      <g ref={camera}>
+        <GroundScenery />
+        <g key={ball.seq}>
+          <Boards moment={play.moment} />
+          <Action
+            ball={ball}
+            play={play}
+            isMoving={isMoving}
+            leavesGround={isOnTop && play.moment === "six"}
+          />
+        </g>
       </g>
+      {children}
+      {play.moment && !isOnTop && <Shout key={ball.seq} moment={play.moment} isMoving={isMoving} />}
       <FrontRow />
     </svg>
   );
@@ -66,7 +86,8 @@ export function Ground({
 
 export function describe(ball: BallMessage): string {
   if (ball.wicket) return `${ball.playerOut} is out`;
-  const where = ball.shot?.zone ? `, ${ball.shot.zone}` : "";
+  // In a real match the direction is our drawing, so nobody is told that it is a fact.
+  const where = ball.shot?.zone && !MATCH.record ? `, ${ball.shot.zone}` : "";
   return `${ball.batter}, ${ball.runs} ${ball.runs === 1 ? "run" : "runs"}${where}`;
 }
 
@@ -167,12 +188,19 @@ function Action(props: { ball: BallMessage; play: Play; isMoving: boolean; leave
   );
 }
 
+/** Moves the picture so that this point is in the middle, but never past its own edge. */
+function toView({ zoom, x, y }: { zoom: number; x: number; y: number }): string {
+  const within = (point: number, size: number) =>
+    Math.min(0, Math.max(size - zoom * size, size / 2 - zoom * point));
+  return `translate(${within(x, VIEW.width).toFixed(1)}px, ${within(y, VIEW.height).toFixed(1)}px) scale(${zoom.toFixed(3)})`;
+}
+
 /** How far a ring spreads from the bat when a boundary has no recorded direction: to the rope, or over it. */
 const RING = { four: 1, six: 1.14 };
 const RING_ORIGIN = `${project(BAT).x}px ${project(BAT).y}px`;
 
 /** When the bowler runs in again, so that they arrive as the next ball is due. Real matches go slower. */
-export const RUN_IN_AT = MATCH.record ? 4_600 : 1_500;
+export const RUN_IN_AT = MATCH.record ? 4_600 : 1_800;
 
 const toTransform = (place: Place) => {
   const { x, y, scale } = project(place);
@@ -204,7 +232,9 @@ function Stumps({ z, isHit = false }: { z: number; isHit?: boolean }) {
 /** Starts all movement with the browser's own animation engine, so React has nothing to do per frame. */
 function animate(root: SVGGElement, play: Play, leavesGround: boolean): Animation[] {
   const { line, endsAt } = play;
-  const steps = leavesGround ? play.steps.filter(({ at }) => at <= HIT_AT) : play.steps;
+  const steps = leavesGround
+    ? play.steps.filter(({ at }) => at <= play.endsAt - GLASS_BEFORE_END - 200)
+    : play.steps;
   const move = (part: string, duration: number, places: { at: number; place: Place }[]) =>
     root.querySelector(`[data-part="${part}"]`)?.animate(
       places.map(({ at, place }) => ({ offset: at / duration, transform: toTransform(place), opacity: 1 })),

@@ -53,7 +53,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float far = -mv.z;
   // Whoever sits right in front of the camera would hide the match.
-  vAlpha = mix(smoothstep(9.0, 15.0, far), smoothstep(0.6, 1.6, far), uInside);
+  vAlpha = mix(smoothstep(4.0, 7.5, far), smoothstep(0.6, 1.6, far), uInside);
   // Some fans hold up a phone. The lights come and go slowly.
   vPhone = step(0.965, aSeed) * uNight * smoothstep(0.3, 1.0, sin(uTime * 0.5 + aSeed * 900.0));
   // The floodlights point at the grass, so the higher rows are darker, and it gets hazy far away.

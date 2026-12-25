@@ -57,13 +57,17 @@ function playAll(effect: Effect) {
   return { calls, words };
 }
 
+/** When the bat meets the next ball of the demo match. */
+const NEXT_HIT = 2_500 + HIT_AT;
+
 describe("the glass break", () => {
   it("draws all eight directions on every screen, and is over before the next ball", () => {
     for (const scene of Object.values(SCENES)) {
       for (const direction of DIRECTIONS) {
         const effect = glassBreak(scene, direction, WORD, 7);
         expect(playAll(effect).words).toContain("SIX");
-        expect(HIT_AT + effect.duration).toBeLessThan(2_000);
+        // It starts at the end of a flight of 1,630 ms, and the next ball meets the bat at 2,880 ms.
+        expect(1_630 + effect.duration).toBeLessThan(NEXT_HIT);
       }
     }
   });
@@ -108,7 +112,7 @@ describe("the shattering stumps", () => {
     for (const scene of Object.values(SCENES)) {
       const effect = stumpsShatter(scene, { text: "OUT", color: "#ff9a8d" }, 7);
       expect(playAll(effect).words).toContain("OUT");
-      expect(HIT_AT + effect.duration).toBeLessThan(2_000);
+      expect(1_290 + effect.duration).toBeLessThan(NEXT_HIT);
       expect(effect.joltsAt).toBeGreaterThan(0);
       expect(effect.joltsAt).toBeLessThan(effect.duration);
     }

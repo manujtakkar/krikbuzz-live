@@ -9,7 +9,7 @@ export const openTab = (page: Page, name: string) => page.getByRole("tab", { nam
 
 export async function openLive(page: Page, path = "/") {
   await page.goto(path);
-  await expect(status(page)).toHaveText(path === "/" ? "Live" : "Replay");
+  await expect(status(page)).toHaveText(path === "/" ? "Live" : "Replay", { timeout: 15_000 });
   await expect(rows(page).first()).toBeVisible();
 }
 

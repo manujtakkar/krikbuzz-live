@@ -12,7 +12,7 @@ A live cricket match centre in a 3D stadium, for the phone and the big screen. E
 
 1. **Change history.** Open [What if?](https://krikbuzz-live-production-ffdae962.up.railway.app/what-if) at the most famous catch of the 2024 final, and turn it into a six. Your device plays the rest ten thousand times, shows what is left of India's chance, and plays one ending in 3D.
 2. **Play against the people next to you.** Open a [room](https://krikbuzz-live-production-ffdae962.up.railway.app/room) on a big screen. Everybody scans the code, types a name and predicts the next over.
-3. **Open the match on a phone and wait for a six.** Two invented teams play for ever, one ball every 2.2 seconds. A six comes about every 45 seconds, flies out of the ground and breaks the glass of your screen. Then tap 🔥 with everyone else.
+3. **Open the match on a phone and wait for a six.** Two invented teams play for ever, one ball every 2.5 seconds. A six comes about every 45 seconds, flies out of the ground and breaks the glass of your screen. Then tap 🔥 with everyone else.
 4. **Change the camera,** from TV to Batter or Drone, and drag the stadium to look around. The sun goes down as the match goes on. With a mouse, your pointer is a bat.
 5. **Open Players.** Season leaders, a league table, and a card for each player that turns over. All of it is counted from the stored balls.
 6. **Go to another match** in the list at the top, such as the [T20 World Cup final of 2024](https://krikbuzz-live-production-ffdae962.up.railway.app/m/ind-sa-2024). Three real matches are played again there, ball by ball.
@@ -21,16 +21,14 @@ A live cricket match centre in a 3D stadium, for the phone and the big screen. E
 9. **Open [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof).** Send in 50 fans, cut your connection, or try to get a lie past the AI check. The buttons run against the live server.
 10. **Log in** to predict the next over, chat and ask questions. Ask "Which over had the most runs?", then "Who will win?". The second one is refused, because the answer is not in the data.
 
-![Four phone screens: the camera behind the batter, player cards with one turned over, the final of 2024 in Hindi, and a scorecard](docs/images/phones.jpg)
+![Four phone screens: the live match, What if on the final of 2024, its highlights, and a room for friends](docs/images/phones.jpg)
 
 ## Match effects
 
-<p>
-  <img src="docs/images/six.gif" width="32%" alt="A six: the ball flies at the screen and breaks the glass, and the reactions of the crowd float up">
-  <img src="docs/images/wicket.gif" width="32%" alt="A wicket: the ball hits the stumps, which shatter">
-  <img src="docs/images/prediction.gif" width="32%" alt="A prediction card turns over: 6 runs, 10 points, with confetti">
-</p>
+<img src="docs/images/camera.webp" width="70%" alt="The camera follows a six into the stands, a four to the rope, and a catch in the deep">
 
+- **The camera follows the ball,** as on television: close on the pitch, out with the shot, and back before the next ball.
+- **The score waits for the ball.** The board turns when the ball has got somewhere, and never later than a second after it was bowled.
 - **A six breaks the glass on the side where it was hit.** The server stores the direction with the ball, so every fan sees the same six.
 - **A wicket shatters the stumps,** shakes the scoreboard a little, and phones that can do so vibrate.
 - **A prediction is a card that turns over,** with the runs, the points and the new rank. Only an exact one gets confetti.
@@ -42,7 +40,7 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 
 - **You watch the match in a stadium.** The ground, the stands and a crowd in the colours of both teams are built in 3D by our own code, with three.js. The picture is loaded after the score, so nobody waits for it. A device that cannot draw it smoothly gets a flat ground with the same data.
 - **The ground shows the data.** The server stores a stroke and a direction with each ball. The flight of the ball, the fielder who gets it, the wagon wheel and the commentary all follow from that.
-- **Real matches, and several at once.** Three real matches run beside the demo match. Each has its own ground, chat, predictions, alerts and commentary, and all scores are in the list at the top. Tests compare the final scorecards with the published ones: every batter, every bowler and the result. The public record does not say where the balls went, so there the ground does not pretend to know.
+- **Real matches, and several at once.** Three real matches run beside the demo match. Each has its own ground, chat, predictions, alerts and commentary, and all scores are in the list at the top. Tests compare the final scorecards with the published ones: every batter, every bowler and the result. The public record does not say where the balls went, so the path that you see there is our drawing, and the page says so.
 - **You do not have to believe us.** The page [Test it yourself](https://krikbuzz-live-production-ffdae962.up.railway.app/proof) runs our four hardest promises from your own device and shows the server's live numbers.
 - **The AI may only use words that we know to be true or harmless.** Most filters look for bad words. We attacked ours with 69 invented lines and 46 got through, so we turned it around. Now none do.
 - **Ask counts, it does not guess.** "Which over had the most runs?", "Where has Zaveri scored?" and "How many dot balls in the powerplay?" are counted on the stored balls while you wait. A model may choose what to count, but it never sees or writes a number.
@@ -52,12 +50,12 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 
 ## What we measured
 
-| On the live link                                  | Result                                                                                                    |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 50 clients for 60 seconds                         | All 1,350 deliveries, in order. The slowest came 108 ms after the first client and 237 ms after the write |
-| One ball every 2.2 seconds, watched for 5 minutes | 136 balls, and never more than 2.6 seconds between two                                                    |
-| Back after 8 seconds without network              | All missed balls in order, 31 ms after the connection opened                                              |
-| The rules, as a new fan meets them                | 11 of 11 passed: signup, login, prediction, a second one, chat limits, abuse, `simulate`, reconnect       |
+| On the live link                                    | Result                                                                                                    |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 50 clients for 60 seconds                           | All 1,350 deliveries, in order. The slowest came 108 ms after the first client and 237 ms after the write |
+| At the earlier pace of 2.2 s, watched for 5 minutes | 136 balls, and never more than 2.6 seconds between two                                                    |
+| Back after 8 seconds without network                | All missed balls in order, 31 ms after the connection opened                                              |
+| The rules, as a new fan meets them                  | 11 of 11 passed: signup, login, prediction, a second one, chat limits, abuse, `simulate`, reconnect       |
 
 | On one server with 1 CPU and 512 MB, like the live one   | Result                                                                               |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -108,7 +106,7 @@ flowchart TB
   subgraph Node["One Node process (run one or several)"]
     Hub[Realtime hub<br/>replay, then live,<br/>reactions once a second]
     API[REST routes]
-    Runner[A timer for each match<br/>demo: every 2.2 s]
+    Runner[A timer for each match<br/>demo: every 2.5 s]
     Bowl[Bowl a ball<br/>one transaction]
     After[After the ball<br/>commentary, summary, push]
   end
@@ -168,7 +166,7 @@ Everything is optional in development. An empty value counts as not set.
 | `JWT_SECRET`                                                    | none             | **Required in production**, at least 32 characters                                                                                                          |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                 | none             | The admin account, created or updated at startup                                                                                                            |
 | `TRUST_PROXY`                                                   | `false`          | Set to `true` only behind a proxy that sets `X-Real-IP`, such as Railway                                                                                    |
-| `BALL_INTERVAL_MS`                                              | `2200`           | Time between balls, 200 to 3000                                                                                                                             |
+| `BALL_INTERVAL_MS`                                              | `2500`           | Time between balls, 200 to 3000                                                                                                                             |
 | `REPLAY_INTERVAL_MS`                                            | `5000`           | Time between two balls of a real match that is played again                                                                                                 |
 | `MAX_SOCKETS`                                                   | `25000`          | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                                                                      |
 | `KEEP_DAYS`                                                     | `7`              | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB                                                          |

@@ -23,10 +23,10 @@ export const IMPACTS: Record<Direction, Point> = {
   "long-on": { x: 0.75, y: 0.74 },
 };
 
-/** All times are in milliseconds after the bat has hit the ball. */
-const IMPACT_AT = 420;
-const FADES_AT = 1_250;
-const ENDS_AT = 1_600;
+/** All times are in milliseconds after the ball has left its path and comes at the screen. */
+export const IMPACT_AT = 200;
+const FADES_AT = 750;
+const ENDS_AT = 1_100;
 
 const RAYS = 13;
 /** How far each ring of cracks is from the impact, as shares of the size. */

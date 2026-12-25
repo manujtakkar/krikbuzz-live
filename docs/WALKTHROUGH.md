@@ -13,11 +13,11 @@ Every ball has a number that goes up by one and never starts again. My phone rem
 The AI never gives us a number. When a fan asks something, it only picks which question was meant, from a list of 24. Our code counts in the database and writes the sentence. For commentary the AI does write the words, but a program checks every word and number against that one ball, and throws away a line with anything it does not know. If the data has no answer, such as who will win, we say so. [More](#how-the-ai-is-stopped-from-inventing-stats)
 
 **What breaks first at 100,000 fans?**
-Memory for open connections. One small server holds 25,000 fans, and then it asks the rest to try again instead of crashing. So we would run six of them. That already works, because Redis passes each ball to all servers. Next comes bandwidth, at 40 MB a second. The database is not the problem: it stores one ball every 2.2 seconds, however many fans watch. [More](#what-breaks-first-at-100000-fans)
+Memory for open connections. One small server holds 25,000 fans, and then it asks the rest to try again instead of crashing. So we would run six of them. That already works, because Redis passes each ball to all servers. Next comes bandwidth, at 40 MB a second. The database is not the problem: it stores one ball every 2.5 seconds, however many fans watch. [More](#what-breaks-first-at-100000-fans)
 
 ## The app in one minute
 
-There are four matches, and each has its own timer. In the demo match a ball is bowled every 2.2 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
+There are four matches, and each has its own timer. In the demo match a ball is bowled every 2.5 seconds. Each ball is written to the database in one transaction and then sent to every fan over a WebSocket. Everything else, such as commentary, summaries, alerts and the leaderboard, happens after the ball and cannot delay it. The ground on the screen is drawn from the same stored ball: its stroke, its direction and its runs.
 
 Follow one ball through the code:
 
@@ -205,7 +205,7 @@ These steps need a real phone, a finger and a voice, so no test can do them for 
 
 | Time | Do                                                                            | Say                                                                                                                                                                                                       |
 | ---- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00 | Tab 1. Point at the QR code                                                   | "Please scan this and type a name. No account needed. You are now in a live match, a ball every 2.2 seconds."                                                                                             |
+| 0:00 | Tab 1. Point at the QR code                                                   | "Please scan this and type a name. No account needed. You are now in a live match, a ball every 2.5 seconds."                                                                                             |
 | 0:20 | Names appear. Ask everybody to choose a band for the next over                | "One call for each over. It locks with the first ball, and the database allows only one, even if you tap ten times. The tick says who has called, but not what."                                          |
 | 0:40 | Tab 2. Drag along the graph, stop at 19.1, and press "Six"                    | "The final of 2024. Suryakumar catches Miller, and India is at 96%. What if it had gone for six? 56%. My laptop has just played the rest of that over ten thousand times. This is not AI, it is counted." |
 | 1:00 | Press "Play it out" and let it run                                            | "And this is one of those endings, in our own 3D stadium."                                                                                                                                                |

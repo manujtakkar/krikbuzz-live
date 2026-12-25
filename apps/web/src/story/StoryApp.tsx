@@ -1,3 +1,4 @@
+import { Logo } from "../components/Logo";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { describeRecord, MATCHES, pathOf, type Scene } from "@krikbuzz/shared";
 import { BatCursor } from "../components/BatCursor";
@@ -20,10 +21,10 @@ export default function StoryApp() {
     <div className="isolate min-h-full bg-night">
       <header className="flex items-center justify-between gap-3 px-4 py-2 lg:px-6 lg:py-3">
         <a href="/" className="loud text-xl leading-none">
-          Krikbuzz Live
+          <Logo />
         </a>
         <a href={pathOf(MATCH.id)} className="btn btn-quiet py-2!">
-          Back to the match
+          Back<span className="max-sm:sr-only"> to the match</span>
         </a>
       </header>
       <main className="mx-auto max-w-7xl pb-10 lg:px-6">

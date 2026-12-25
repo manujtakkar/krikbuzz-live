@@ -19,7 +19,7 @@ export function ReplayNote({ record }: { record: MatchRecord }) {
       >
         ODC Attribution License
       </a>
-      .
+      . The path of the ball is our drawing.
     </p>
   );
 }

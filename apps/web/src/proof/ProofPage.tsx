@@ -1,3 +1,4 @@
+import { Logo } from "../components/Logo";
 import { useEffect, useState } from "react";
 import type { StatusReport } from "@krikbuzz/shared";
 import { LoginDialog } from "../components/LoginDialog";
@@ -22,9 +23,11 @@ export default function ProofPage() {
   return (
     <div className="mx-auto max-w-6xl px-3 pb-12 lg:px-6">
       <header className="flex items-center justify-between gap-3 py-3 lg:py-5">
-        <p className="loud text-xl leading-none lg:text-3xl">Krikbuzz Live</p>
-        <a href="/" className="btn btn-quiet">
-          Back to the match
+        <p className="loud text-xl leading-none lg:text-3xl">
+          <Logo markClass="size-8 lg:size-11" />
+        </p>
+        <a href="/" className="btn btn-quiet shrink-0 whitespace-nowrap">
+          Back<span className="max-sm:sr-only"> to the match</span>
         </a>
       </header>
       <main>

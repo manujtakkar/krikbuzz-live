@@ -236,6 +236,14 @@ Asked for by the owner on 25 December: things that make a judge take part.
 - [x] A new demo script.
 - [ ] A room with real phones, the sound of the highlights, and sharing the card from a phone.
 
+## Phase 17: As good as television
+
+- [x] A camera that follows the ball, in 3D and on the flat ground.
+- [x] The score, the caption and the effects wait for the ball.
+- [x] A new logo, icons and share picture.
+- [x] What if, Highlights and Play with friends are one tap from the first page.
+- [ ] The speed of the new camera on a real phone.
+
 ## Not verified
 
 These need the owner, a device or a login:

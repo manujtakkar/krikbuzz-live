@@ -1,3 +1,4 @@
+import { Logo } from "../components/Logo";
 import { useEffect, useRef } from "react";
 import { BatCursor } from "../components/BatCursor";
 import { MatchesPage } from "./MatchesPage";
@@ -51,7 +52,7 @@ export default function CricketApp() {
       <header className="sticky top-0 z-10 bg-pitch">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-3 py-2">
           <a href="/" className="loud text-xl leading-none">
-            Krikbuzz Live
+            <Logo />
           </a>
           <Nav page={route.page} className="hidden gap-1 sm:flex" />
         </div>

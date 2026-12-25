@@ -1,3 +1,4 @@
+import { Logo } from "../components/Logo";
 import { lazy, Suspense, useState } from "react";
 import { pathOf } from "@krikbuzz/shared";
 import { FormError, useRequestError } from "../components/Notice";
@@ -22,12 +23,18 @@ export default function RoomApp() {
   return (
     <main className="mx-auto grid max-w-md gap-6 px-4 py-8">
       <a href="/" className="loud text-xl">
-        Krikbuzz Live
+        <Logo />
       </a>
       {code ? <Join code={code} /> : <Open />}
     </main>
   );
 }
+
+const STEPS = [
+  ["Open a room", "On a laptop, a TV or a projector"],
+  ["Friends scan the code", "They only type a name"],
+  ["Predict each over", "The ranking moves after every over"],
+];
 
 function Open() {
   const error = useRequestError();
@@ -51,6 +58,19 @@ function Open() {
           Everyone predicts the next over on their own phone. The big screen shows who is winning.
         </p>
       </div>
+      <ol className="grid gap-2">
+        {STEPS.map(([title, text], n) => (
+          <li key={title} className="flex items-center gap-4 rounded-2xl bg-pitch p-4">
+            <span aria-hidden="true" className="loud w-6 text-center text-3xl leading-none text-lamp">
+              {n + 1}
+            </span>
+            <span>
+              <span className="block font-semibold">{title}</span>
+              <span className="block text-sm text-dust">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
       <div>
         <button
           className="btn w-full text-lg"
@@ -78,6 +98,7 @@ function Open() {
             maxLength={5}
             pattern="[A-Za-z0-9]{5}"
             title="Five letters and numbers"
+            placeholder="ABC12"
             autoComplete="off"
             autoCapitalize="characters"
           />

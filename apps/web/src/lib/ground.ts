@@ -24,6 +24,8 @@ export function project({ x, z, h }: Place): Point {
   return { x: VIEW.width / 2 + x * scale, y: CAMERA.horizon + (CAMERA.height - h) * scale, scale };
 }
 
+const middleOfPitch = { x: 200, y: 118 };
+
 /** A point on a circle around the middle. The angle is in degrees, clockwise from the far side. */
 export function onCircle(angle: number, radius: number, h = 0): Place {
   const turn = (angle * Math.PI) / 180;
@@ -97,6 +99,48 @@ export interface Play {
 }
 
 export const HIT_AT = 380;
+/** A six meets the glass of the screen this long before it would come down. Until then the camera follows it. */
+export const GLASS_BEFORE_END = 180;
+/** When the camera goes back to the pitch, for a ball that ends then, and a bowler who runs in then. */
+export const returnsAt = (endsAt: number, runInAt: number) => Math.min(endsAt + 900, runInAt + 350);
+
+/** Part of the flat picture that a camera shows: how much it is enlarged, and the point in its middle. */
+export interface Shot2d {
+  at: number;
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+/** The camera over the flat ground: on the pitch until the ball is hit, then with the ball, then back. */
+export function followFlat(play: Play, runInAt: number): Shot2d[] {
+  const pitch = { zoom: 1.35, ...middleOfPitch };
+  const back = returnsAt(play.endsAt, runInAt);
+  const isFollowing = play.line.length > 1;
+  const path = isFollowing ? play.line : [];
+  const closest = play.moment === "six" ? 1.5 : 1.85;
+  const shots = path.map(({ at, place }, index) => {
+    const { x, y } = project(place);
+    // The first steps turn the camera, so that it does not jump from the pitch to the ball.
+    const share = Math.min(1, index / 9);
+    const ease = share * share * (3 - 2 * share);
+    return {
+      at,
+      zoom: pitch.zoom + (closest - pitch.zoom) * ease,
+      x: pitch.x + (x - pitch.x) * ease,
+      y: pitch.y + (y - pitch.y) * ease,
+    };
+  });
+  const last = shots.at(-1) ?? { ...pitch };
+  return [
+    { at: 0, ...pitch },
+    { at: HIT_AT - 1, ...pitch },
+    ...shots,
+    { ...last, at: back },
+    { at: back + 550, ...pitch },
+  ];
+}
+
 /** The pace of a replay after the bat. 1 is real time. */
 export const SLOW_MOTION = 0.42;
 

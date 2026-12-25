@@ -4,6 +4,7 @@ import { HIT_AT, planPlay } from "./ground";
 import { callOf, pickNextBall } from "./headline";
 import { findEnglishVoice, findHindiVoice, languageStore, lineOf, radioLanguage } from "./language";
 import { matchFeed } from "./matchFeed";
+import { withPath } from "./path";
 import { Store } from "./store";
 import { canSpeak, voiceStore } from "./voice";
 
@@ -64,7 +65,7 @@ function onNews(): void {
   const latest = feed.balls.at(-1);
   if (latest && latest.seq > heardSeq) {
     heardSeq = latest.seq;
-    const play = planPlay(latest);
+    const play = planPlay(withPath(latest));
     if (status === "live" || status === "delayed") crowd?.play(play);
     // Not before the bat has met the ball, or the voice would give the result away.
     const { seq } = latest;
@@ -74,7 +75,7 @@ function onNews(): void {
         readySeq = Math.max(readySeq, seq);
         sayNext();
       },
-      play.moment ? Math.min(play.endsAt - 250, 1_100) : HIT_AT + 150,
+      play.moment ? play.endsAt - 250 : HIT_AT + 150,
     );
     timers.add(timer);
   }

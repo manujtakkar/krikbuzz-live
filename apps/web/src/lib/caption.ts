@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import type { BallMessage } from "@krikbuzz/shared";
-import { HIT_AT } from "./ground";
+import { HIT_AT, planPlay } from "./ground";
 import { lineOf, type Language, type Line } from "./language";
 
-/** Not before the bat has met the ball on the ground, or the words would give the result away. */
-const SHOW_AFTER_MS = HIT_AT + 120;
+/** Not before the ball has got somewhere, or the words would give the result away. */
+function showsAfter(ball: BallMessage): number {
+  const { moment, endsAt } = planPlay(ball);
+  return moment ? endsAt - 150 : HIT_AT + 120;
+}
 /** The commentary comes some milliseconds after its ball. Without it, the plain result is shown after this. */
 export const GIVE_UP_MS = 1_500;
 
@@ -35,7 +38,7 @@ export function useCaption(ball: BallMessage, language: Language, isMoving: bool
   const hasLine = line !== null;
   useEffect(() => {
     if (isSettled) return;
-    const wait = hasLine ? SHOW_AFTER_MS : GIVE_UP_MS;
+    const wait = hasLine ? showsAfter(ball) : GIVE_UP_MS;
     const timer = setTimeout(
       () => setShown({ seq: ball.seq, line: lineOf(ball, language), ball, language }),
       wait,

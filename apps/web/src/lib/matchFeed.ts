@@ -42,6 +42,8 @@ export interface FeedView {
   savedAt: number | null;
   /** Set after a lost connection, once every missed ball has arrived. */
   missed: Missed | null;
+  /** The last ball that arrived while it was bowled. Replayed and loaded balls are not news. */
+  newsSeq: number;
 }
 
 /** Loads the match once over REST, then keeps it current over the WebSocket. */
@@ -68,6 +70,7 @@ export class MatchFeed extends Store<FeedView> {
       status: navigator.onLine ? "loading" : "offline",
       savedAt: saved?.savedAt ?? null,
       missed: null,
+      newsSeq: 0,
     });
   }
 
@@ -220,7 +223,8 @@ export class MatchFeed extends Store<FeedView> {
     this.update((view) => {
       const feed = reduceFeed(view.feed, message);
       const isBehind = lastSeqOf(feed) < this.catchUpTo;
-      return { ...view, feed, status: isBehind ? "catching-up" : "live", savedAt: null };
+      const newsSeq = message.type === "ball" && !isReplayed ? message.seq : view.newsSeq;
+      return { ...view, feed, newsSeq, status: isBehind ? "catching-up" : "live", savedAt: null };
     });
     this.addUpMissed(message);
     const { feed, status } = this.get();

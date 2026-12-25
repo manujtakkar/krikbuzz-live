@@ -113,7 +113,7 @@ describe("old balls", () => {
   });
 
   it("are deleted at the end of an innings, and a fan from long ago gets all that is left", async () => {
-    // 0.05 days with a ball every 2.2 seconds are 1,964 balls.
+    // 0.05 days with a ball every 2.5 seconds are 1,728 balls.
     const server = await startTestApp({ env: { KEEP_DAYS: "0.05" } });
     const { db } = server.database;
     const matchId = await server.newMatch();

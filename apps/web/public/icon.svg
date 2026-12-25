@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1f224a"/>
-      <stop offset=".62" stop-color="#c4154e"/>
-      <stop offset="1" stop-color="#ff8a3d"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#sky)"/>
-  <path d="M0 400q256-70 512 0v112H0z" fill="#0d0e1f"/>
-  <path d="M150 128h70l-17 98 92-98h88L271 243l66 141h-79l-43-98-31 32-12 66h-70z" fill="#fff6ea"/>
-  <circle cx="374" cy="336" r="52" fill="#ff4d7e" stroke="#0d0e1f" stroke-width="14"/>
-  <path d="M348 304c16 20 16 46 0 66M400 304c-16 20-16 46 0 66" stroke="#fff6ea" stroke-width="7" stroke-dasharray="9 7" fill="none"/>
+  <!-- Three stumps that rise like a score, and the ball that comes at them. -->
+  <rect width="512" height="512" fill="#ffc53d"/>
+  <g fill="#0d0e1f" transform="translate(62 14) skewX(-12)">
+    <rect x="124" y="268" width="72" height="150" rx="20"/>
+    <rect x="220" y="196" width="72" height="222" rx="20"/>
+    <rect x="316" y="100" width="72" height="318" rx="20"/>
+  </g>
+  <g transform="rotate(38 172 158)">
+    <circle cx="172" cy="158" r="76" fill="#e0265f" stroke="#ffc53d" stroke-width="16"/>
+    <path d="M172 92v132M158 117h27M158 138h27M158 158h27M158 178h27M158 199h27" fill="none" stroke="#fff6ea" stroke-width="7" stroke-linecap="round"/>
+  </g>
 </svg>

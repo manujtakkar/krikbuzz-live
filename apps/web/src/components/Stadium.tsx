@@ -1,11 +1,12 @@
-import { useState } from "react";
-import type { BallMessage, Placard } from "@krikbuzz/shared";
+import { useMemo, useState } from "react";
+import type { BallMessage, Placard, StateMessage } from "@krikbuzz/shared";
 import { effects } from "../effects/manager";
 import { cameraStore, canDraw3d } from "../lib/camera";
 import { useCaption } from "../lib/caption";
 import { VIEW } from "../lib/ground";
 import { languageStore } from "../lib/language";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
+import { withPath } from "../lib/path";
 import { HELD_UPRIGHT, LESS_MOTION, useMedia } from "../lib/media";
 import { replayStore } from "../lib/replay";
 import { useStore } from "../lib/store";
@@ -22,12 +23,18 @@ import { TheatreControls } from "./TheatreControls";
 const GROUND_HEIGHT = "max-h-[clamp(9rem,100dvh-26rem,42dvh)] sideways:max-h-none lg:max-h-none";
 
 /** The live ground: the ball in words above it, the crowd around it, and the cards to wave below it. */
-export function Stadium({ view, className = "" }: { view: FeedView; className?: string }) {
+export function Stadium(props: {
+  view: FeedView;
+  /** The score to show, which changes only when the ball has got somewhere. */
+  snapshot: StateMessage | null;
+  className?: string;
+}) {
+  const { view, snapshot, className = "" } = props;
   const latest = view.feed.balls.at(-1);
   return (
     <section aria-label="The ground" className={className}>
       {latest ? (
-        <LiveGround view={view} latest={latest} />
+        <LiveGround view={view} latest={latest} snapshot={snapshot} />
       ) : (
         <div
           className={`mt-16 grid aspect-[8/5] w-full place-items-center p-4 text-center text-chalk lg:mt-0 lg:aspect-auto lg:min-h-0 lg:flex-1 ${GROUND_HEIGHT}`}
@@ -39,7 +46,8 @@ export function Stadium({ view, className = "" }: { view: FeedView; className?: 
   );
 }
 
-function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
+function LiveGround(props: { view: FeedView; latest: BallMessage; snapshot: StateMessage | null }) {
+  const { view, latest, snapshot } = props;
   // The ball that was already there when this opened is old news, so it does not move.
   const [firstSeq] = useState(latest.seq);
   const [myCard, setMyCard] = useState<{ id: number; placard: Placard } | null>(null);
@@ -50,7 +58,8 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
 
   const isLive = view.status === "live";
   const hasNews = isLive || view.status === "delayed";
-  const ball = replay ?? latest;
+  // The record of a real match does not say where a ball went, so there its path is drawn to fit.
+  const ball = useMemo(() => withPath(replay ?? latest), [replay, latest]);
   const isMoving = !wantsLessMotion && (replay !== null || (hasNews && ball.seq !== firstSeq));
   const isOnTop = useStore(effects.ballOnTop) === ball.seq && replay === null;
   const { cards, crowd } = view.feed;
@@ -95,7 +104,8 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
             <Stadium3D
               ball={ball}
               isMoving={isMoving}
-              snapshot={view.feed.snapshot}
+              isOnTop={isOnTop}
+              snapshot={snapshot}
               camera={theatre?.camera ?? (camera === "flat" ? "tv" : camera)}
               mode={theatre?.mode ?? null}
               isTurned={isTurned}
@@ -122,7 +132,7 @@ function LiveGround({ view, latest }: { view: FeedView; latest: BallMessage }) {
             theatre={theatre}
             is3d={is3d}
             isLive={isLive}
-            snapshot={view.feed.snapshot}
+            snapshot={snapshot}
             caption={caption}
           />
         ) : (

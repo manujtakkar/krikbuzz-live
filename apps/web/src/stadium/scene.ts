@@ -4,11 +4,13 @@ import {
   BATTER,
   BOWLER,
   FIELDERS,
+  GLASS_BEFORE_END,
   HIT_AT,
   KEEPER,
   movesOf,
   PARTNER,
   PITCH_END,
+  returnsAt,
   SLOW_MOTION,
   type Place,
   type Play,
@@ -61,6 +63,8 @@ const RUN_UP_MS = 700;
 const SLOW_FRAME_MS = 34;
 const SHARPNESS = [1.6, 1, 0.7];
 const SPARKS = 420;
+/** The camera looks this far ahead of the ball. It makes up for its own weight. */
+const LEAD_MS = 95;
 
 /**
  * The stadium in 3D. It only draws: what happens comes from `planPlay`, the same plan that moves the flat
@@ -117,6 +121,7 @@ export class StadiumScene {
   /** The way the phone pointed at first. That is the way to the pitch. */
   private headStart: number | null = null;
   private stereo: THREE.StereoCamera | null = null;
+  private ballLeaves = false;
   private shake = 0;
   private readonly look = new THREE.Vector3(0, 0.5, 0);
   private readonly spot = new THREE.Vector3(-14, 22, 40);
@@ -124,6 +129,7 @@ export class StadiumScene {
   private last = 0;
   private slow = { frames: 0, time: 0 };
   private sharpness = 0;
+  private pointScale = 600;
   private size = { width: 1, height: 1, right: 0, bottom: 0 };
 
   constructor(
@@ -343,14 +349,17 @@ export class StadiumScene {
     this.camera.aspect = width / height;
     this.camera.setViewOffset(width, height, right / 2, bottom / 2, width, height);
     this.camera.updateProjectionMatrix();
-    const scale = height * this.renderer.getPixelRatio() * 1.55;
-    this.arena.uniforms.uScale.value = scale;
-    this.sparkUniforms.uScale.value = scale;
+    this.pointScale = height * this.renderer.getPixelRatio() * 1.55;
   }
 
-  /** Where the batter stands on the screen, for the effects that are drawn over the page. */
-  batterOnScreen(): { x: number; y: number } {
-    const at = this.players.batter.root.position.clone().setY(0.45).project(this.camera);
+  /** True when an effect over the page takes over the ball of a six, so that there are never two. */
+  setBallLeaves(leaves: boolean): void {
+    this.ballLeaves = leaves;
+  }
+
+  /** Where the ball is on the screen, for the effects that are drawn over the page. */
+  ballOnScreen(): { x: number; y: number } {
+    const at = this.ball.position.clone().project(this.camera);
     return { x: ((at.x + 1) / 2) * this.size.width, y: ((1 - at.y) / 2) * this.size.height };
   }
 
@@ -411,6 +420,10 @@ export class StadiumScene {
 
   private render(): void {
     const { renderer, scene, camera, stereo } = this;
+    // Fans and sparks are points, so the lens does not make them bigger by itself. 30 degrees is the usual one.
+    const lens = Math.tan(Math.PI / 12) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    this.arena.uniforms.uScale.value = this.pointScale * lens;
+    this.sparkUniforms.uScale.value = this.pointScale * Math.min(1, lens);
     const { width, height } = this.size;
     if (!stereo) return renderer.render(scene, camera);
     camera.updateMatrixWorld();
@@ -431,7 +444,8 @@ export class StadiumScene {
 
     const end = play.steps.at(-1)!.at;
     // Where nobody recorded the direction, the ball is seen only on its way to the bat.
-    this.ball.visible = time < end + 900 && (play.isTracked || time < HIT_AT);
+    const isLeaving = this.ballLeaves && time > end - GLASS_BEFORE_END - 200;
+    this.ball.visible = time < end + 900 && !isLeaving && (play.isTracked || time < HIT_AT);
     const [release, bounce] = play.steps;
     if (bounce && time < bounce.at) {
       // From the hand of the bowler, who is taller here than in the flat picture.
@@ -440,6 +454,9 @@ export class StadiumScene {
       this.ball.position.lerpVectors(HAND.set(x - 0.1, 0.97, z - 0.02), toWorld(bounce.place), share);
       this.ball.position.y += Math.sin(share * Math.PI) * 0.06;
     } else this.ball.position.copy(toWorld(placeAt(play.steps, time)));
+    // From far away a real ball would be a speck, so it never gets smaller than this part of the picture.
+    const lens = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    this.ball.scale.setScalar(Math.max(1, this.camera.position.distanceTo(this.ball.position) * lens * 0.2));
     if (this.tracer) {
       const share = THREE.MathUtils.clamp((time - HIT_AT) / (end - HIT_AT), 0, 1);
       const { geometry } = this.tracer;
@@ -578,33 +595,39 @@ export class StadiumScene {
     this.arena.setBoards("KRIKBUZZ LIVE", INK, "#e8ecf5");
   }
 
-  /** Over the bowler's shoulder until the ball is hit, wide while it travels, and from above in between. */
+  /** The view of the bowler until the ball is hit, television while it travels, and from above in between. */
   private bestView(time: number, isFollowing: boolean): CameraView {
     if (isFollowing) return "tv";
-    return time < 4_000 ? "bowler" : "drone";
+    return time < 6_000 ? "bowler" : "drone";
   }
 
+  /**
+   * A camera with an operator. Until the ball is hit, it is close on the pitch. Then it turns with the ball,
+   * zooms so that the ball and the fielder near it stay in the picture, holds on what happened, and is back at
+   * the pitch when the bowler lets the next one go.
+   */
   private moveCamera(time: number, now: number, seconds: number): void {
     const { play } = this;
-    const isFollowing = play !== null && play.line.length > 1 && time > HIT_AT && time < play.endsAt + 750;
+    const isInPlay = play !== null && time > HIT_AT && time < returnsAt(play.endsAt, this.runInAt);
+    const isFollowing = isInPlay && play.line.length > 1;
     const view = this.view === "auto" ? this.bestView(time, isFollowing) : this.view;
     const isNarrow = this.size.width / this.size.height < 1.2;
+    const isIdle = time > 9_000;
     const spot = new THREE.Vector3();
     const look = new THREE.Vector3();
     let zoom = 36;
     if (view === "batter") {
       spot.set(0.75, 1.5, -6.1);
       look.set(-0.15, 0.45, 3);
-      zoom = 46;
+      zoom = 40;
     } else if (view === "bowler") {
       spot.set(-0.95, 1.75, 7.6);
       look.set(0.1, 0.5, -3.4);
-      zoom = 40;
+      zoom = 34;
     } else if (view === "drone") {
       const angle = now / 16_000;
-      spot.set(Math.sin(angle) * 14, 11, Math.cos(angle) * 14);
-      look.set(0, 0, 0);
-      zoom = 46;
+      spot.set(Math.sin(angle) * 13, 10, Math.cos(angle) * 13);
+      zoom = 42;
     } else if (view === "free") {
       const { around, up, far } = this.orbit;
       spot.setFromSphericalCoords(far, Math.PI / 2 - up, around);
@@ -613,35 +636,74 @@ export class StadiumScene {
       zoom = 46;
     } else {
       // As television shows it: high behind the bowler, from far away and with a long lens.
-      spot.set(Math.sin(now / 9_000) * 1.2, 6.2, isNarrow ? 23 : 18.5);
-      look.set(0, 1.7, -10);
-      zoom = 30;
+      const sway = Math.sin(now / 9_000);
+      if (isIdle) {
+        // Nothing has happened for a while, so it shows the whole stadium.
+        spot.set(sway * 1.2, 6.2, isNarrow ? 23 : 18.5);
+        look.set(0, 1.7, -10);
+        zoom = 30;
+      } else {
+        spot.set(0.9 + sway * 0.5, 4.9, isNarrow ? 21 : 17.5);
+        look.set(0, 0.45, -0.7);
+        zoom = isNarrow ? 19 : 16;
+      }
       // The best seat to look around from: the front row, straight behind the bowler.
       if (this.isLookingAround) spot.set(0, 1.9, SIZE * 1.02);
     }
     if (this.isLookingAround) return this.lookAround(spot, look, seconds);
-    // While the ball is on its way, the camera follows it.
-    if (play && isFollowing && view !== "free") {
-      const ball = this.ball.position;
-      look.lerp(ball, view === "batter" || view === "bowler" ? 0.5 : 0.35);
-      if (view === "tv") {
-        spot.x += ball.x * 0.3;
-        spot.z -= play.moment ? 5 : 3;
-        spot.y -= play.moment ? 1 : 0.2;
-      }
-      if (view === "batter") spot.y += 1.4;
-    }
-    if (view === "tv") spot.add(new THREE.Vector3(this.lean.x * 2.2, -this.lean.y * 1.1, 0));
-    if (this.turn !== 0) spot.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.turn);
 
-    const ease = 1 - Math.exp(-seconds * 2.6);
-    this.spot.lerp(spot, ease);
-    this.look.lerp(look, ease * 1.15);
+    let [turnPace, zoomPace] = isInPlay ? [4, 4] : [6, 5];
+    if (isFollowing && view !== "free") {
+      // A little ahead of the ball, as a good operator is.
+      const ahead = toWorld(placeAt(play.steps, Math.min(time + LEAD_MS, play.steps.at(-1)!.at)));
+      this.goWithBall(view, ahead, spot);
+      look.copy(ahead);
+      look.y = Math.max(0.35, ahead.y * 0.92);
+      const height = play.moment === "six" ? 7 : play.moment ? 5.6 : 4.6;
+      zoom = THREE.MathUtils.clamp(
+        THREE.MathUtils.radToDeg(2 * Math.atan(height / 2 / spot.distanceTo(look))),
+        12,
+        58,
+      );
+      [turnPace, zoomPace] = [11, 5];
+    } else if (isInPlay && play.moment === "out" && view === "tv") {
+      // Bowled, leg before or stumped: straight in on the stumps.
+      look.set(0, 0.42, toWorld(BATTER).z);
+      zoom = 9;
+      [turnPace, zoomPace] = [6, 5];
+    }
+    if (view === "tv") {
+      // With a long lens a small step is a big one.
+      const lean = zoom / 30;
+      spot.add(new THREE.Vector3(this.lean.x * 1.8 * lean, -this.lean.y * 0.9 * lean, 0));
+    }
+    if (this.turn !== 0) spot.applyAxisAngle(UP, this.turn);
+
+    const ease = (pace: number) => 1 - Math.exp(-seconds * pace);
+    this.spot.lerp(spot, ease(isFollowing ? 3 : 4));
+    this.look.lerp(look, ease(turnPace));
     this.camera.position.copy(this.spot);
     this.camera.lookAt(this.look);
-    if (Math.abs(this.camera.fov - zoom) > 0.05) {
-      this.camera.fov += (zoom - this.camera.fov) * ease;
+    if (Math.abs(this.camera.fov - zoom) > 0.02) {
+      this.camera.fov += (zoom - this.camera.fov) * ease(zoomPace);
       this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Each camera moves a little with the ball, and never lets it pass behind itself. */
+  private goWithBall(view: CameraView, ball: THREE.Vector3, spot: THREE.Vector3): void {
+    if (view === "tv") {
+      spot.x += ball.x * 0.32;
+      spot.z = Math.max(spot.z - 2.5, ball.z + 6);
+      spot.y += Math.max(0, ball.z) * 0.12;
+    } else if (view === "batter") {
+      if (ball.z < -4) spot.set(ball.x * 0.4, 3.2, -SIZE * 1.05);
+      else spot.y = 2.4;
+    } else if (view === "bowler") {
+      if (ball.z > 4) spot.set(ball.x * 0.4, 3.2, SIZE * 1.05);
+      else spot.y = 2.2;
+    } else {
+      spot.set(ball.x * 0.5 + spot.x * 0.6, 7.5, ball.z * 0.5 + spot.z * 0.6);
     }
   }
 

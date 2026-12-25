@@ -1,25 +1,15 @@
 import { useRef } from "react";
 import { CAMERAS, cameraStore, canDraw3d, chooseCamera, type Camera } from "../lib/camera";
-import { MATCH } from "../lib/currentMatch";
 import { LESS_MOTION, useMedia } from "../lib/media";
 import { loginPrompt, saveSession, sessionStore } from "../lib/session";
 import { useStore } from "../lib/store";
 import { EffectsSwitch } from "./EffectsSwitch";
+import { EXTRAS } from "./Extras";
 import { Icon } from "./TheatreControls";
 import { WicketAlerts } from "./WicketAlerts";
 
 const LINKS = [
-  {
-    href: `/what-if${MATCH.record ? `/${MATCH.id}` : ""}`,
-    name: "What if?",
-    icon: "M4 10h5M9 10l6-5.500M9 10l6 5.500M12 4.500h3v3M12 15.500h3v-3",
-  },
-  { href: `/highlights/${MATCH.id}`, name: "Highlights", icon: "M4 4.500h12v11H4zM8.500 7.500v5l4-2.500z" },
-  {
-    href: "/room",
-    name: "Play with friends",
-    icon: "M7 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M2.500 16c.3-2.700 2-4 4.500-4s4.200 1.300 4.500 4M13 6a2.200 2.200 0 1 1 0 4.500M14 12.200c2 .200 3.200 1.500 3.500 3.800",
-  },
+  ...EXTRAS,
   { href: "/matches", name: "Real matches", icon: "M3.500 5h13v11h-13zM3.500 8.500h13M7 3v3.500M13 3v3.500" },
   { href: "/stats", name: "Stats and rankings", icon: "M4.500 16.500v-5M10 16.500v-13M15.500 16.500v-8" },
   {

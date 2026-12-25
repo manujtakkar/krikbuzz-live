@@ -37,7 +37,7 @@ Choices made where the brief left room, and what each one costs.
 
 - **Advisory locks instead of row locks.** With `FOR SHARE` and `FOR UPDATE` on the match row, new predictions kept joining the shared lock in front of a waiting ball. With 40 fans predicting nonstop on Postgres, the ball waited up to 2.3 seconds. Advisory locks let nobody pass whoever is waiting, and the ball waited 5 ms at most.
 - **The balls have database connections of their own,** one for each match. With one shared pool and a slowed-down database, 3,000 predictions at once made it queue for a connection, and it came 4.1 seconds after the last one. Now it is 2.6 seconds, where 2.5 is normal.
-- **A ball every 2.2 seconds,** not 2.5 as in the brief. The limit is 3, and this leaves room for a slow database or a server that dies.
+- **A ball every 2.5 seconds,** as in the brief. It was 2.2 at first, but then the camera could not follow a six into the stands and be back at the pitch in time. The limit is 3, so half a second is left for a slow database or a server that dies.
 - **The schedule comes from the time of the last ball in the database,** not from a local timer. A restart or a takeover carries on at the right moment.
 - **The Redis lease saves work; it is not what keeps balls correct.** The minimum gap is checked inside the locked transaction. If two instances both think they are the leader, one ball is still bowled. That is why a runner may carry on when Redis is down.
 - **An instance without the lease bowls a ball that is 0.3 seconds late.** Before, it waited until the lease of a dead leader ran out. When we killed the leader just before a ball was due, that made a gap of 4.1 to 4.4 s. Now it is 2.5 s, in 5 of 5 tries. Our earlier drill had missed this, because it killed the leader at a lucky moment.
@@ -208,6 +208,9 @@ Choices made where the brief left room, and what each one costs.
 
 - **Everything is still made by code.** There is no model or photo to download, so nothing needs a licence, and the scene stays small. A player is one skin over 14 bones, about 1,500 points, and one drawing step.
 - **Poses say where the hands and feet are.** Knees and elbows follow from that. So the same body can bat, bowl, crouch and run, and both hands stay on the bat.
+- **The camera follows the ball, 95 ms ahead of it.** In our measurement the ball stayed in the picture for all directions and all kinds of shots. The flat ground does the same.
+- **The score waits for the ball, for 900 ms at most.** Otherwise the board gives a wicket away before the ball is bowled. The brief asks for every ball within a second, so a long six is on the board while it still flies. With reduced motion, or in a tab that is not visible, nothing waits.
+- **A real match has no record of where the ball went,** so we draw a path that fits the runs, always the same one for the same ball, and say so under the ground. The wagon wheel only uses what is recorded.
 - **Players are close to their real size.** They were more than twice as big before, which is what made the ground look like a toy. The main camera uses a long lens instead, as television does.
 - **On a slow phone the shadows go first,** then the sharpness, and the drawn ground takes over last. Each player keeps a soft dark patch under the feet.
 - **The stumps fly only when they are hit:** bowled, stumped or run out. Over the 3D ground the match effects show the word alone.

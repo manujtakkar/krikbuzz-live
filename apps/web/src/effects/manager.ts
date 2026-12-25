@@ -9,10 +9,11 @@ import {
   type ServerMessage,
 } from "@krikbuzz/shared";
 import { lastSeqOf } from "../lib/feed";
-import { HIT_AT, SHOUTS } from "../lib/ground";
+import { GLASS_BEFORE_END, HIT_AT, planPlay, SHOUTS } from "../lib/ground";
 import { languageStore } from "../lib/language";
 import { findPrediction, ranksOf } from "../lib/match";
 import { matchFeed } from "../lib/matchFeed";
+import { withPath } from "../lib/path";
 import { LESS_MOTION } from "../lib/media";
 import { myPredictions } from "../lib/predictions";
 import { withoutMine } from "../lib/reactions";
@@ -21,7 +22,7 @@ import { Store } from "../lib/store";
 import { sidesOf, turnCard } from "./card";
 import type { Box, Effect } from "./draw";
 import { FloatingEmojis } from "./emojis";
-import { glassBreak } from "./glass";
+import { glassBreak, IMPACT_AT } from "./glass";
 import { highlight, wordOnly } from "./highlight";
 import { findCardPlace, findEmojiPlace, findScene } from "./scene";
 import { stumpsShatter } from "./stumps";
@@ -30,6 +31,8 @@ import { stumpsShatter } from "./stumps";
 type Kind = "ball" | "card" | "emojis";
 /** The fan first sees where the last ball of the over goes, and then what it means for the prediction. */
 const CARD_AFTER = 900;
+/** The word pops up in a quarter of a second, so it starts that much early. */
+const WORD_AFTER = 240;
 
 /**
  * Decides which live event gets an effect, and draws all effects on the one canvas over the page.
@@ -79,7 +82,7 @@ export class EffectsManager {
   private onLive(message: ServerMessage): void {
     // Nobody sees it, and the browser would play it late.
     if (document.hidden || this.isMuted) return;
-    if (message.type === "ball" && (message.boundary === 6 || message.wicket)) this.playBall(message);
+    if (message.type === "ball" && (message.boundary || message.wicket)) this.playBall(message);
     if (message.type === "prediction_result") this.playResult(message);
     if (message.type === "reactions") {
       const others = withoutMine(message.counts, this.mine);
@@ -109,31 +112,46 @@ export class EffectsManager {
     if (this.emojis.duration > 0) this.play("emojis", this.emojis, null);
   }
 
-  /** The score has changed already. The effect starts when the bat meets the ball on the ground. */
+  /**
+   * The fan first sees where the ball goes. The word comes when it gets there: at the rope, in the hands of
+   * the fielder, or at the stumps. A six leaves its path just before it comes down, and breaks the glass.
+   */
   private playBall(ball: BallMessage): void {
     const isStill = window.matchMedia(LESS_MOTION).matches;
     if (!this.isSmall && !isStill) this.ballOnTop.set(ball.seq);
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      // After a pause, a phone can get many balls at once. Then this one is old news.
-      if (lastSeqOf(matchFeed.get().feed) > ball.seq + 1) return;
-      const scene = findScene(this.isSmall || isStill);
-      if (!scene) return;
-      const shouts = SHOUTS[languageStore.get()];
-      const word = ball.wicket
-        ? { text: shouts.out, color: "#ff7a9f" }
-        : { text: shouts.six, color: "#ffc53d" };
-      const effect = isStill
-        ? highlight(scene, word)
-        : ball.wicket
-          ? !this.isSmall && document.querySelector('[data-testid="stadium"]')
-            ? wordOnly(scene, word)
-            : stumpsShatter(scene, word, ball.seq)
-          : glassBreak(scene, ball.direction ?? "straight", word, ball.seq);
-      this.play("ball", effect, scene.stage);
-      this.ballEndsAt = performance.now() + effect.duration;
-      if (effect.joltsAt) this.timer = setTimeout(jolt, effect.joltsAt);
-    }, HIT_AT);
+    const { endsAt } = planPlay(withPath(ball));
+    const startsAt = ball.boundary === 6 ? endsAt - GLASS_BEFORE_END - IMPACT_AT : endsAt - WORD_AFTER;
+    this.timer = setTimeout(
+      () => {
+        // After a pause, a phone can get many balls at once. Then this one is old news.
+        if (lastSeqOf(matchFeed.get().feed) > ball.seq + 1) return;
+        const scene = findScene(this.isSmall || isStill);
+        if (!scene) return;
+        // In the scoreboard the stumps stand for every wicket. On the ground nobody bowls a batter who is caught.
+        const kind = ball.wicket?.kind;
+        const breaksStumps = this.isSmall
+          ? kind
+          : kind === "bowled" || kind === "stumped" || kind === "runout";
+        const shouts = SHOUTS[languageStore.get()];
+        const word = ball.wicket
+          ? { text: shouts.out, color: "#ff7a9f" }
+          : ball.boundary === 6
+            ? { text: shouts.six, color: "#ffc53d" }
+            : { text: shouts.four, color: "#fff6ea" };
+        const effect = isStill
+          ? highlight(scene, word)
+          : ball.boundary === 6
+            ? glassBreak(scene, ball.direction ?? "straight", word, ball.seq)
+            : breaksStumps && (this.isSmall || !document.querySelector('[data-testid="stadium"]'))
+              ? stumpsShatter(scene, word, ball.seq)
+              : wordOnly(scene, word, ball.wicket !== null);
+        this.play("ball", effect, scene.stage);
+        this.ballEndsAt = performance.now() + effect.duration;
+        if (effect.joltsAt) this.timer = setTimeout(jolt, effect.joltsAt);
+      },
+      Math.max(HIT_AT, startsAt),
+    );
   }
 
   /** Turns over the card of my own prediction. A six or a wicket on the last ball is shown first. */

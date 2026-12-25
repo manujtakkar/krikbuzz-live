@@ -7,6 +7,7 @@ import { useGlide } from "../effects/glide";
 import { bandText } from "../lib/match";
 import { matchFeed, type FeedView } from "../lib/matchFeed";
 import { qrCode } from "../lib/qr";
+import { useSettled } from "../lib/settled";
 import { useStore } from "../lib/store";
 import { useRoom } from "./useRoom";
 
@@ -15,7 +16,8 @@ const SHOWN = 8;
 
 /** For the projector: the match, the code to join, and the ranking, which moves after every over. */
 export default function RoomScreen({ code }: { code: string }) {
-  const view = useStore(matchFeed);
+  const live = useStore(matchFeed);
+  const view = useSettled(live, true);
   const { room, error } = useRoom(code, 2_000, view.feed.lastResult);
   useEffect(() => matchFeed.start(), []);
   useEffect(() => {
@@ -25,7 +27,7 @@ export default function RoomScreen({ code }: { code: string }) {
     <main className="isolate grid min-h-dvh gap-4 overflow-x-clip p-4 lg:h-dvh lg:grid-cols-[minmax(0,1fr)_24rem] lg:p-5 2xl:grid-cols-[minmax(0,1fr)_30rem]">
       <div className="flex min-h-0 flex-col gap-3">
         <Scoreboard view={view} />
-        <Stadium view={view} className="flex min-h-0 flex-1 flex-col" />
+        <Stadium view={live} snapshot={view.feed.snapshot} className="flex min-h-0 flex-1 flex-col" />
       </div>
       <aside
         aria-label="The room"

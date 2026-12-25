@@ -24,6 +24,8 @@ function readSaved(): Camera {
 
 /** From where this fan watches, remembered on this device. */
 export const cameraStore = new Store<Camera>(readSaved());
+/** Where the ball is on the screen now. The 3D stadium sets it while it is on the page. */
+export const ballProbe: { now: (() => { x: number; y: number } | null) | null } = { now: null };
 /** False once this device has shown that it cannot draw the stadium fast enough. */
 export const canDraw3d = new Store<boolean>(true);
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { otherTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
-import { canDraw3d } from "../lib/camera";
+import { ballProbe, canDraw3d } from "../lib/camera";
 import { MATCH } from "../lib/currentMatch";
 import { planPlay } from "../lib/ground";
 import { nightShare, screenLines, teamColor } from "../lib/match";
@@ -17,6 +17,8 @@ const BREAKS_STUMPS = new Set(["bowled", "stumped", "runout"]);
 export function Stadium3D(props: {
   ball: BallMessage;
   isMoving: boolean;
+  /** True while an effect over the whole page takes the ball of a six out of the picture. */
+  isOnTop?: boolean;
   snapshot: StateMessage | null;
   camera: CameraView;
   /** Null in the page. Over the whole screen, a finger steers the camera instead of the page. */
@@ -27,11 +29,20 @@ export function Stadium3D(props: {
   isBoxed?: boolean;
   isSlowMotion?: boolean;
 }) {
-  const { ball, isMoving, snapshot, camera, mode, isTurned, isBoxed = false, isSlowMotion = false } = props;
+  const {
+    ball,
+    isMoving,
+    isOnTop = false,
+    snapshot,
+    camera,
+    mode,
+    isTurned,
+    isBoxed = false,
+    isSlowMotion = false,
+  } = props;
   const isInside = mode !== null || isBoxed;
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLDivElement>(null);
-  const batter = useRef<HTMLSpanElement>(null);
   const [scene, setScene] = useState<StadiumScene | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
 
@@ -100,11 +111,22 @@ export function Stadium3D(props: {
       isMoving,
       BREAKS_STUMPS.has(ball.wicket?.kind ?? ""),
     );
-    const { x, y } = scene.batterOnScreen();
-    batter.current!.style.translate = `${x}px ${y}px`;
     // A ball that was already there when the page opened must not start again when `isMoving` changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, ball.seq]);
+
+  useEffect(() => scene?.setBallLeaves(isOnTop && ball.boundary === 6), [scene, isOnTop, ball]);
+  useEffect(() => {
+    if (!scene) return;
+    ballProbe.now = () => {
+      const { x, y } = scene.ballOnScreen();
+      const page = canvas.current!.getBoundingClientRect();
+      return { x: page.x + x, y: page.y + y };
+    };
+    return () => {
+      ballProbe.now = null;
+    };
+  }, [scene]);
 
   useEffect(() => {
     if (!scene || !snapshot) return;
@@ -167,12 +189,6 @@ export function Stadium3D(props: {
         ref={canvas}
         data-testid="stadium"
         className={`absolute inset-0 size-full ${isInside ? "" : "lg:fixed lg:-z-10"}`}
-      />
-      {/* The effects over the page start from here. */}
-      <span
-        ref={batter}
-        data-part="batter"
-        className={`pointer-events-none absolute top-0 left-0 size-px ${isInside ? "" : "lg:fixed"}`}
       />
     </div>
   );

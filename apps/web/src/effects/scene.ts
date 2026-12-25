@@ -1,8 +1,9 @@
 import { TWO_COLUMNS } from "../lib/media";
+import { ballProbe } from "../lib/camera";
 import type { Box, Point, Scene } from "./draw";
 
 /** The place of a part of the page on the screen. Null when it is not there. */
-function boxOf(name: "score" | "digits" | "stats" | "over" | "ground" | "batter"): Box | null {
+function boxOf(name: "score" | "digits" | "stats" | "over" | "ground" | "ball"): Box | null {
   const box = document.querySelector(`[data-part="${name}"]`)?.getBoundingClientRect();
   return box && box.width > 0 ? box : null;
 }
@@ -50,7 +51,8 @@ export function findScene(isSmall: boolean): Scene | null {
   }
   const stage = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
   const ground = groundInView(score);
-  const batter = ground && boxOf("batter");
+  const flat = ground && boxOf("ball");
+  const ball = ground && (ballProbe.now?.() ?? (flat && middleOf(flat)));
   return {
     stage,
     word: {
@@ -58,7 +60,7 @@ export function findScene(isSmall: boolean): Scene | null {
       size: Math.min(stage.width * 0.5, stage.height * 0.34),
       maxWidth: stage.width * 0.86,
     },
-    bat: batter ? middleOf(batter) : { x: stage.width / 2, y: stage.height },
+    bat: ball ?? { x: stage.width / 2, y: stage.height },
   };
 }
 

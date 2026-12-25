@@ -1,6 +1,5 @@
 import {
   applyBall,
-  chooseShotFor,
   createMatchState,
   describeBall,
   getTeam,
@@ -13,25 +12,9 @@ import {
   type ForcedOutcome,
   type MatchState,
   type Scene,
-  type Shot,
 } from "@krikbuzz/shared";
 import { HIT_AT, planPlay, SLOW_MOTION } from "../lib/ground";
-
-/**
- * Where a few famous balls went, as every report of the match says. For all other balls of real matches the
- * record has no direction, so these pages draw one that fits the result, and say so.
- */
-const FAMOUS: Record<string, Shot> = {
-  "ind-sa-2024 2 19.1 W": { stroke: "loft", zone: "long off" },
-  "ind-pak-2022 2 18.5 6": { stroke: "loft", zone: "long on" },
-  "ind-pak-2022 2 18.6 6": { stroke: "flick", zone: "fine leg" },
-};
-
-export function withPath(ball: BallMessage): BallMessage {
-  if (ball.shot || ball.extraType === "wide") return ball;
-  const known = FAMOUS[`${ball.matchId} ${ball.innings} ${ball.ballNumber} ${ball.label}`];
-  return { ...ball, shot: known ?? chooseShotFor(ball, ball.battingTeamId, ball.seq) };
-}
+import { withPath } from "../lib/path";
 
 export const openFilm = (film: Film): Scene[] =>
   scenesOf({ ...film, balls: film.balls.map(withPath) }, createMatchState(film.battingFirstTeamId));

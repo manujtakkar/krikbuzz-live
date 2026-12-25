@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BallMessage, Shot } from "@krikbuzz/shared";
-import { FIELDERS, planPlay, project, shareDrawn, type Place } from "../src/lib/ground";
+import { FIELDERS, followFlat, planPlay, project, shareDrawn, type Place } from "../src/lib/ground";
 import { script } from "./script";
 
 /** All four scripted matches, so every kind of ball is drawn at least once. */
@@ -90,5 +90,20 @@ describe("the ground", () => {
     expect(shares[0]).toBe(0);
     expect(shares.at(-1)).toBe(1);
     expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  });
+
+  it("keeps the ball in the picture with the flat camera, and is back for the next one", () => {
+    for (const ball of balls) {
+      const play = planPlay(ball);
+      const shots = followFlat(play, 1_800);
+      expect(shots.map(({ at }) => at)).toEqual(shots.map(({ at }) => at).toSorted((a, b) => a - b));
+      expect(shots.at(-1)!.at).toBeLessThan(2_500 + 380);
+      for (const { at, place } of play.line.length > 1 ? play.line : []) {
+        const shot = shots.find((each) => each.at === at)!;
+        const { x, y } = project(place);
+        expect(Math.abs(x - shot.x) * shot.zoom).toBeLessThan(200);
+        expect(Math.abs(y - shot.y) * shot.zoom).toBeLessThan(125);
+      }
+    }
   });
 });

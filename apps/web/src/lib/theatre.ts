@@ -1,6 +1,7 @@
 import { CrowdSound } from "./crowdSound";
 import { cameraStore, type Camera } from "./camera";
 import { HIT_AT, planPlay } from "./ground";
+import { withPath } from "./path";
 import { matchFeed } from "./matchFeed";
 import { radioStore } from "./radio";
 import { Store } from "./store";
@@ -139,7 +140,7 @@ function startSenses(): void {
     radioStore.subscribe(tune),
     matchFeed.onLive((message) => {
       if (message.type !== "ball" || document.hidden) return;
-      const play = planPlay(message);
+      const play = planPlay(withPath(message));
       crowd?.play(play);
       if (play.line.length > 0) buzzAt(HIT_AT, [18]);
       if (play.moment) buzzAt(play.endsAt, play.moment === "four" ? [40, 40, 40] : [70, 40, 70, 40, 140]);

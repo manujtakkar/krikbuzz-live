@@ -12,6 +12,7 @@ import { matchFeed } from "./lib/matchFeed";
 import { HELD_UPRIGHT, TWO_COLUMNS, useMedia } from "./lib/media";
 import { myPredictions } from "./lib/predictions";
 import { replay } from "./lib/replay";
+import { useSettled } from "./lib/settled";
 import { useStore } from "./lib/store";
 import { theatreStore } from "./lib/theatre";
 import { AskTab } from "./tabs/AskTab";
@@ -46,7 +47,7 @@ export function App() {
   const hasTwoColumns = useMedia(TWO_COLUMNS);
   useEffect(() => matchFeed.start(), []);
   useEffect(() => myPredictions.start(), []);
-  useScoreInTitle(view.feed.snapshot);
+
   const theatre = useStore(theatreStore);
   const isHeldUpright = useMedia(HELD_UPRIGHT);
   const hidesEffects = theatre !== null && (isHeldUpright || theatre.mode === "vr");
@@ -58,6 +59,10 @@ export function App() {
   const [seenChat, setSeenChat] = useState(0);
   if (tab === "Chat" && seenChat !== newestChat) setSeenChat(newestChat);
   const unread = tab === "Chat" ? 0 : chat.filter((message) => message.id > seenChat).length;
+
+  // Predictions close at once, so the Predict tab does not wait. Everything that shows the score does.
+  const settled = useSettled(view, hasTwoColumns || tab === "Live");
+  useScoreInTitle(settled.feed.snapshot);
 
   function open(next: Tab) {
     setTab(next);
@@ -73,13 +78,17 @@ export function App() {
   return (
     // Cut off at the sides, so the page does not get wider when the scoreboard shakes.
     <div className="isolate flex h-dvh flex-col overflow-x-clip sideways:pb-[env(safe-area-inset-bottom)] lg:px-5">
-      <Header view={view} />
+      <Header view={settled} />
       <div className="flex min-h-0 flex-1 flex-col sideways:grid sideways:grid-cols-2 sideways:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-5 lg:pb-5">
         {/* On a phone held sideways this box is not there: the scoreboard lies across the top of both columns. */}
         <div className="sideways:contents lg:row-span-2 lg:flex lg:min-h-0 lg:flex-col lg:gap-3">
-          <Scoreboard view={view} />
+          <Scoreboard view={settled} />
           {hasTwoColumns && (
-            <Stadium view={view} className="flex min-h-0 flex-1 flex-col sideways:row-span-2" />
+            <Stadium
+              view={view}
+              snapshot={settled.feed.snapshot}
+              className="flex min-h-0 flex-1 flex-col sideways:row-span-2"
+            />
           )}
         </div>
         {/* Below the content on phones, within reach of a thumb. Above it on wide screens. */}
@@ -95,11 +104,11 @@ export function App() {
             tabIndex={0}
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 lg:px-5 lg:pb-6"
           >
-            {tab === "Live" && <LiveTab view={view} />}
+            {tab === "Live" && <LiveTab view={settled} live={view} />}
             {tab === "Predict" && <PredictTab view={view} />}
-            {tab === "Chat" && <ChatTab view={view} onReplay={replayFromChat} />}
-            {tab === "Scorecard" && <ScorecardTab view={view} />}
-            {tab === "Players" && <PlayersTab view={view} />}
+            {tab === "Chat" && <ChatTab view={settled} onReplay={replayFromChat} />}
+            {tab === "Scorecard" && <ScorecardTab view={settled} />}
+            {tab === "Players" && <PlayersTab view={settled} />}
             {tab === "Ask" && <AskTab view={view} />}
           </div>
         </main>

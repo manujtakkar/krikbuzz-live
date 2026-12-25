@@ -16,11 +16,12 @@ export function highlight(scene: Scene, word: Word): Effect {
   };
 }
 
-/** Over the stadium in 3D, where the real stumps fly. Drawn ones on top of them would look like a cartoon. */
-export function wordOnly(scene: Scene, word: Word): Effect {
+/** Only the word. In the 3D stadium the real stumps fly, and drawn ones on top would look like a cartoon. */
+export function wordOnly(scene: Scene, word: Word, isWicket: boolean): Effect {
+  const duration = isWicket ? 1_200 : 850;
   return {
-    duration: DURATION,
-    joltsAt: 260,
-    draw: (context, time) => drawWord(context, scene, word, time - 240, DURATION - 240),
+    duration,
+    joltsAt: isWicket ? 240 : undefined,
+    draw: (context, time) => drawWord(context, scene, word, time - 40, duration - 40),
   };
 }

@@ -21,7 +21,7 @@ export interface Scene {
   stage: Box;
   /** The middle of the big word, the size of its letters, and the most room it may take. */
   word: Point & { size: number; maxWidth: number };
-  /** Where the ball leaves the bat. */
+  /** Where the ball is when the effect starts. */
   bat: Point;
 }
 

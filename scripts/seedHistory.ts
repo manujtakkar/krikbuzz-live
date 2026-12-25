@@ -4,7 +4,7 @@
  *   DATABASE_URL=... npm run seed:history -- --balls 250000
  *
  * Without DATABASE_URL it fills the PGlite folder in DATA_DIR. The match must be empty and the server
- * stopped. The balls are the ones that the match would really have had, one every 2.2 seconds until now.
+ * stopped. The balls are the ones that the match would really have had, one every 2.5 seconds until now.
  */
 import { parseArgs } from "node:util";
 import { eq } from "drizzle-orm";
