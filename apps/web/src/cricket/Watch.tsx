@@ -55,7 +55,7 @@ export function Watch({ matchId, video: loaded }: { matchId: string; video: Matc
         ))}
       {!video && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-dust">
-          Watch live in India on
+          In India, check if it is on
           {SERVICES.map(({ name, href }) => (
             <a
               key={name}
@@ -67,7 +67,9 @@ export function Watch({ matchId, video: loaded }: { matchId: string; video: Matc
               {name}
             </a>
           ))}
-          <span className="basis-full">The rights differ from series to series.</span>
+          <span className="basis-full">
+            Not every match is shown, and the rights differ from series to series.
+          </span>
         </p>
       )}
       {session?.user.role === "admin" && (
