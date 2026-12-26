@@ -183,17 +183,20 @@ function BallRow(props: {
  */
 function useSteadyScroll(list: React.RefObject<HTMLDivElement | null>, balls: BallMessage[]): number {
   const lastSeq = balls.at(-1)?.seq ?? 0;
-  const previousHeight = useRef(0);
+  const previous = useRef({ height: 0, balls });
   const [seenSeq, setSeenSeq] = useState(lastSeq);
   const [isAway, setIsAway] = useState(false);
 
   useLayoutEffect(() => {
     const scroller = scrollParent(list.current);
     if (!scroller) return;
-    const added = scroller.scrollHeight - previousHeight.current;
-    if (previousHeight.current > 0 && scroller.scrollTop > 40) scroller.scrollTop += added;
-    previousHeight.current = scroller.scrollHeight;
-  }, [list, balls]);
+    const { height, balls: before } = previous.current;
+    // Only new balls push the text down. "Show more balls" adds height too, but below.
+    if (before !== balls && height > 0 && scroller.scrollTop > 40) {
+      scroller.scrollTop += scroller.scrollHeight - height;
+    }
+    previous.current = { height: scroller.scrollHeight, balls };
+  });
 
   useLayoutEffect(() => {
     const scroller = scrollParent(list.current);

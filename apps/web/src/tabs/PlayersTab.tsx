@@ -87,7 +87,7 @@ function Leaders({ season }: { season: Season }) {
   return (
     <section aria-labelledby="race-title">
       <h2 id="race-title" className="text-2xl">
-        Leaders here
+        Leaders
       </h2>
       <p className="mb-3 text-sm text-dust">
         From the last {season.matches === 1 ? "simulated match" : `${season.matches} simulated matches`}, not
@@ -139,7 +139,7 @@ function Table({ season }: { season: Season }) {
   return (
     <section aria-labelledby="table-title">
       <h2 id="table-title" className="mb-2 text-2xl">
-        League table
+        Head to head
       </h2>
       <table className="numeric w-full text-sm">
         <thead className="text-dust">

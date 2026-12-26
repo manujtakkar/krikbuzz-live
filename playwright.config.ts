@@ -6,7 +6,9 @@ const port = 3222;
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  workers: 4,
+  // GitHub gives a private repository two processors.
+  workers: process.env.CI ? 2 : 4,
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
   timeout: 40_000,
   // The demo match goes on during the tests. Now and then it bowls a six of its own at a bad moment.
   retries: 2,
@@ -14,6 +16,9 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     // Uses the installed Chrome, so there is no browser to download. CI installs its own Chromium.
     channel: process.env.CI ? "chromium" : "chrome",
+    // Without a graphics chip, Chrome draws 3D with the processor. That takes so long that the page cannot
+    // even connect. So the tests see the flat ground, as a phone without 3D does.
+    launchOptions: { args: ["--disable-3d-apis"] },
     // What a small phone has left between the bars of its browser.
     viewport: { width: 360, height: 640 },
   },

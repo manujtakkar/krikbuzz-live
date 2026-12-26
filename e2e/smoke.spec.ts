@@ -715,8 +715,11 @@ test("the newest ball of a long over is in view at every size", async ({ page, r
   ] as const) {
     await page.setViewportSize({ width, height });
     // On a phone it is below the ground.
-    await balls.first().scrollIntoViewIfNeeded();
-    await expect(balls.first()).toBeInViewport({ ratio: 1 });
+    await expect(async () => {
+      // A new size can draw the list again while we scroll to it.
+      await balls.first().scrollIntoViewIfNeeded({ timeout: 1_000 });
+      await expect(balls.first()).toBeInViewport({ ratio: 1, timeout: 1_000 });
+    }).toPass();
     await expect(balls.last()).not.toBeInViewport();
     await expectAccessible(page, `a long over at ${width} by ${height}`);
   }

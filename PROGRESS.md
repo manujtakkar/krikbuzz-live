@@ -255,6 +255,5 @@ Asked for by the owner on 25 December: things that make a judge take part.
 These need the owner, a device or a login:
 
 - The admin login and the admin panel on the live link. Both are tested locally.
-- The first run of the CI workflow, on the Actions tab of GitHub.
 - Voice questions with a real microphone, the radio by ear, installing on iOS or Android, and a wicket alert from the live app.
 - `.railway/railway.ts` on a real project.
