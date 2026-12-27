@@ -280,6 +280,11 @@ export class Figure {
     this.apply(this.now);
   }
 
+  /** A little above the head, also of a batter who bends over the bat. */
+  aboveHead(at: THREE.Vector3): THREE.Vector3 {
+    return at.copy(this.root.position).setY(METRE * 1.95);
+  }
+
   wear(team: string): void {
     this.mesh.geometry = bodyOf(this.role, team, this.variant);
   }

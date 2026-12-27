@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { otherTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
+import { getPlayer, otherTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
 import { ballProbe, canDraw3d } from "../lib/camera";
 import { MATCH } from "../lib/currentMatch";
 import { planPlay } from "../lib/ground";
-import { nightShare, screenLines, teamColor } from "../lib/match";
+import { atTheCrease, nightShare, screenLines, teamColor } from "../lib/match";
 import { listenToTurns, type TheatreMode } from "../lib/theatre";
 import type { CameraView, StadiumScene } from "../stadium/scene";
 import { describe, RUN_IN_AT } from "./Ground";
 
+const NAME =
+  "pointer-events-none absolute top-0 left-0 rounded-full bg-night/75 px-2 py-0.5 text-xs font-semibold whitespace-nowrap opacity-0 transition-opacity duration-200 lg:text-sm";
 const BREAKS_STUMPS = new Set(["bowled", "stumped", "runout"]);
 
 /**
@@ -28,6 +30,8 @@ export function Stadium3D(props: {
   /** True on the pages where the stadium is a picture among other things, also on a wide screen. */
   isBoxed?: boolean;
   isSlowMotion?: boolean;
+  /** Names over the striker and the bowler. */
+  showsNames?: boolean;
 }) {
   const {
     ball,
@@ -39,10 +43,13 @@ export function Stadium3D(props: {
     isTurned,
     isBoxed = false,
     isSlowMotion = false,
+    showsNames = false,
   } = props;
   const isInside = mode !== null || isBoxed;
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLDivElement>(null);
+  const strikerName = useRef<HTMLSpanElement>(null);
+  const bowlerName = useRef<HTMLSpanElement>(null);
   const [scene, setScene] = useState<StadiumScene | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
 
@@ -114,6 +121,31 @@ export function Stadium3D(props: {
     // A ball that was already there when the page opened must not start again when `isMoving` changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, ball.seq]);
+
+  useEffect(() => {
+    if (!scene || !showsNames) return;
+    const next = snapshot && atTheCrease(snapshot.state, ball);
+    const write = (element: HTMLElement | null, id: string | null, at: { x: number; y: number } | null) => {
+      if (!element) return;
+      element.style.opacity = id && at ? "1" : "0";
+      if (!id || !at) return;
+      element.textContent = getPlayer(id).shortName;
+      element.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`;
+    };
+    // On a wide screen the picture is larger than this part of the page. In the full screen both are the same.
+    const page = canvas.current!.getBoundingClientRect();
+    const free = area.current!.getBoundingClientRect();
+    const shift = mode ? { x: 0, y: 0 } : { x: page.x - free.x, y: page.y - free.y };
+    scene.setAfterDraw(() => {
+      const places = scene.namePlaces();
+      const who = places?.isNext ? next : ball;
+      const move = (at: { x: number; y: number } | null | undefined) =>
+        at ? { x: at.x + shift.x, y: at.y + shift.y } : null;
+      write(strikerName.current, who?.strikerId ?? null, move(places?.striker));
+      write(bowlerName.current, who?.bowlerId ?? null, move(places?.bowler));
+    });
+    return () => scene.setAfterDraw(null);
+  }, [scene, showsNames, snapshot, ball, mode, isTurned]);
 
   useEffect(() => scene?.setBallLeaves(isOnTop && ball.boundary === 6), [scene, isOnTop, ball]);
   useEffect(() => {
@@ -190,6 +222,12 @@ export function Stadium3D(props: {
         data-testid="stadium"
         className={`absolute inset-0 size-full ${isInside ? "" : "lg:fixed lg:-z-10"}`}
       />
+      {showsNames && (
+        <>
+          <span ref={strikerName} aria-hidden="true" className={NAME} />
+          <span ref={bowlerName} aria-hidden="true" className={NAME} />
+        </>
+      )}
     </div>
   );
 }

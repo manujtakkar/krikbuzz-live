@@ -44,6 +44,42 @@ export function asInRealMatches(chance: number, state: MatchState): number {
   return forFirst / (forFirst + forSecond);
 }
 
+/**
+ * How many runs the first innings will probably come to, or null when that is not a question: in a chase,
+ * after the innings, and before its first over is done. From the same odds as the win chance.
+ */
+export function expectedTotal(state: MatchState): number | null {
+  const innings = currentInnings(state);
+  if (innings.number !== 1 || innings.complete || innings.legalBalls < BALLS_PER_OVER) return null;
+  stillToCome ??= buildStillToCome();
+  return Math.round(innings.runs + stillToCome[BALLS - innings.legalBalls]![MAX_WICKETS - innings.wickets]!);
+}
+
+/** The runs still to come on average, by balls and by wickets left. */
+let stillToCome: number[][] | undefined;
+
+function buildStillToCome(): number[][] {
+  const table: number[][] = [Array<number>(MAX_WICKETS + 1).fill(0)];
+  for (let balls = 1; balls <= BALLS; balls++) {
+    const over = Math.floor((BALLS - balls) / BALLS_PER_OVER) + 1;
+    const row = [0];
+    for (let wickets = 1; wickets <= MAX_WICKETS; wickets++) {
+      const odds = oddsOfOneBall(over, wickets <= 3);
+      const next = table[balls - 1]!;
+      let runs = odds.wicket * next[wickets - 1]!;
+      let sameBall = 0;
+      for (let gained = 0; gained < odds.legal.length; gained++) {
+        runs += odds.legal[gained]! * (gained + next[wickets]!) + odds.illegal[gained]! * gained;
+        sameBall += odds.illegal[gained]!;
+      }
+      // After a wide or no-ball everything is as it was before, so the sum has itself in it.
+      row.push(runs / (1 - sameBall));
+    }
+    table.push(row);
+  }
+  return table;
+}
+
 interface Tables {
   /** Chance that the side batting first wins, by balls left, wickets left and runs scored. */
   firstInnings: Float32Array;

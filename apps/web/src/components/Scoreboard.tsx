@@ -1,6 +1,7 @@
 import {
   chaseEquation,
   currentInnings,
+  expectedTotal,
   formatOvers,
   getPlayer,
   getTeam,
@@ -27,6 +28,7 @@ export function Scoreboard({ view }: { view: FeedView }) {
   const innings = currentInnings(state);
   const first = state.innings[0]!;
   const chase = chaseEquation(state);
+  const expected = expectedTotal(state);
 
   const batting = getTeam(innings.battingTeamId);
   const color = teamColor(batting.id);
@@ -74,7 +76,9 @@ export function Scoreboard({ view }: { view: FeedView }) {
             ? `${state.result.text}. ${MATCH.record ? "The replay starts again soon." : "Next match starting."}`
             : chase
               ? `Need ${chase.runs} from ${chase.balls} ${chase.balls === 1 ? "ball" : "balls"} at ${chase.rate.toFixed(2)} an over`
-              : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
+              : expected
+                ? `First innings, on course for about ${expected}`
+                : `First innings, ${getTeam(first.bowlingTeamId).name} bowling`}
         </p>
       </div>
       {/* On a phone this is on the Live tab, so that the score has room on every tab. */}

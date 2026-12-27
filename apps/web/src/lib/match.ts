@@ -1,4 +1,6 @@
 import {
+  type InningsState,
+  BALLS_PER_OVER,
   bucketForRuns,
   chaseEquation,
   currentInnings,
@@ -79,3 +81,54 @@ export const timeOf = (value: number | string) =>
 /** The first team of a match is orange and the second blue. Checked for contrast and colour blindness on our dark background. */
 export const teamColor = (teamId: string) =>
   matchOfTeam(teamId).teams[0].id === teamId ? "#ff8a3d" : "#4cc3ff";
+
+interface Partnership {
+  /** The wicket that ended it, or the one it is still batting for. */
+  wicket: number;
+  pair: [string, string];
+  runs: number;
+  balls: number;
+  isUnbroken: boolean;
+}
+
+/** Who batted together, worked out from the wickets: the next in the list always comes in for the one who left. */
+export function partnerships(innings: InningsState): Partnership[] {
+  if (innings.legalBalls === 0 && innings.runs === 0) return [];
+  const order = innings.batters.map((card) => card.playerId);
+  let pair: [string, string] = [order[0]!, order[1]!];
+  let next = 2;
+  let from = { runs: 0, legalBalls: 0 };
+  const all: Partnership[] = [];
+  const add = (to: typeof from, wicket: number, isUnbroken: boolean) =>
+    all.push({
+      wicket,
+      pair,
+      runs: to.runs - from.runs,
+      balls: to.legalBalls - from.legalBalls,
+      isUnbroken,
+    });
+  for (const fall of innings.fallOfWickets) {
+    add(fall, fall.wicket, false);
+    from = fall;
+    const replacement = order[next++];
+    // After the last wicket nobody is left to come in.
+    if (!replacement) return all;
+    pair = pair[0] === fall.playerId ? [pair[1], replacement] : [pair[0], replacement];
+  }
+  add(innings, innings.wickets + 1, !innings.complete);
+  return all;
+}
+
+/**
+ * Who gets ready for the ball after this one. After an over nobody knows the next bowler yet, and between
+ * two innings nobody knows anything.
+ */
+export function atTheCrease(state: MatchState, ball: { innings: number }) {
+  const innings = currentInnings(state);
+  if (state.result || innings.number !== ball.innings || innings.complete) return null;
+  const isNewOver = innings.legalBalls % BALLS_PER_OVER === 0;
+  return {
+    strikerId: innings.strikerId,
+    bowlerId: isNewOver ? null : (innings.overs.at(-1)?.bowlerId ?? null),
+  };
+}

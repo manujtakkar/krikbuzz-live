@@ -30,6 +30,7 @@ At the first visit five slides show what is here, and then a list of all feature
 <img src="docs/images/camera.webp" width="70%" alt="The camera follows a six into the stands, a four to the rope, and a catch in the deep">
 
 - **The camera follows the ball,** as on television: close on the pitch, out with the shot, and back before the next ball.
+- **The batter and the bowler wear their names** until the ball is hit. Then the names get out of the way.
 - **The score waits for the ball.** The board turns when the ball has got somewhere, and never later than a second after it was bowled.
 - **A six breaks the glass on the side where it was hit.** The server stores the direction with the ball, so every fan sees the same six.
 - **A wicket shatters the stumps,** shakes the scoreboard a little, and phones that can do so vibrate.

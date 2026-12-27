@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { applyBall, createMatchState, nextDelivery, realWinChance, winChance, type MatchState } from "../src";
+import {
+  applyBall,
+  createMatchState,
+  expectedTotal,
+  nextDelivery,
+  realWinChance,
+  winChance,
+  type MatchState,
+} from "../src";
 
 /** Plays a whole match and returns the state before every ball, with the final state last. */
 function playMatch(seed: number): MatchState[] {
@@ -82,6 +90,42 @@ describe("win chance", () => {
     for (const { said, happened, count } of bands) {
       expect(count).toBeGreaterThan(100);
       expect(Math.abs(said - happened) / count).toBeLessThan(0.07);
+    }
+  });
+});
+
+describe("the expected total", () => {
+  /** The states of many first innings, each until its end. */
+  const all = Array.from({ length: 300 }, (_, seed) => {
+    let state = createMatchState("ind");
+    const states: MatchState[] = [];
+    while (state.currentInnings === 1) {
+      state = applyBall(state, nextDelivery(state, 5_000 + seed));
+      states.push(state);
+    }
+    return { states, total: state.innings[0]!.runs };
+  });
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  it("is right on average, early and late in the innings", () => {
+    for (const balls of [6, 36, 60, 90, 110]) {
+      const misses = all.flatMap(({ states, total }) => {
+        const state = states.find(
+          (each) => each.innings[0]!.legalBalls === balls && !each.innings[0]!.complete,
+        );
+        return state ? [expectedTotal(state)! - total] : [];
+      });
+      expect(Math.abs(average(misses)), `after ${balls} balls`).toBeLessThan(4);
+    }
+  });
+
+  it("says nothing before an over is done, after the innings and in a chase", () => {
+    expect(expectedTotal(createMatchState("ind"))).toBeNull();
+    const { states } = all[0]!;
+    expect(expectedTotal(states[2]!)).toBeNull();
+    expect(expectedTotal(states.at(-1)!)).toBeNull();
+    for (const state of states.slice(12, -1)) {
+      expect(expectedTotal(state)).toBeGreaterThanOrEqual(state.innings[0]!.runs);
     }
   });
 });

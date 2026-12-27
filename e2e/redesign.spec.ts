@@ -87,3 +87,16 @@ test("the ground fills the screen, keeps the keyboard inside, and gives the page
   await expect(stage).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Full screen" })).toBeVisible();
 });
+
+test("the scorecard says who batted together, and the scoreboard where the first innings is heading", async ({
+  page,
+}) => {
+  await openLive(page);
+  const board = page.getByRole("region", { name: "Scoreboard" });
+  await expect(board.getByText(/^(First innings, on course for about \d{2,3}|Need \d+ from)/)).toBeVisible({
+    timeout: 25_000,
+  });
+  await openTab(page, "Scorecard");
+  const pairs = page.locator("section", { has: page.getByRole("heading", { name: "Partnerships" }) });
+  await expect(pairs.getByRole("listitem").first()).toContainText(/^.+ and .+\d+ \(\d+\)$/);
+});

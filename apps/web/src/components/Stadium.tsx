@@ -109,6 +109,7 @@ function LiveGround(props: { view: FeedView; latest: BallMessage; snapshot: Stat
               camera={theatre?.camera ?? (camera === "flat" ? "tv" : camera)}
               mode={theatre?.mode ?? null}
               isTurned={isTurned}
+              showsNames={replay === null}
             />
             {theatre?.mode !== "vr" && (
               <svg

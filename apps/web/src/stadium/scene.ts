@@ -66,6 +66,9 @@ const SPARKS = 420;
 /** The camera looks this far ahead of the ball. It makes up for its own weight. */
 const LEAD_MS = 95;
 
+/** Null when it is not in the picture. */
+type ScreenPlace = { x: number; y: number } | null;
+
 /**
  * The stadium in 3D. It only draws: what happens comes from `planPlay`, the same plan that moves the flat
  * ground, so both always show the stored ball.
@@ -97,6 +100,7 @@ export class StadiumScene {
     uScale: { value: 600 },
   };
 
+  private afterDraw: (() => void) | null = null;
   private play: Play | null = null;
   private moves: ReturnType<typeof movesOf> | null = null;
   /** The time in the stadium. It runs slower than a real clock during a replay in slow motion. */
@@ -273,6 +277,11 @@ export class StadiumScene {
     this.hasSlowMotion = isOn;
   }
 
+  /** What to do after every picture, for the parts that the page draws over it. */
+  setAfterDraw(action: (() => void) | null): void {
+    this.afterDraw = action;
+  }
+
   setScreen(lines: Parameters<Arena["setScreen"]>[0]): void {
     this.arena.setScreen(lines);
   }
@@ -357,6 +366,26 @@ export class StadiumScene {
     this.ballLeaves = leaves;
   }
 
+  /**
+   * Where the striker and the bowler are, while they get ready: for the ball that is shown until it is hit,
+   * and then for the next one. After the hit everybody runs, and names would only be in the way.
+   */
+  namePlaces(): { isNext: boolean; striker: ScreenPlace; bowler: ScreenPlace } | null {
+    const time = this.clock - this.startedAt;
+    const isNext = time > this.runInAt;
+    if (!this.play || this.stereo || (time > HIT_AT && !isNext)) return null;
+    const place = (figure: Figure): ScreenPlace => {
+      const at = figure.aboveHead(new THREE.Vector3()).project(this.camera);
+      if (Math.abs(at.x) > 0.95 || Math.abs(at.y) > 0.9 || at.z > 1) return null;
+      return { x: ((at.x + 1) / 2) * this.size.width, y: ((1 - at.y) / 2) * this.size.height };
+    };
+    const [striker, bowler] = [place(this.players.batter), place(this.players.bowler)];
+    // From far away the two names would lie on each other.
+    const touch =
+      striker && bowler && Math.abs(striker.x - bowler.x) < 90 && Math.abs(striker.y - bowler.y) < 28;
+    return { isNext, striker, bowler: touch ? null : bowler };
+  }
+
   /** Where the ball is on the screen, for the effects that are drawn over the page. */
   ballOnScreen(): { x: number; y: number } {
     const at = this.ball.position.clone().project(this.camera);
@@ -410,6 +439,7 @@ export class StadiumScene {
     if (this.play && this.moves) this.movePlay(this.play, this.moves, time, seconds);
     this.moveCamera(time, now, seconds);
     this.render();
+    this.afterDraw?.();
   };
 
   private paceNow(): number {

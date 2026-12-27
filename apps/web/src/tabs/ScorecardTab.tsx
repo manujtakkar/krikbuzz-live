@@ -14,6 +14,7 @@ import { SummaryCard } from "../components/SummaryCard";
 import { WagonWheel } from "../components/WagonWheel";
 import { Worm } from "../components/Worm";
 import { MATCH } from "../lib/currentMatch";
+import { partnerships, teamColor } from "../lib/match";
 import type { FeedView } from "../lib/matchFeed";
 
 export function ScorecardTab({ view }: { view: FeedView }) {
@@ -54,6 +55,7 @@ export function ScorecardTab({ view }: { view: FeedView }) {
           liveBalls={view.feed.balls}
         />
       )}
+      <Partnerships innings={innings} />
       <FallOfWickets innings={innings} />
     </div>
   );
@@ -168,6 +170,39 @@ function Bowling({ innings }: { innings: InningsState }) {
           </tbody>
         </table>
       )}
+    </section>
+  );
+}
+
+/** Who scored together, and how much. The longest bar is the best of the innings. */
+function Partnerships({ innings }: { innings: InningsState }) {
+  const all = partnerships(innings);
+  const best = Math.max(1, ...all.map(({ runs }) => runs));
+  if (all.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-1 text-2xl">Partnerships</h2>
+      <ol className="numeric grid gap-2.5 text-sm">
+        {all.map(({ wicket, pair, runs, balls, isUnbroken }) => (
+          <li key={wicket}>
+            <p className="flex justify-between gap-3">
+              <span className="min-w-0 truncate font-medium">
+                {pair.map((id) => getPlayer(id).shortName).join(" and ")}
+                {isUnbroken && <span className="text-lamp"> together now</span>}
+              </span>
+              <span className="shrink-0">
+                <b className="font-semibold">{runs}</b> <span className="text-dust">({balls})</span>
+              </span>
+            </p>
+            <span aria-hidden="true" className="mt-1 block h-1.5 overflow-hidden rounded-full bg-pitch">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${(runs / best) * 100}%`, background: teamColor(innings.battingTeamId) }}
+              />
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
