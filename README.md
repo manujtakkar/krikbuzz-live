@@ -57,14 +57,14 @@ All of it is drawn on one canvas by our own code, in under 2 seconds. It never b
 | Back after 8 seconds without network                | All missed balls in order, 31 ms after the connection opened                                              |
 | The rules, as a new fan meets them                  | 11 of 11 passed: signup, login, prediction, a second one, chat limits, abuse, `simulate`, reconnect       |
 
-| On one server with 1 CPU and 512 MB, like the live one   | Result                                                                               |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 25,000 fans at once                                      | The last one had each ball after 223 ms                                              |
-| 3,000 fans send 15,000 reactions a second                | All 20,864 deliveries in order, 60 ms at most, with a third of the CPU               |
-| 20 clients read all of 250,000 balls while 50 fans watch | All complete and in order. Live balls took 77 ms at most, and the server used 153 MB |
-| 3,000 fans predict at the same time                      | 1,100 predictions a second, and never more than 2.6 seconds between two balls        |
-| Redis is frozen for 9 seconds                            | The match goes on, with 2.5 seconds between two balls at most and none lost          |
-| The server that runs the match is killed                 | A second one bowls the next ball, with 2.5 seconds between two balls at most         |
+| On one server with 1 CPU and 512 MB, like the live one   | Result                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 25,000 fans at once                                      | The last one had each ball after 223 ms                                       |
+| 3,000 fans send 15,000 reactions a second                | All 20,864 deliveries in order, 60 ms at most, with a third of the CPU        |
+| 50 clients start at `since=0`, with 168,000 balls stored | All 50 were live within 0.8 s, in order, with no ball missing or repeated     |
+| 3,000 fans predict at the same time                      | 1,100 predictions a second, and never more than 2.6 seconds between two balls |
+| Redis is frozen for 9 seconds                            | The match goes on, with 2.5 seconds between two balls at most and none lost   |
+| The server that runs the match is killed                 | A second one bowls the next ball, with 2.5 seconds between two balls at most  |
 
 [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) says how, and what would break first with 100,000 fans.
 

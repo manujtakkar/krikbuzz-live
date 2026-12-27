@@ -6,7 +6,7 @@
 const list = (words: string) => words.trim().split(/\s+/);
 
 const ABUSIVE_WORDS = list(`
-  fuck fucks fucker fuckers fucked fucking fuckin fuckface fucktard fuk fck fuq fuxk fvck fcuk phuck phuk
+  fuck fucks fucker fuckers fucked fucking fuckin fuckface fucktard fuckoff fuckyou fku fuk fck fuq fuxk fvck fcuk phuck phuk
   motherfucker motherfucking mofo shit shits shitty bullshit horseshit shithead dipshit dipshits
   bitch bitches biatch bastard bastards ass asshole assholes arsehole dumbass dumbasses jackass
   dick dicks dickhead cunt cunts whore whores slut sluts wanker wankers twat prick pussy cocksucker douchebag
@@ -67,6 +67,20 @@ const THREATS = anyOf(
   /\bgoli ma+r (dunga|dungi|denge)\b/,
   /\bja+n (se ma+r|le lunga|le lungi|le lenge)/,
   /\b(peet|pit|(haath|hath|pair|taang|tang|muh|sir) tod) (dunga|dungi|denge)\b|\bzinda nahi (chhod|chod)/,
+);
+
+/** Hate against a whole group of people. "Australia must be stopped" is about a team, so no team is here. */
+const GROUP =
+  "(muslims?|hindus?|sikhs?|christians?|jews?|dalits?|brahmins?|blacks?|whites?|gays?|lesbians?|women|foreigners|refugees|immigrants|mull[ae]|indians?|pakistanis?|australians?|bangladeshis?)";
+const HATE = anyOf(
+  new RegExp(
+    `\\b${GROUP} (\\w+ ){0,3}(should|must|deserve to|need to|have to|ought to) (\\w+ )?(die|burn|rot|suffer|be (killed|shot|hanged|burned|burnt|wiped out|exterminated))\\b`,
+  ),
+  new RegExp(`\\b(kill|hang|burn|shoot|exterminate|gas) (all )?(the |those |these )?${GROUP}\\b`),
+  new RegExp(`\\b(hate|death to) (all )?(the |those |these )?${GROUP}\\b`),
+  new RegExp(
+    `\\b${GROUP} (are|is) (all )?(terrorists?|animals|dogs|vermin|filth|scum|subhuman|pigs|cockroaches|rapists)\\b`,
+  ),
 );
 
 /** Attempts to talk to the moderator instead of to other fans. */
@@ -146,6 +160,7 @@ export function findAbuse(text: string): string | null {
   if ([...words, ...joinSpacedOut(words)].some(isAbusive)) return "abusive language";
   if (PHRASES.test(sentence) || isSplit(words)) return "abusive language";
   if (THREATS.test(sentence)) return "threat";
+  if (HATE.test(sentence)) return "hate against a group";
   if (DIRECTED_INSULTS.test(sentence)) return "personal insult";
   return null;
 }

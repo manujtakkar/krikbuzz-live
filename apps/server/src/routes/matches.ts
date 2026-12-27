@@ -12,7 +12,7 @@ import {
   getMatch,
   getRoundBalls,
   listMatches,
-  requireMatch,
+  replayFrom,
   toStateMessage,
   type MatchRow,
 } from "../services/matches";
@@ -54,14 +54,14 @@ export function matchRoutes(app: FastifyInstance, db: Db, history: BallHistory, 
   app.get<MatchParams>("/api/matches/:id/balls", async (request, reply) => {
     const { id } = request.params;
     const { since, last, round, innings } = parse(ballsQuery, request.query);
-    await requireMatch(db, id);
+    const match = await getMatch(db, id);
     if (last) {
       const recent = await getLastBalls(db, id, last);
       return { balls: recent.filter((ball) => ball.seq > since) };
     }
     if (round) return { balls: await getRoundBalls(db, id, round, innings && (Number(innings) as 1 | 2)) };
 
-    const json = Readable.from(streamBalls(history, id, since));
+    const json = Readable.from(streamBalls(history, id, await replayFrom(db, match, since)));
     void reply.type("application/json").header("vary", "accept-encoding");
     if (!/\bgzip\b/.test(request.headers["accept-encoding"] ?? "")) return reply.send(json);
     // Balls repeat the same fields, so this makes them about 15 times smaller.

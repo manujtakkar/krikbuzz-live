@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, lt, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, lte, min } from "drizzle-orm";
 import {
   ballLabel,
   formatBallNumber,
@@ -88,6 +88,29 @@ export async function getBallsAfter(
     .orderBy(asc(balls.seq))
     .limit(options.limit ?? PAGE_SIZE);
   return rows.map(toBallMessage);
+}
+
+/** About two hours of a match with a ball every 2.5 seconds. */
+const REPLAY_REACH = 3_000;
+
+/**
+ * Where a replay starts for a client that has every ball up to `since`. That is `since` itself, unless the
+ * client was away for hours or never had a ball. The demo match never ends, so such a client gets the match
+ * before this one and this one, from their first ball. All of a week would take it minutes, and hold up the
+ * live match for everybody.
+ */
+export async function replayFrom(
+  db: DbOrTx,
+  match: Pick<MatchRow, "id" | "round" | "lastSeq">,
+  since: number,
+  reach = REPLAY_REACH,
+): Promise<number> {
+  if (since >= match.lastSeq - reach) return since;
+  const [row] = await db
+    .select({ first: min(balls.seq) })
+    .from(balls)
+    .where(and(eq(balls.matchId, match.id), gte(balls.round, match.round - 1)));
+  return Math.max(since, (row?.first ?? 1) - 1);
 }
 
 /** The most recent balls, oldest first. */

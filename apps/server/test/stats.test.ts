@@ -223,6 +223,16 @@ describe("the files of Cricsheet", () => {
       expect((await ask("What's the weather?")).answer).toContain("real matches we have counted");
     });
 
+    it.each([
+      "How many runs did Kohli score in this match?",
+      "Kohli runs today?",
+      "bumrah wickets in this match",
+    ])("does not give a career for this match: %s", async (question) => {
+      const result = await ask(question);
+      expect(result).toMatchObject({ grounded: false, source: "refusal" });
+      expect(result.answer).toMatch(/^(Virat Kohli|Jasprit Bumrah) is not playing in this match/);
+    });
+
     it("still answers about the match on the page first", async () => {
       expect((await ask("How many runs has Kohli scored?", "ind-sa-2024")).source).toBe("batter_stats");
       expect((await ask("What's the score?")).source).toBe("current_score");

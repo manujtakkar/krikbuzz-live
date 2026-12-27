@@ -147,7 +147,7 @@ export const ASK_FUNCTIONS = {
   }),
   best_rates: define({
     description: "Best strike rate of a batter, and best economy of a bowler",
-    args: z.object(scope),
+    args: z.object({ ...scope, rate: z.enum(["strike rate", "economy"]).optional() }),
     run: ({ state }, args) => {
       const [batter] = inningsOf(state, args)
         .flatMap((innings) => innings.batters)
@@ -157,14 +157,15 @@ export const ASK_FUNCTIONS = {
         .flatMap((innings) => innings.bowlers)
         .filter((card) => card.legalBalls >= BALLS_PER_OVER)
         .sort((a, b) => runRate(a.runs, a.legalBalls) - runRate(b.runs, b.legalBalls));
-      return [
+      const answers = [
         batter
           ? `${nameOf(batter)} has the best strike rate after 10 balls or more: ${strikeRate(batter.runs, batter.balls).toFixed(1)} (${batter.runs} off ${batter.balls}).`
           : "Nobody has faced 10 balls yet.",
         bowler
           ? `${nameOf(bowler)} has the best economy after an over or more: ${runRate(bowler.runs, bowler.legalBalls).toFixed(2)} (${bowler.wickets}/${bowler.runs} in ${formatOvers(bowler.legalBalls)} overs).`
           : "Nobody has bowled a full over yet.",
-      ].join(" ");
+      ];
+      return args.rate ? answers[args.rate === "economy" ? 1 : 0]! : answers.join(" ");
     },
   }),
   batter_stats: define({

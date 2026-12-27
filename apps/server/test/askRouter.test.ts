@@ -83,7 +83,13 @@ const EXPECTED: [AskFunctionName, [question: string, args?: object][]][] = [
       ["best bowler for the Australia", { team: "Australia" }],
     ],
   ],
-  ["best_rates", [["Who has the best strike rate?"], ["Which bowler has the best economy?"]]],
+  [
+    "best_rates",
+    [
+      ["Who has the best strike rate?", { rate: "strike rate" }],
+      ["Which bowler has the best economy?", { rate: "economy" }],
+    ],
+  ],
   [
     "count",
     [

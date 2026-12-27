@@ -16,7 +16,14 @@ import { HttpError } from "../errors";
 import type { BusMessage, EventBus } from "../infra/bus";
 import type { Logger } from "../logger";
 import { toFrame, type BallHistory } from "../services/history";
-import { getBallsAfter, getMatch, listMatches, toStateMessage } from "../services/matches";
+import {
+  getBallsAfter,
+  getMatch,
+  listMatches,
+  replayFrom,
+  toStateMessage,
+  type MatchRow,
+} from "../services/matches";
 import { Crowd } from "./crowd";
 import { DeliveryTimes } from "./deliveryTimes";
 import { readFanMessage } from "./fanMessages";
@@ -76,7 +83,7 @@ class Room {
   private lastBusBallAt = Date.now();
   /** Messages are handled one at a time, so filling a gap can never reorder them. */
   private queue: Promise<void> = Promise.resolve();
-  private stateCache: { forSeq: number; value: Promise<{ json: string; lastSeq: number }> } | undefined;
+  private stateCache: { forSeq: number; value: Promise<{ json: string; match: MatchRow }> } | undefined;
 
   constructor(
     readonly matchId: string,
@@ -131,11 +138,11 @@ class Room {
    * The current snapshot, already serialised. Many sockets connecting between two balls share one
    * database read.
    */
-  state(): Promise<{ json: string; lastSeq: number }> {
+  state(): Promise<{ json: string; match: MatchRow }> {
     if (this.stateCache?.forSeq !== this.lastSeq) {
       const value = getMatch(this.db, this.matchId).then((match) => ({
         json: JSON.stringify(toStateMessage(match)),
-        lastSeq: match.lastSeq,
+        match,
       }));
       this.stateCache = { forSeq: this.lastSeq, value };
       value.catch(() => (this.stateCache = undefined));
@@ -360,7 +367,9 @@ export class Hub {
       if (scores) socket.send(scores);
       if (room.crowd.latest) socket.send(JSON.stringify(room.crowd.latest));
       // No `since` means live only. A `since` from the future is treated the same way.
-      client.lastSentSeq = Math.min(since === null ? Infinity : Number(since), state.lastSeq);
+      const { match } = state;
+      const from = since === null ? Infinity : await replayFrom(this.db, match, Number(since));
+      client.lastSentSeq = Math.min(from, match.lastSeq);
       await room.replay(client);
     } catch (error) {
       this.log.warn({ err: error, matchId }, "Dropped a socket during replay");

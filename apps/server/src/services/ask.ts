@@ -9,12 +9,13 @@ import { routeByKeyword, type Route } from "./askRouter";
 import {
   answerFromRecords,
   isBeyondThisMatch,
+  isOnlyThisMatch,
   readRecordQuery,
   RECORD_FUNCTIONS,
   type RecordFunction,
   type RecordQuery,
 } from "./askRecords";
-import { teamsOf } from "./askWords";
+import { findPlayers, teamsOf } from "./askWords";
 import { getMatch } from "./matches";
 
 const TIMEOUT_MS = 6_000;
@@ -61,15 +62,27 @@ export async function answerQuestion(deps: Deps, matchId: string, question: stri
   // "In the IPL" is never about this match. Anything else is tried here only when the match has no answer.
   if (stats && (isBeyondThisMatch(question) || byWords === "refuse" || byWords === null)) {
     const query = await readRecordQuery(stats, question);
+    if (query && isOnlyThisMatch(question)) return notHere(stats, query, match.state);
     const result = query && (await fromRecords(stats, query));
     if (result) return result;
   }
   const route = byWords ?? (await routeByModel({ ...deps, stats }, question, match.state));
   if (route === null) return UNSURE;
   if (route === "refuse") return stats ? { ...REFUSAL, answer: REFUSAL_WITH_RECORDS } : REFUSAL;
-  if ("query" in route) return (await fromRecords(stats!, route.query)) ?? UNSURE;
+  if ("query" in route) {
+    if (isOnlyThisMatch(question)) return notHere(stats!, route.query, match.state);
+    return (await fromRecords(stats!, route.query)) ?? UNSURE;
+  }
   const result = await runAskFunction(route.name, route.args, deps.db, match);
   return result ? { ...result, grounded: true } : REFUSAL;
+}
+
+/** "How many runs did Tendulkar make in this match?" His career would be true, and still the wrong answer. */
+async function notHere(stats: StatsService, query: RecordQuery, state: MatchState): Promise<AskResult> {
+  const player = query.name === "real_player" ? await stats.findPlayer(query.args.player) : null;
+  if (!player) return { ...REFUSAL, answer: REFUSAL_WITH_RECORDS };
+  if (findPlayers(player.name, state).length > 0) return UNSURE;
+  return { ...REFUSAL, answer: `${player.name} is not playing in this match, so there is nothing to count.` };
 }
 
 async function fromRecords(stats: StatsService, query: RecordQuery): Promise<AskResult | null> {

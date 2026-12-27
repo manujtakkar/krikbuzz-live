@@ -113,14 +113,14 @@ Returns `{ "match": {...}, "snapshot": {...} }`. `match` has the shape above. `s
 
 Returns every ball after `since`, oldest first. A `since` that is not a whole number gets 400.
 
-| Query                         | What you get                                          |
-| ----------------------------- | ----------------------------------------------------- |
-| `since=<n>`                   | Every stored ball after `n`, however many there are   |
-| `since=0`, or nothing         | Every stored ball. For a first load, `last` is faster |
-| `last=<1-200>`                | The newest balls only                                 |
-| `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it                 |
+| Query                         | What you get                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `since=<n>`                   | Every ball after `n`, if it is among the last 3,000 (about two hours)                      |
+| `since=0`, or nothing         | The match before this one and this one, from their first ball. An older `n` gives the same |
+| `last=<1-200>`                | The newest balls only                                                                      |
+| `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it                                                      |
 
-Balls are stored for a week (`KEEP_DAYS`), which is about 275,000 for the demo match. If `n` is older than that, the answer starts at the oldest ball that is left. The answer is sent in chunks while it is read, so it can be long without holding up the live feed.
+Balls are stored for a week (`KEEP_DAYS`), which is about 240,000 for the demo match. With `round`, each match can still be read. The WebSocket follows the same rule. The answer is sent in chunks while it is read, so it can be long without holding up the live feed.
 
 The history is sent with gzip when the client accepts it.
 

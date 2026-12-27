@@ -57,7 +57,7 @@ Every ball has a number, `seq`, that goes up by one and never resets. So "what d
 
 **Why this order matters.** If we read the old balls first and registered afterwards, a ball bowled between the two steps would be lost. Registering first means it lands in the buffer.
 
-**What if someone asks for everything?** `since=0` returns every stored ball, which can be 275,000. All who read old balls share one reader (`BallHistory` in [history.ts](../apps/server/src/services/history.ts)). It reads one chunk at a time and lets the live match go first in between. We tested it with 250,000 balls: 20 clients read all of them at once on a server with 1 CPU and 512 MB, and the 50 fans who watched live had every ball within 77 ms.
+**What if someone asks for everything?** The demo match never ends, so "everything" would be 122 MB after four days. A client that was away for up to 3,000 balls, about two hours, gets exactly what it missed. After that, or with `since=0`, it gets the match before this one and this one, from their first ball (`replayFrom()` in [matches.ts](../apps/server/src/services/matches.ts)). We tested it with 168,000 stored balls: 50 clients that all started at 0 were live within a second, and every later ball reached them within 5 ms on one machine.
 
 **A second safety net.** Redis can lose a message. The server remembers the last number it sent to each socket. If the next ball is not exactly one higher, it reads the missing ones from the database first. If the bus goes quiet altogether, `sweep()` looks in the database four times a second.
 

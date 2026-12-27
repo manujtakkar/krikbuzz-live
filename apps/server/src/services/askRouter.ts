@@ -178,6 +178,7 @@ function readArguments(text: string, state: MatchState) {
     least: /\b(least|fewest|lowest|cheapest)\b/.test(text),
     what,
     by: readGroup(text, what, range !== null),
+    rate: /\bstrike rate\b/.test(text) ? "strike rate" : /\beconom/.test(text) ? "economy" : undefined,
   };
 }
 

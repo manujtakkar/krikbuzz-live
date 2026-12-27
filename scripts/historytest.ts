@@ -1,5 +1,5 @@
 /**
- * Reads the whole history of a match with many clients at once, over HTTP and over WebSockets, and
+ * Reads all that `since=0` gives with many clients at once, over HTTP and over WebSockets, and
  * checks that each of them gets every stored ball once and in order. Run `npm run loadtest` at the same
  * time to see that live balls still arrive on time.
  *
@@ -109,5 +109,5 @@ await Promise.all(
 );
 clearInterval(watch);
 console.log(`The server used ${highest} MB at most.`);
-console.log(failed ? "\nFAIL" : "\nPASS: every client got the whole history");
+console.log(failed ? "\nFAIL" : "\nPASS: every client got the same balls, in order");
 process.exit(failed ? 1 : 0);

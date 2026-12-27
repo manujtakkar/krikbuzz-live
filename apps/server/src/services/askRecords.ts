@@ -189,6 +189,12 @@ export async function readRecordQuery(stats: StatsService, question: string): Pr
 /** True when a question can only be about more than this match. */
 export const isBeyondThisMatch = (question: string) => BEYOND.test(simplify(question));
 
+const THIS_MATCH = /\b(this|the current|today'?s?) (match|game|innings)\b|\b(today|tonight|aaj|right now)\b/;
+
+/** True when a question is about this match and nothing else, so a career or another match is no answer. */
+export const isOnlyThisMatch = (question: string) =>
+  THIS_MATCH.test(simplify(question)) && !isBeyondThisMatch(question);
+
 /** The real teams that a text names, in its order. */
 async function teamsIn(stats: StatsService, text: string): Promise<string[]> {
   const known = [...(await stats.teams()).values()];

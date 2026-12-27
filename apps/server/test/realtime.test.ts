@@ -1,6 +1,7 @@
 import net from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BusMessage } from "../src/infra/bus";
+import { getBallsAfter, replayFrom } from "../src/services/matches";
 import { range, sleep, startTestApp, waitFor, type TestApp } from "./helpers";
 import { TestSocket } from "./wsClient";
 
@@ -46,6 +47,24 @@ describe("connecting", () => {
     await socket.waitForSeq(last.seq);
     expect(socket.seqs).toEqual(range(1, last.seq));
     socket.close();
+  });
+
+  it("gives a client that was away for hours this match and the one before, whole", async () => {
+    const matchId = await app.newMatch();
+    let last = await app.bowlBall(matchId);
+    while (last.round < 4) last = await app.bowlBall(matchId);
+    const match = { id: matchId, round: last.round, lastSeq: last.seq };
+    // Within reach, a client gets exactly what it missed.
+    expect(await replayFrom(app.database.db, match, last.seq - 50, 50)).toBe(last.seq - 50);
+    expect(await replayFrom(app.database.db, match, 0)).toBe(0);
+    for (const since of [0, 7]) {
+      const [first] = await getBallsAfter(
+        app.database.db,
+        matchId,
+        await replayFrom(app.database.db, match, since, 50),
+      );
+      expect(first).toMatchObject({ round: 3, innings: 1, over: 1, ballInOver: 1 });
+    }
   });
 
   it("treats a since from the future as live only", async () => {
