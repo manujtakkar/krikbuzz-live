@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { get, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   applyBall,
@@ -14,6 +14,8 @@ import {
   type BallMessage,
   type Delivery,
 } from "@krikbuzz/shared";
+import type { DbOrTx } from "../src/db/client";
+import { shareMatch, takeMatch } from "../src/db/locks";
 import { balls, matches } from "../src/db/schema";
 import { LocalLease } from "../src/infra/lease";
 import { forgetOldBalls, getBallsAfter, getMatch } from "../src/services/matches";
@@ -100,6 +102,24 @@ describe("bowlNextBall", () => {
     expect(await app.bowlBall(matchId, { outcome: "6" })).toMatchObject({ runs: 6, boundary: 6, label: "6" });
     expect(await app.bowlBall(matchId, { outcome: "wicket" })).toMatchObject({ score: { wickets: 1 } });
   });
+});
+
+it("does not wait for the disk of Postgres while it holds a match, and does everywhere else", async () => {
+  const { db } = app.database;
+  const waits = async (tx: DbOrTx) => {
+    const answer = await tx.execute(sql`SELECT current_setting('synchronous_commit') AS value`);
+    return (answer as { rows: { value: string }[] }).rows[0]!.value;
+  };
+  const usual = await waits(db);
+  for (const lock of [takeMatch, shareMatch]) {
+    expect(
+      await db.transaction(async (tx) => {
+        await lock(tx, "demo");
+        return waits(tx);
+      }),
+    ).toBe("off");
+  }
+  expect(await waits(db)).toBe(usual);
 });
 
 describe("old balls", () => {
