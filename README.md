@@ -169,7 +169,7 @@ Everything is optional in development. An empty value counts as not set.
 | `BALL_INTERVAL_MS`                                              | `2500`           | Time between balls, 200 to 3000                                                                                                                             |
 | `REPLAY_INTERVAL_MS`                                            | `5000`           | Time between two balls of a real match that is played again                                                                                                 |
 | `MAX_SOCKETS`                                                   | `25000`          | Fans that one server accepts. More are asked to try again. This suits 512 MB of memory                                                                      |
-| `KEEP_DAYS`                                                     | `7`              | Older balls are deleted, so the disk never fills up. A week of all four matches takes about 215 MB                                                          |
+| `KEEP_DAYS`                                                     | `2`              | Older balls are deleted, so the disk never fills up. All four matches add about 36 MB a day                                                                 |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`                                | none             | AI providers, each optional. Groq takes over when Gemini fails or is at its limit                                                                           |
 | `GEMINI_MODEL`, `GROQ_MODEL`                                    | automatic        | Leave empty to pick from the provider's current model list                                                                                                  |
 | `AI_PER_MINUTE`                                                 | `12`             | Most requests to Gemini per minute, shared by all features and instances                                                                                    |
@@ -217,7 +217,7 @@ The live app runs on Railway with Postgres and Redis, and each push to `main` up
 - **No match here is played ball by ball right now.** The demo match is simulated from four scripts in a loop. The real matches are replays, and the app says so. Balls from a match in progress need a paid feed. With a free key, the app also lists the scores of real matches in progress. They can be 16 minutes old, because the free plan allows 100 requests a day, and the list says from when they are.
 - **The season belongs to the demo league.** It covers the last 50 finished matches that are still stored. A replay of one real match has no season, so its cards show that match only.
 - **Most AI commentary is written ahead.** The matches repeat, and the free AI plan allows 500 requests a day. A ball whose AI line is not ready yet, or was refused three times, shows a template line. Only AI lines carry the label "AI".
-- **Balls are kept for a week.** Then they are deleted, so that the disk never fills up. `KEEP_DAYS` changes this.
+- **Balls are kept for two days.** Then they are deleted, so that the disk never fills up. `KEEP_DAYS` changes this.
 - **PGlite is for one instance.** Use Postgres in production.
 - **Without Redis, run one instance.** Two would each serve only their own balls quickly and would repair the rest from the database.
 - **One Redis per deployment.** Two deployments that share one Redis would compete for the same ball timer.

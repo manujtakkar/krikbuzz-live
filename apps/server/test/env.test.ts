@@ -23,7 +23,7 @@ it("refuses to start in production without a strong JWT secret", () => {
 });
 
 it("never keeps fewer balls than a returning fan may need", () => {
-  expect(loadEnv({}).KEEP_DAYS).toBe(7);
+  expect(loadEnv({}).KEEP_DAYS).toBe(2);
   expect(() => loadEnv({ KEEP_DAYS: "0" })).toThrow(/KEEP_DAYS/);
 });
 

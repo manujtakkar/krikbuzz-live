@@ -4,7 +4,7 @@ This puts Krikbuzz Live on a public address, always on, with Postgres and Redis.
 
 **Cost.** This fits in the Railway Trial, a one-time credit of $5. **The Trial ends after 30 days, or earlier when the credit is used, and then the app stops.** Watch the usage page. After the Trial, the Hobby plan was $5 a month when this was written (December 2026). Check [railway.com/pricing](https://railway.com/pricing).
 
-**Size.** The live app uses about 130 MB of memory. The Trial gives the database a disk of 0.5 GB. The app keeps a week of balls of all four matches, which takes about 215 MB, and deletes older ones.
+**Size.** The live app uses about 130 MB of memory. The Trial gives the database a disk of 0.5 GB. The four matches add about 36 MB of balls a day. The app keeps two days of them and deletes older ones. Look at the volume of Postgres now and then: Railway warns at 80%.
 
 **Tried.** The live app was set up in the browser in this way in December 2026. Only `.railway/railway.ts` has not been tried on a real project.
 

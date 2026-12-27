@@ -114,6 +114,18 @@ describe("old balls", () => {
     expect(seqs(await getBallsAfter(db, other, 0))).toEqual(range(1, 3));
   });
 
+  it("go in small steps, oldest first", async () => {
+    const { db } = app.database;
+    const matchId = await app.newMatch();
+    await app.bowlMany(matchId, 10);
+    await forgetOldBalls(db, matchId, 7, 3);
+    expect(seqs(await getBallsAfter(db, matchId, 0))).toEqual(range(4, 10));
+    await forgetOldBalls(db, matchId, 7, 3);
+    expect(seqs(await getBallsAfter(db, matchId, 0))).toEqual(range(7, 10));
+    await forgetOldBalls(db, matchId, 7, 3);
+    expect(seqs(await getBallsAfter(db, matchId, 0))).toEqual(range(8, 10));
+  });
+
   it("are deleted at the end of an innings, and a fan from long ago gets all that is left", async () => {
     // 0.05 days with a ball every 2.5 seconds are 1,728 balls.
     const server = await startTestApp({ env: { KEEP_DAYS: "0.05" } });

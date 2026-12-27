@@ -125,11 +125,18 @@ export async function getLastBalls(db: Db, matchId: string, count: number): Prom
 }
 
 /**
- * Deletes every ball up to and including `upTo`. The scorecard does not need them, because the match
- * row has it. A fan who was away for longer starts at the oldest ball that is left.
+ * Deletes the balls up to and including `upTo`, oldest first and at most `atOnce` of them. The scorecard does
+ * not need them, because the match row has it. Postgres logs all that it deletes, so days of balls in one go
+ * could fill the small disk that this is meant to keep free. What is left goes after the next innings.
  */
-export async function forgetOldBalls(db: Db, matchId: string, upTo: number): Promise<void> {
-  if (upTo > 0) await db.delete(balls).where(and(eq(balls.matchId, matchId), lte(balls.seq, upTo)));
+export async function forgetOldBalls(db: Db, matchId: string, upTo: number, atOnce = 5_000): Promise<void> {
+  if (upTo <= 0) return;
+  const [row] = await db
+    .select({ first: min(balls.seq) })
+    .from(balls)
+    .where(eq(balls.matchId, matchId));
+  const last = Math.min(upTo, (row?.first ?? 1) + atOnce - 1);
+  await db.delete(balls).where(and(eq(balls.matchId, matchId), lte(balls.seq, last)));
 }
 
 export function toStateMessage(match: MatchRow): StateMessage {

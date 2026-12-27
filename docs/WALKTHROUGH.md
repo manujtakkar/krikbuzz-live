@@ -281,7 +281,7 @@ Eleven things that all tests had missed. Each one is fixed and has a test now:
 - One server died at 40,000 fans.
 - The daily AI budget came back hours too late.
 - Our own 50-fan test failed on slow networks. A browser opens only one connection to a server at a time, so the last fan got in after our time limit.
-- The match loops for ever, but the disk is small. It would have been full in less than a month.
+- The match loops for ever, but the disk is small. Our first limit, a week of balls, was still too much: the live disk was at 80% after five days. Now it is two days.
 - Ask gave true facts to the wrong question. Asked for the over with the most runs, it named the best batter.
 - A connection that hung without an answer was never given up. The app watched only connections that were open.
 - On common phones the first line of commentary was below the edge of the screen, so हिन्दी seemed to do nothing. Our test asked whether the line was "visible", and to a browser test that only means that it exists.

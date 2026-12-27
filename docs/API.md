@@ -120,7 +120,7 @@ Returns every ball after `since`, oldest first. A `since` that is not a whole nu
 | `last=<1-200>`                | The newest balls only                                                                      |
 | `round=<n>`, `innings=<1\|2>` | One whole match, or one innings of it                                                      |
 
-Balls are stored for a week (`KEEP_DAYS`), which is about 240,000 for the demo match. With `round`, each match can still be read. The WebSocket follows the same rule. The answer is sent in chunks while it is read, so it can be long without holding up the live feed.
+Balls are stored for two days (`KEEP_DAYS`), which is about 69,000 for the demo match. With `round`, each match can still be read. The WebSocket follows the same rule. The answer is sent in chunks while it is read, so it can be long without holding up the live feed.
 
 The history is sent with gzip when the client accepts it.
 
