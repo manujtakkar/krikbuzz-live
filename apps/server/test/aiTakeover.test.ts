@@ -76,8 +76,9 @@ describe("when Gemini fails", () => {
 
   it("does not wait for a Gemini that never answers", async () => {
     const seen = fakeProviders(() => new Promise(() => {}), groqSays(CHOICE));
+    const server = await start({ ...GEMINI, ...GROQ });
     const startedAt = Date.now();
-    expect((await ask(await start({ ...GEMINI, ...GROQ }))).body.grounded).toBe(true);
+    expect((await ask(server)).body.grounded).toBe(true);
     expect(Date.now() - startedAt).toBeLessThan(6_000);
     expect(seen.calls).toEqual(["gemini", "groq"]);
   });
