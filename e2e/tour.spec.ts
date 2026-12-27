@@ -6,6 +6,11 @@ import { installed, openLive, openMenu, status } from "./helpers";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const tour = (page: Page) => page.getByRole("dialog");
+/** Half faded in, a text has too little contrast. */
+const settle = (page: Page) =>
+  tour(page).evaluate((box) =>
+    Promise.all(box.getAnimations({ subtree: true }).map((each) => each.finished.catch(() => {}))),
+  );
 const press = (page: Page, name: string) => tour(page).getByRole("button", { name }).click();
 
 test("the first visit starts with the tour, and it does not come back after Skip", async ({ page }) => {
@@ -42,6 +47,7 @@ test("every slide has its picture and can be read by everybody, and nothing is c
       await expect(tour(page).getByRole("heading")).toBeInViewport({ ratio: 1 });
       await expect(tour(page).getByRole("button", { name: "Next" })).toBeInViewport({ ratio: 1 });
       if (width === 360) {
+        await settle(page);
         const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
         expect(violations.map(({ id, nodes }) => `${id} ${nodes[0]?.html}`)).toEqual([]);
       }
@@ -62,6 +68,7 @@ test("the list of features opens a tab of the match, and every page that it name
 
   await page.goto("/?tour");
   await press(page, "All features");
+  await settle(page);
   const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
   expect(violations.map(({ id, nodes }) => `${id} ${nodes[0]?.html}`)).toEqual([]);
   const addresses = await tour(page)
