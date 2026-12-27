@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { currentInnings, formatOvers, getTeam, type BallMessage, type StateMessage } from "@krikbuzz/shared";
 import { Announcer } from "./components/Announcer";
 import { BatCursor } from "./components/BatCursor";
@@ -14,6 +14,7 @@ import { replay } from "./lib/replay";
 import { useSettled } from "./lib/settled";
 import { useStore } from "./lib/store";
 import { theatreStore } from "./lib/theatre";
+import { tourStore } from "./lib/tour";
 import { AskTab } from "./tabs/AskTab";
 import { ChatTab } from "./tabs/ChatTab";
 import { LiveTab } from "./tabs/LiveTab";
@@ -21,8 +22,11 @@ import { PlayersTab } from "./tabs/PlayersTab";
 import { PredictTab } from "./tabs/PredictTab";
 import { ScorecardTab } from "./tabs/ScorecardTab";
 
+// Most fans see it once, so its code is loaded only then.
+const Tour = lazy(() => import("./tour/Tour"));
+
 const TABS = ["Live", "Predict", "Chat", "Scorecard", "Players", "Ask"] as const;
-type Tab = (typeof TABS)[number];
+export type Tab = (typeof TABS)[number];
 /** Here fans read, type and choose, so the match effects stay small. */
 const QUIET_TABS: readonly Tab[] = ["Predict", "Chat", "Ask"];
 
@@ -49,7 +53,8 @@ export function App() {
 
   const theatre = useStore(theatreStore);
   const isHeldUpright = useMedia(HELD_UPRIGHT);
-  const hidesEffects = theatre !== null && (isHeldUpright || theatre.mode === "vr");
+  const isTourOpen = useStore(tourStore);
+  const hidesEffects = isTourOpen || (theatre !== null && (isHeldUpright || theatre.mode === "vr"));
   useEffect(() => effects.setMuted(hidesEffects), [hidesEffects]);
 
   // The badge on the Chat tab counts what was written since the fan last looked at the chat.
@@ -115,6 +120,11 @@ export function App() {
       <EffectsLayer isSmall={theatre === null && QUIET_TABS.includes(tab)} />
       <Announcer feed={view.feed} />
       <BatCursor />
+      {isTourOpen && (
+        <Suspense>
+          <Tour onOpenTab={open} />
+        </Suspense>
+      )}
     </div>
   );
 }

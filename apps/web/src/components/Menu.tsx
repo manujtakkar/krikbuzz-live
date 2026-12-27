@@ -1,6 +1,7 @@
 import { CAMERAS, cameraStore, canDraw3d, chooseCamera, type Camera } from "../lib/camera";
 import { LESS_MOTION, useMedia } from "../lib/media";
 import { useStore } from "../lib/store";
+import { tourStore } from "../lib/tour";
 import { EffectsSwitch } from "./EffectsSwitch";
 import { EXTRAS } from "./Extras";
 import { Icon } from "./TheatreControls";
@@ -37,6 +38,13 @@ export function Menu() {
         aria-label="Menu"
         className="fixed inset-auto top-14 right-3 m-0 w-64 rounded-2xl bg-board-dark p-2 text-chalk shadow-2xl ring-1 ring-line lg:top-20 lg:right-8"
       >
+        <button popoverTarget="menu" onClick={() => tourStore.set(true)} className={ROW}>
+          <Icon
+            path="M4 4.500h4.500v4.500h-4.500zM11.500 4.500h4.500v4.500h-4.500zM4 11.500h4.500v4.500h-4.500zM11.500 11.500h4.500v4.500h-4.500z"
+            className="size-5 text-lamp"
+          />
+          Tour and all features
+        </button>
         <ul>
           {LINKS.map(({ href, name, icon }) => (
             <li key={href}>

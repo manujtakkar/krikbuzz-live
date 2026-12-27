@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const port = 3222;
+const origin = `http://localhost:${port}`;
 
 /** A small smoke test of the production build. Run `npm run build` first. */
 export default defineConfig({
@@ -13,7 +14,12 @@ export default defineConfig({
   // The demo match goes on during the tests. Now and then it bowls a six of its own at a bad moment.
   retries: 2,
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: origin,
+    // The tour lies over the match at the first visit. Only its own tests want that.
+    storageState: {
+      cookies: [],
+      origins: [{ origin, localStorage: [{ name: "krikbuzz.tour", value: "seen" }] }],
+    },
     // Uses the installed Chrome, so there is no browser to download. CI installs its own Chromium.
     channel: process.env.CI ? "chromium" : "chrome",
     // Without a graphics chip, Chrome draws 3D with the processor. That takes so long that the page cannot

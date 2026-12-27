@@ -10,6 +10,8 @@ A live cricket match centre in a 3D stadium, for the phone and the big screen. E
 
 ## Try this first
 
+At the first visit five slides show what is here, and then a list of all features. You can skip them, and open them again in the menu or with [this link](https://krikbuzz-live-production-ffdae962.up.railway.app/?tour).
+
 1. **Change history.** Open [What if?](https://krikbuzz-live-production-ffdae962.up.railway.app/what-if) at the most famous catch of the 2024 final, and turn it into a six. Your device plays the rest ten thousand times, shows what is left of India's chance, and plays one ending in 3D.
 2. **Play against the people next to you.** Open a [room](https://krikbuzz-live-production-ffdae962.up.railway.app/room) on a big screen. Everybody scans the code, types a name and predicts the next over.
 3. **Open the match on a phone and wait for a six.** India and Australia play for ever in a simulation, one ball every 2.5 seconds. A six comes about every 45 seconds, flies out of the ground and breaks the glass of your screen. Then tap 🔥 with everyone else.
