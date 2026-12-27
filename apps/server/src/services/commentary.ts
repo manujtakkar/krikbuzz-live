@@ -35,6 +35,12 @@ const LIVE_TIMEOUT_MS = 8_000;
 const WARM_TIMEOUT_MS = 45_000;
 /** After this many failures a ball keeps its template, so hopeless ones cannot use up the budget. */
 const MAX_FAILURES = 3;
+/**
+ * `warm` looks at every ball of every round. In one go that held up the server for up to 2 seconds, and with
+ * it the next ball. So it lets everything else go first after this many balls.
+ */
+const STEP = 5;
+const breathe = () => new Promise((resolve) => setImmediate(resolve));
 
 export interface CommentaryDeps {
   db: Db;
@@ -208,9 +214,18 @@ export class CommentaryService {
    * in the latest style, out of how many.
    */
   async warm(rounds: Round[], options: WarmOptions = {}): Promise<{ total: number; stored: number }> {
-    const plan = rounds.flatMap((round) =>
-      [HINDI, ENGLISH].map((voice) => ({ round, voice, balls: roundFacts(voice.language, round) })),
-    );
+    const plan: { round: Round; voice: Voice; balls: Map<string, BallFacts> }[] = [];
+    for (const round of rounds) {
+      const facts: BallFacts[] = [];
+      for (const { ball } of playRound(round)) {
+        facts.push(ballFacts(ball));
+        if (facts.length % STEP === 0) await breathe();
+      }
+      for (const voice of [HINDI, ENGLISH]) {
+        plan.push({ round, voice, balls: byKey(voice.language, facts) });
+        await breathe();
+      }
+    }
     for (const { balls } of plan) for (const key of balls.keys()) this.scripted.add(key);
 
     // A ball without any AI line is more urgent than one whose line is only in an older style.
@@ -242,9 +257,11 @@ export class CommentaryService {
       keys: [key, ...alsoGood(voice.language, facts)],
     }));
     const known = await this.deps.cache.getMany(places.flatMap(({ keys }) => keys));
-    const missing = places.filter(
-      ({ keys, facts }) => !keys.some((key) => isGoodLine(known.get(key), voice, facts)),
-    );
+    const missing: typeof places = [];
+    for (const [index, place] of places.entries()) {
+      if (!place.keys.some((key) => isGoodLine(known.get(key), voice, place.facts))) missing.push(place);
+      if (index % STEP === 0) await breathe();
+    }
     const queue = missing.flatMap(({ facts }): Job[] =>
       this.isWorthAsking(voice, facts) ? [{ facts }] : [],
     );
@@ -321,6 +338,11 @@ function* playRound({ source, number }: Round) {
 
 /** The facts for every ball of one round, by cache key. */
 export function roundFacts(language: Voice["language"], round: Round): Map<string, BallFacts> {
-  const facts = [...playRound(round)].map(({ ball }) => ballFacts(ball));
-  return new Map(facts.map((value) => [factsKey(language, value), value]));
+  return byKey(
+    language,
+    [...playRound(round)].map(({ ball }) => ballFacts(ball)),
+  );
 }
+
+const byKey = (language: Voice["language"], facts: BallFacts[]) =>
+  new Map(facts.map((value) => [factsKey(language, value), value]));

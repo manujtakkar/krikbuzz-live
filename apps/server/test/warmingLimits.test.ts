@@ -98,3 +98,21 @@ it("drops and rewrites a stored line that no longer passes the check", async () 
   expect(await cache.getMany([key])).toEqual(new Map());
   await app.close();
 });
+
+it("lets everything else go first after a few balls, so that it never holds up a match", async () => {
+  const app = await startTestApp();
+  const llm = goodModel();
+  llm.available = false;
+  let turns = 0;
+  let isDone = false;
+  const count = () => {
+    turns += 1;
+    if (!isDone) setImmediate(count);
+  };
+  setImmediate(count);
+  const { total } = await serviceWith(app.database.db, llm).warm(demoRounds());
+  isDone = true;
+  expect(total).toBeGreaterThan(1_000);
+  expect(turns).toBeGreaterThan(total / 10);
+  await app.close();
+});
